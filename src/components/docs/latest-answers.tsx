@@ -1,6 +1,6 @@
 // Copyright (c) 2025-present databayt
 // Licensed under SSPL-1.0 -- see LICENSE for details
-import { loadLiveEntries } from "@/components/chatbot/knowledge"
+import { liveKbEnabled, loadLiveEntries } from "@/components/chatbot/knowledge"
 
 const MAX = 8
 
@@ -22,6 +22,11 @@ const COPY = {
  * written for that guide. Renders nothing when there are none — and when the
  * database is down, since the read never throws.
  *
+ * Ships dark: renders nothing, with no query, unless SUPPORT_LIVE_KB=1.
+ * Turning the flag on also needs `export const revalidate = 60` back on the
+ * docs page (src/app/[lang]/(saas-marketing)/docs/[[...slug]]/page.tsx), or
+ * the static pages never refresh the strip.
+ *
  * Server component. The docs page is statically generated and revalidates
  * every 60 s, so the strip is at most a minute (plus the 60 s read cache)
  * behind the database, without making the docs dynamic.
@@ -34,6 +39,7 @@ export async function LatestAnswers({
   /** The support guide this page is; omit on the support index. */
   guideSlug?: string
 }) {
+  if (!liveKbEnabled()) return null
   const locale = lang === "ar" ? "ar" : "en"
   // Global only (schoolId null): a school's own answers never reach the
   // public docs.

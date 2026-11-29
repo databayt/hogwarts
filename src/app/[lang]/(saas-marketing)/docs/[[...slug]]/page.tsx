@@ -28,10 +28,6 @@ import { getDictionary } from "@/components/internationalization/dictionaries"
 // page-data build ceiling.
 export const runtime = "nodejs"
 
-// Pages stay static; each regenerates at most once a minute so the support
-// pages' "Latest answers" strip (live entries, no deploy) stays current.
-export const revalidate = 60
-
 // Static pages have no request host: canonical URLs use the live platform.
 const ORIGIN = `https://${mainHostFor(LIVE_ROOT_DOMAIN)}`
 

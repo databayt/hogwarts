@@ -31,7 +31,7 @@ import {
 } from "./claude/prompt"
 import { CHAT_HISTORY_TURNS, CONTACT_EMAIL, SALES_EMAIL } from "./constant"
 import { profileFor } from "./identity"
-import { loadLiveEntries, toTopics } from "./knowledge"
+import { liveKbEnabled, loadLiveEntries, toTopics } from "./knowledge"
 import { appPath, pageGuide } from "./page-guide"
 import {
   buildSaasMarketingPrompt,
@@ -567,11 +567,12 @@ export async function prepareChat(req: ChatRequest): Promise<ChatPlan> {
     // Solved cases that went live without a deploy: global ones everywhere,
     // a school's own only on that school's desk. The sales bot reads global
     // entries only; the school site bot doesn't help with the product.
-    const liveEntries = helps
-      ? await loadLiveEntries(
-          desk && tenant.kind === "school" ? tenant.schoolId : null
-        )
-      : []
+    const liveEntries =
+      helps && liveKbEnabled()
+        ? await loadLiveEntries(
+            desk && tenant.kind === "school" ? tenant.schoolId : null
+          )
+        : []
     const keyworded = helpIndex
       ? []
       : matchTopics(texts, desk ? 3 : 2, member?.role, {

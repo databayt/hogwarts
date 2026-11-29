@@ -30,6 +30,15 @@ export type LiveEntry = Pick<
   | "createdAt"
 >
 
+/**
+ * Ships dark: live knowledge is read only when SUPPORT_LIVE_KB=1. Off, nothing
+ * here touches the database and the bot and help center behave exactly as
+ * they did before support_entries existed.
+ */
+export function liveKbEnabled(): boolean {
+  return process.env.SUPPORT_LIVE_KB === "1"
+}
+
 const TTL_MS = 60_000
 const MAX_ENTRIES = 200
 
@@ -44,6 +53,7 @@ const cache = new Map<string, { at: number; entries: LiveEntry[] }>()
 export async function loadLiveEntries(
   schoolId: string | null
 ): Promise<LiveEntry[]> {
+  if (!liveKbEnabled()) return []
   const key = schoolId ?? "*"
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < TTL_MS) return hit.entries

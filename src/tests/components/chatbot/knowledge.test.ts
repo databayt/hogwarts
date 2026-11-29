@@ -32,6 +32,7 @@ const entry = (over: Partial<LiveEntry> = {}): LiveEntry => ({
 const findMany = vi.mocked(db.supportEntry.findMany)
 
 beforeEach(() => {
+  vi.stubEnv("SUPPORT_LIVE_KB", "1")
   clearLiveEntries()
   findMany.mockReset()
 })

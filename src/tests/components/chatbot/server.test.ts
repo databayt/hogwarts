@@ -18,6 +18,7 @@ vi.mock("@/lib/db", () => ({
         .fn()
         .mockResolvedValue({ name: "مدرسة", nameEn: "School" }),
     },
+    supportEntry: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }))
 vi.mock("@/lib/rate-limit", () => ({
