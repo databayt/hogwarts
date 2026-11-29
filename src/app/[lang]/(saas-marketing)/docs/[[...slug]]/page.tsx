@@ -1,6 +1,7 @@
 // Copyright (c) 2025-present databayt
 // Licensed under SSPL-1.0 -- see LICENSE for details
 
+import { Suspense } from "react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -15,6 +16,7 @@ import { docsArabicSource, docsSource } from "@/lib/source"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DocsCopyPage } from "@/components/docs/docs-copy-page"
+import { LatestAnswers } from "@/components/docs/latest-answers"
 import { DocsTableOfContents } from "@/components/docs/toc"
 import type { Locale } from "@/components/internationalization/config"
 import { getDictionary } from "@/components/internationalization/dictionaries"
@@ -25,6 +27,10 @@ import { getDictionary } from "@/components/internationalization/dictionaries"
 // `src/mdx-components.tsx`). Previously force-dynamic to dodge the Hobby 45-min
 // page-data build ceiling.
 export const runtime = "nodejs"
+
+// Pages stay static; each regenerates at most once a minute so the support
+// pages' "Latest answers" strip (live entries, no deploy) stays current.
+export const revalidate = 60
 
 // Static pages have no request host: canonical URLs use the live platform.
 const ORIGIN = `https://${mainHostFor(LIVE_ROOT_DOMAIN)}`
@@ -208,6 +214,11 @@ export default async function DocsPage(props: {
             className="w-full flex-1 *:data-[slot=alert]:first:mt-0"
           >
             <MDX components={mdxComponents} />
+            {params.slug?.[0] === "support" && params.slug.length <= 2 ? (
+              <Suspense fallback={null}>
+                <LatestAnswers lang={params.lang} guideSlug={params.slug[1]} />
+              </Suspense>
+            ) : null}
           </div>
         </div>
         <div className="mx-auto hidden h-16 w-full max-w-2xl items-center gap-2 sm:flex">

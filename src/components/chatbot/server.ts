@@ -7,6 +7,7 @@ import { cache } from "react"
 import { unstable_cache } from "next/cache"
 import { after } from "next/server"
 import { auth } from "@/auth"
+import { isRouteAllowedForRole, type Role } from "@/routes"
 import type { ModelMessage } from "ai"
 
 import { clientIpFrom } from "@/lib/client-ip"
@@ -15,16 +16,23 @@ import { extractIdentifiers } from "@/lib/funnel/identifiers"
 import { checkUserRateLimit, RATE_LIMITS } from "@/lib/rate-limit"
 import { mainOriginForHost } from "@/lib/root-domain"
 import { tenantForHost, type HostTenant } from "@/lib/tenant-host"
-import { isRouteAllowedForRole, type Role } from "@/routes"
 import type { Locale } from "@/components/internationalization/config"
 import { getDictionary } from "@/components/internationalization/dictionaries"
 import { getExchangeRates } from "@/components/saas-marketing/pricing/exchange-rates"
 
 import { captureFromChat } from "./capture"
 import { claudeEnabled } from "./claude/client"
-import { contextBlock, helpCenter, modeBlock } from "./claude/prompt"
-import { profileFor } from "./identity"
+import {
+  contextBlock,
+  helpCenter,
+  knownAnswers,
+  modeBlock,
+  withKnown,
+} from "./claude/prompt"
 import { CHAT_HISTORY_TURNS, CONTACT_EMAIL, SALES_EMAIL } from "./constant"
+import { profileFor } from "./identity"
+import { loadLiveEntries, toTopics } from "./knowledge"
+import { appPath, pageGuide } from "./page-guide"
 import {
   buildSaasMarketingPrompt,
   buildSchoolSitePrompt,
@@ -33,6 +41,7 @@ import {
   type SchoolChatbotData,
   type SystemPromptType,
 } from "./prompts"
+import { ASK_RE } from "./stream"
 import {
   formatSupport,
   isHelpIndexQuestion,
@@ -43,8 +52,6 @@ import {
   writtenFor,
   type SupportTopic,
 } from "./support"
-import { ASK_RE } from "./stream"
-import { appPath, pageGuide } from "./page-guide"
 import { resourcesFor } from "./support-media"
 import { startTurn } from "./threads"
 import type {
@@ -346,7 +353,11 @@ async function claudeModeText(
     const school = await fetchSchoolData(subdomain)
     if (school) return buildSchoolSitePrompt(school, locale, chatbot)
   }
-  return buildSaasMarketingPrompt(locale, chatbot, (await getExchangeRates()).rates)
+  return buildSaasMarketingPrompt(
+    locale,
+    chatbot,
+    (await getExchangeRates()).rates
+  )
 }
 
 /**
@@ -387,7 +398,10 @@ export type ChatPlan =
       turn: PlanTurn | null
       topicSlugs: string[]
       /** Set when the Claude lane is on: its cached blocks and who asks. */
-      claude: { system: [string, string, string]; userKey: string } | null
+      claude: {
+        system: [string, string, string] | [string, string, string, string]
+        userKey: string
+      } | null
       /** The cards for the guide a model's tag names. */
       cardsFor: (slug: string) => ChatResource[]
     }
@@ -434,7 +448,9 @@ export async function prepareChat(req: ChatRequest): Promise<ChatPlan> {
     // The dashboard desk answers signed-in members of this school only.
     const desk = promptType === "schoolSupport"
     const session = await auth()
-    const seat = desk ? await supportMember(locale, tenant, session?.user) : null
+    const seat = desk
+      ? await supportMember(locale, tenant, session?.user)
+      : null
     if (seat === "signed-out") {
       return { kind: "error", status: 401, error: chatbot.replySignIn }
     }
@@ -538,7 +554,8 @@ export async function prepareChat(req: ChatRequest): Promise<ChatPlan> {
     const helps = isSaas || desk
     const texts = helps ? lastUserTexts(messages) : []
     const helpIndex =
-      helps && isHelpIndexQuestion(texts[0] ?? "", [chatbot.saasSupportQuestion])
+      helps &&
+      isHelpIndexQuestion(texts[0] ?? "", [chatbot.saasSupportQuestion])
     // The desk carries a third guide: a signed-in user's question is almost
     // always a how-to, and a near miss costs more than the extra tokens. A
     // member never needs the sales guides (pricing, getting started).
@@ -547,10 +564,22 @@ export async function prepareChat(req: ChatRequest): Promise<ChatPlan> {
     const onPage = desk
       ? pageGuide(SUPPORT_TOPICS, req.pathname, member?.role)
       : undefined
+    // Solved cases that went live without a deploy: global ones everywhere,
+    // a school's own only on that school's desk. The sales bot reads global
+    // entries only; the school site bot doesn't help with the product.
+    const liveEntries = helps
+      ? await loadLiveEntries(
+          desk && tenant.kind === "school" ? tenant.schoolId : null
+        )
+      : []
     const keyworded = helpIndex
       ? []
-      : matchTopics(texts, desk ? 3 : 2, member?.role, { excludeSales: desk })
-    const matched = !helpIndex && !keyworded.length && onPage ? [onPage] : keyworded
+      : matchTopics(texts, desk ? 3 : 2, member?.role, {
+          excludeSales: desk,
+          extra: toTopics(liveEntries),
+        })
+    const matched =
+      !helpIndex && !keyworded.length && onPage ? [onPage] : keyworded
     support = desk || helpIndex || isSupportQuestion(matched)
 
     // The help center lives on the main domain; a school subdomain (the
@@ -565,7 +594,10 @@ export async function prepareChat(req: ChatRequest): Promise<ChatPlan> {
       const route = topic.routes?.find(
         (r) => here !== r && isRouteAllowedForRole(r, userRole)
       )
-      if (!route || topic.routes?.some((r) => here === r || here.startsWith(`${r}/`)))
+      if (
+        !route ||
+        topic.routes?.some((r) => here === r || here.startsWith(`${r}/`))
+      )
         return []
       return [
         {
@@ -605,7 +637,12 @@ export async function prepareChat(req: ChatRequest): Promise<ChatPlan> {
         : fallbackReply(chatbot, promptType, support),
       cutOff: chatbot.answerCutOff,
     }
-    const topicSlugs = matched.slice(0, 1).map((t) => t.slug)
+    // Stored by guide: a live entry stands for its guide (or none), so the
+    // cards rebuild from a real topic when the thread is read back.
+    const topicSlugs = matched
+      .slice(0, 1)
+      .map(guideOf)
+      .filter((s): s is string => Boolean(s))
 
     // "What can you help with?" has one right answer — the guide list. A
     // 20B model asked for it still invents steps, so it is answered here.
@@ -641,8 +678,9 @@ export async function prepareChat(req: ChatRequest): Promise<ChatPlan> {
     }
     const claude = claudeEnabled()
       ? {
-          system: [
+          system: withKnown(
             helpCenter(locale),
+            knownAnswers(locale, liveEntries),
             modeBlock(
               promptType,
               locale,
@@ -651,13 +689,15 @@ export async function prepareChat(req: ChatRequest): Promise<ChatPlan> {
             contextBlock({
               now: new Date(),
               lang: locale,
-              role: member ? (chatbot[member.roleKey] ?? chatbot.roleStaff) : undefined,
+              role: member
+                ? (chatbot[member.roleKey] ?? chatbot.roleStaff)
+                : undefined,
               school: member?.schoolName ?? undefined,
-              guess: keyworded[0]?.slug,
+              guess: guideOf(keyworded[0]),
               page: onPage?.slug,
               extra: helps && !desk ? askState(messages, locale, support) : "",
-            }),
-          ] as [string, string, string],
+            })
+          ),
           // Opaque and stable per person: the profile id, hashed.
           userKey: createHash("sha256")
             .update(`chatbot:${turn?.profileId ?? clientIpFrom(h)}`)
@@ -695,6 +735,14 @@ export async function prepareChat(req: ChatRequest): Promise<ChatPlan> {
     }
   }
 }
+
+/** A live entry stands for its guide: the model may only tag real guides. */
+const guideOf = (topic: SupportTopic | undefined) =>
+  topic?.slug.startsWith("entry:")
+    ? topic.guide.split("/").pop() === "support"
+      ? undefined
+      : topic.guide.split("/").pop()
+    : topic?.slug
 
 const textOf = (m: { content: unknown }) =>
   typeof m.content === "string" ? m.content : ""

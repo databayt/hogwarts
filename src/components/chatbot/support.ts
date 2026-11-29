@@ -102,24 +102,28 @@ export function terms(text: string): string[] {
     .map(stem)
 }
 
-const INDEX = SUPPORT_TOPICS.map((topic) => ({
-  topic,
-  phrases: topic.keywords.map((k) => normalize(k).split(" ").filter(Boolean)),
-  // The guide's own name and one-line summary in both languages: a
-  // question that uses the guide's words lands on it even when no
-  // keyword phrase was written for that wording.
-  terms: new Set(
-    terms(
-      [
-        topic.slug.replace(/-/g, " "),
-        topic.title.ar,
-        topic.title.en,
-        topic.summary.ar,
-        topic.summary.en,
-      ].join(" ")
-    )
-  ),
-}))
+function indexOf(topic: SupportTopic) {
+  return {
+    topic,
+    phrases: topic.keywords.map((k) => normalize(k).split(" ").filter(Boolean)),
+    // The guide's own name and one-line summary in both languages: a
+    // question that uses the guide's words lands on it even when no
+    // keyword phrase was written for that wording.
+    terms: new Set(
+      terms(
+        [
+          topic.slug.replace(/-/g, " "),
+          topic.title.ar,
+          topic.title.en,
+          topic.summary.ar,
+          topic.summary.en,
+        ].join(" ")
+      )
+    ),
+  }
+}
+
+const INDEX = SUPPORT_TOPICS.map(indexOf)
 
 /**
  * How much one shared word says: a word in one guide's summary points at
@@ -197,11 +201,16 @@ export function matchTopics(
   texts: string[],
   n = 2,
   role?: SupportRole,
-  options: { excludeSales?: boolean } = {}
+  options: { excludeSales?: boolean; extra?: SupportTopic[] } = {}
 ): SupportTopic[] {
-  const pool = options.excludeSales
-    ? INDEX.filter(({ topic }) => !topic.sales)
+  // `extra`: live support entries (knowledge.ts), scored beside the guides
+  // without touching the module's index.
+  const base = options.extra?.length
+    ? [...INDEX, ...options.extra.map(indexOf)]
     : INDEX
+  const pool = options.excludeSales
+    ? base.filter(({ topic }) => !topic.sales)
+    : base
   // Earlier messages only fill in for a follow-up that names no topic of its
   // own ("and after that?"). A new question that does — attendance after an
   // add-student chat — is about itself: the earlier question's many keyword
@@ -209,29 +218,31 @@ export function matchTopics(
   const latest = normalize(texts[0] ?? "")
   const ownTopic = pool.some(({ phrases }) => score(latest, phrases) > 0)
   const normalized = ownTopic ? [latest] : texts.map(normalize)
-  const scored = pool.map(({ topic, phrases, terms: topicTerms }) => {
-    let hits = 0
-    let termHits = 0
-    let strong = false
-    normalized.forEach((text, i) => {
-      const weight = 1 / (i + 1) ** 2
-      hits += score(text, phrases) * weight
-      const t = termScore(text, topicTerms)
-      termHits += t.score * weight
-      // The floor reads the latest message only: an earlier one is context.
-      if (i === 0) strong = t.count >= 2 || t.rarest >= RARE_TERM_IDF
+  const scored = pool
+    .map(({ topic, phrases, terms: topicTerms }) => {
+      let hits = 0
+      let termHits = 0
+      let strong = false
+      normalized.forEach((text, i) => {
+        const weight = 1 / (i + 1) ** 2
+        hits += score(text, phrases) * weight
+        const t = termScore(text, topicTerms)
+        termHits += t.score * weight
+        // The floor reads the latest message only: an earlier one is context.
+        if (i === 0) strong = t.count >= 2 || t.rarest >= RARE_TERM_IDF
+      })
+      const total =
+        hits > 0
+          ? hits + Math.min(termHits * 0.1, TERM_TIEBREAK)
+          : strong && termHits >= MIN_TERM_SCORE
+            ? Math.min(termHits * 0.3, TERM_ONLY_CAP)
+            : 0
+      // A signed-in teacher asking about "grades" means entering marks, not
+      // the admin's grade setup: ties go to the guides written for them.
+      const boost = total && role && writtenFor(topic, role) ? 0.5 : 0
+      return { topic, keyword: hits > 0, score: total + boost }
     })
-    const total =
-      hits > 0
-        ? hits + Math.min(termHits * 0.1, TERM_TIEBREAK)
-        : strong && termHits >= MIN_TERM_SCORE
-          ? Math.min(termHits * 0.3, TERM_ONLY_CAP)
-          : 0
-    // A signed-in teacher asking about "grades" means entering marks, not
-    // the admin's grade setup: ties go to the guides written for them.
-    const boost = total && role && writtenFor(topic, role) ? 0.5 : 0
-    return { topic, keyword: hits > 0, score: total + boost }
-  }).filter((s) => s.score > 0)
+    .filter((s) => s.score > 0)
   // Guides found by their words alone only stand in when no keyword hit.
   const anyKeyword = scored.some((s) => s.keyword)
   return scored

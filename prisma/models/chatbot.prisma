@@ -136,3 +136,36 @@ model ChatbotNote {
   @@index([profileId, createdAt])
   @@map("chatbot_notes")
 }
+
+enum SupportEntryStatus {
+  LIVE
+  RETIRED
+  PROMOTED
+}
+
+/// A solved support case, live the moment it is written: the chatbot (every
+/// lane) and the help center read it at runtime, no deploy. `schoolId` null =
+/// global (every desk); set = that school's desk only. A nightly script
+/// promotes global entries with a `guideSlug` into the MDX guide, then marks
+/// them PROMOTED (the MDX is canonical). Scrubbed of personal data before it is
+/// written (src/lib/support/scrub.ts). Not tenant-scoped in db.ts: the null
+/// schoolId is the point, readers filter explicitly. Plain string, no FK.
+model SupportEntry {
+  id         String             @id @default(cuid())
+  schoolId   String?
+  guideSlug  String?
+  symptom    String             @db.VarChar(300)
+  keywords   String[]
+  answerAr   String             @db.Text
+  answerEn   String             @db.Text
+  /// Where the case came from: "wa:6:10551", "report:hogwarts#485", "commit:8290977a1".
+  source     String?            @db.VarChar(200)
+  status     SupportEntryStatus @default(LIVE)
+  createdBy  String?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  promotedAt DateTime?
+
+  @@index([status, schoolId])
+  @@map("support_entries")
+}

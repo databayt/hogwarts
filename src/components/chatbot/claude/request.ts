@@ -82,7 +82,7 @@ function classify(error: unknown): ClaudeFallback {
  * Usage — even for a failed or cut answer — is reported in `finally`.
  */
 export async function* claudeAnswer(opts: {
-  system: [string, string, string]
+  system: [string, string, string] | [string, string, string, string]
   messages: Array<{ role: "user" | "assistant"; content: string }>
   /** An opaque per-person id for Anthropic's abuse tooling. */
   userKey: string
@@ -113,19 +113,27 @@ export async function* claudeAnswer(opts: {
   const tag = guideTagParser(GUIDE_SLUGS)
   // The API wants the conversation to open with the user.
   const messages = opts.messages.slice(
-    Math.max(0, opts.messages.findIndex((m) => m.role === "user"))
+    Math.max(
+      0,
+      opts.messages.findIndex((m) => m.role === "user")
+    )
   )
 
   try {
-    const [helpCenter, mode, context] = opts.system
+    // Three blocks, or four when live entries sit between the help center
+    // and the mode (see `withKnown`).
+    const blocks = opts.system.map((text, i, all) => ({
+      type: "text" as const,
+      text,
+      // Everything before the context is stable enough to cache.
+      ...(i < all.length - 1
+        ? { cache_control: { type: "ephemeral" as const } }
+        : {}),
+    }))
     const params = {
       model: CLAUDE_MODEL,
       max_tokens: 1024,
-      system: [
-        { type: "text", text: helpCenter, cache_control: { type: "ephemeral" } },
-        { type: "text", text: mode, cache_control: { type: "ephemeral" } },
-        { type: "text", text: context },
-      ],
+      system: blocks,
       messages,
       thinking: { type: "disabled" },
       // Not in SDK 0.68's types yet; the API reads it.
@@ -174,7 +182,10 @@ export async function* claudeAnswer(opts: {
 }
 
 function toItem(
-  t: { kind: "text"; text: string } | { kind: "guide"; slug: string } | { kind: "choose"; slugs: string[] },
+  t:
+    | { kind: "text"; text: string }
+    | { kind: "guide"; slug: string }
+    | { kind: "choose"; slugs: string[] },
   run: ClaudeRun
 ): ClaudeItem {
   if (t.kind === "text") {
