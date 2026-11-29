@@ -55,6 +55,22 @@ const tokens = (text: string): string[] =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean)
 
+/**
+ * Roster tokens keep «ى» apart from «ي»: folding them would make the
+ * preposition «على» the name «علي» and block nearly every Arabic sentence.
+ */
+const nameTokens = (text: string): string[] =>
+  text
+    .toLowerCase()
+    .replace(TASHKEEL, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+
+/** Everyday words that are also given names: a lone one never blocks. */
+const COMMON_WORDS = new Set(["ولي", "امر", "امل", "نور", "وعد"])
+
 const mask = (s: string) => (s.length <= 2 ? "*" : `${s[0]}…${s[s.length - 1]}`)
 
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu
@@ -75,7 +91,7 @@ const AR_PREFIX = /^[وبلفك]/
  */
 export function scrub(
   text: string,
-  options: { roster?: string[] } = {}
+  options: { roster?: string[]; allow?: string[] } = {}
 ): ScrubResult {
   const hits: ScrubHit[] = []
   const t = asciiDigits(text)
@@ -103,11 +119,17 @@ export function scrub(
     hits.push({ kind: "code", sample: mask(m[0]) })
   }
 
+  // `allow`: names that may appear (the team's own public names in docs).
+  const allowed = new Set(
+    (options.allow ?? []).map((n) => nameTokens(n).join(" "))
+  )
   const roster = (options.roster ?? [])
-    .map((n) => tokens(n))
+    .map((n) => nameTokens(n))
     .filter((parts) => parts.length > 1 || (parts[0]?.length ?? 0) >= 3)
+    .filter((parts) => !(parts.length === 1 && COMMON_WORDS.has(parts[0]!)))
+    .filter((parts) => !allowed.has(parts.join(" ")))
   if (roster.length) {
-    const words = tokens(t)
+    const words = nameTokens(t)
     const seen = new Set<string>()
     for (const parts of roster) {
       const key = parts.join(" ")

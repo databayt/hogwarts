@@ -85,7 +85,12 @@ async function main() {
     if (!input.schoolId)
       throw new Error("schoolId is required (the roster check)")
     const names = await roster(input.schoolId)
-    const results = texts.map((t) => scrub(String(t), { roster: names }))
+    const results = texts.map((t) =>
+      scrub(String(t), {
+        roster: names,
+        allow: Array.isArray(input.allow) ? input.allow.map(String) : [],
+      })
+    )
     const hits: ScrubHit[] = results.flatMap((r) => r.hits)
     const out: Record<string, unknown> = {
       ok: results.every((r) => r.ok),

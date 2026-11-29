@@ -109,3 +109,19 @@ describe("helpers", () => {
     expect(hit!.sample).not.toContain("260099")
   })
 })
+
+describe("scrub — Arabic words that look like names", () => {
+  it("«على» is a preposition, not the name «علي»", () => {
+    expect(kinds("اضغط على زر الدخول", ["علي"])).toEqual([])
+    expect(kinds("كلم علي في المجموعة", ["علي"])).toEqual(["name"])
+  })
+  it("a lone everyday word on the roster never blocks", () => {
+    expect(kinds("ولي الأمر يرى نور الشاشة", ["نور", "ولي"])).toEqual([])
+    expect(kinds("نور أحمد غابت", ["نور أحمد"])).toEqual(["name"])
+  })
+  it("allow lets the team's own names through", () => {
+    expect(scrub("Ali answers", { roster: ["Ali"], allow: ["Ali"] }).ok).toBe(
+      true
+    )
+  })
+})
