@@ -12,8 +12,14 @@
  * allowance made the first real schools (48 and 14 students) free forever.
  * A new school gets TRIAL_MONTHS free instead. Confirmed 2026-11-17 (kun
  * decision D-20261117-pricing-proportional-sar): 24 SAR per student at every
- * size, quoted in riyal, all-in with no VAT added; 50% at signing, then 4 ×
- * 12.5% ending with the school year.
+ * size, quoted in riyal, all-in with no VAT added.
+ *
+ * Since 2026-11-29 (founder decision): a minimum annual charge of 6,000 SAR
+ * covers up to 250 students — a smaller school still pays 6,000 — and each
+ * student above 250 adds 24 SAR. The year is paid in 4 equal instalments of
+ * 25%: the first when billing starts (the end of the free month, or signing
+ * when there is no trial), the other three spread evenly up to the end of the
+ * school year.
  *
  * Single source for the pricing cards, the calculator and the chatbot.
  */
@@ -26,10 +32,13 @@ export const FREE_STUDENTS = 0
 export const TRIAL_MONTHS = 1
 /** Saudi VAT — prices are quoted before it. */
 export const VAT_RATE = 0.15
-/** Half at signing, then four quarterly instalments (months 3, 6, 9, 12). */
-export const SIGNING_SHARE = 0.5
-export const INSTALMENT_SHARE = 0.125
-export const INSTALMENT_MONTHS = [3, 6, 9, 12] as const
+/** Minimum annual charge in SAR — covers up to MINIMUM_STUDENTS students. */
+export const MIN_ANNUAL_SAR = 6000
+/** Students the minimum charge covers (6,000 ÷ 24). */
+export const MINIMUM_STUDENTS = 250
+/** Four equal instalments of 25%: the first when billing starts, the rest spread evenly to the end of the school year. */
+export const INSTALMENT_COUNT = 4
+export const INSTALMENT_SHARE = 0.25
 /** Above this the school gets a dedicated contract (same per-student rate). */
 export const ENTERPRISE_STUDENTS = 1000
 
@@ -80,9 +89,11 @@ export function billableStudents(students: number): number {
   return Math.max(0, Math.round(students) - FREE_STUDENTS)
 }
 
-/** Annual price in SAR, before VAT. */
+/** Annual price in SAR, before VAT — never below the 6,000 SAR minimum. */
 export function annualPriceSAR(students: number): number {
-  return billableStudents(students) * RATE_SAR_PER_STUDENT_YEAR
+  const billable = billableStudents(students)
+  if (billable === 0) return 0
+  return Math.max(MIN_ANNUAL_SAR, billable * RATE_SAR_PER_STUDENT_YEAR)
 }
 
 export interface Quote {
@@ -95,8 +106,12 @@ export interface Quote {
   perStudentYear: number
   /** The rate itself, converted. */
   ratePerStudentYear: number
-  atSigning: number
+  /** The 6,000 SAR minimum, converted. */
+  minimum: number
+  /** One of the four equal 25% instalments. */
   instalment: number
+  /** True when the 6,000 SAR minimum applies (250 students or fewer). */
+  minimumApplies: boolean
 }
 
 export function quote(
@@ -114,8 +129,9 @@ export function quote(
     monthly: annual / 12,
     perStudentYear: n ? annual / n : 0,
     ratePerStudentYear: RATE_SAR_PER_STUDENT_YEAR * fx,
-    atSigning: annual * SIGNING_SHARE,
+    minimum: MIN_ANNUAL_SAR * fx,
     instalment: annual * INSTALMENT_SHARE,
+    minimumApplies: n > 0 && n <= MINIMUM_STUDENTS,
   }
 }
 

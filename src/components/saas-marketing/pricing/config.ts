@@ -2,7 +2,7 @@
 // Licensed under SSPL-1.0 -- see LICENSE for details
 
 // SaaS plan data: what each plan includes. What a student costs lives in
-// rates.ts — one rate (24 SAR a year) for every student, from the first, on
+// rates.ts — one rate (24 SAR a year, 6,000 SAR minimum) for every student, on
 // every plan. The "free" plan id is the free first month (TRIAL_MONTHS): the
 // whole product, before the first payment. The dictionary overlays display
 // text only.
@@ -117,7 +117,7 @@ export const pricingData: SubscriptionPlan[] = [
     title: "Pro",
     description: "For growing schools ready to scale",
     benefits: [
-      "Every student, 24 SAR a year",
+      "Every student, 24 SAR a year (6,000 SAR minimum)",
       "Unlimited teachers",
       "Custom branding",
       "Parent push notifications",
@@ -196,7 +196,7 @@ export const comparePlans: PlansRow[] = [
     pro: "Unlimited, billed per student",
     enterprise: "1,000+ (custom)",
     tooltip:
-      "Every new school gets one free month. After it, every student is 24 SAR a year, on every plan.",
+      "Every new school gets one free month. After it, every student is 24 SAR a year (6,000 SAR yearly minimum, covering 250 students), on every plan.",
   },
   {
     feature: "Teachers",

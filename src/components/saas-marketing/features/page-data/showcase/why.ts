@@ -18,7 +18,7 @@ export const WHY_CARDS: WhyCard[] = [
     id: "pricing",
     topic: "Pricing",
     headline: "A free first month",
-    body: "Then 24 SAR per student a year.",
+    body: "Then 24 SAR per student a year, 6,000 SAR minimum.",
     image: "/imported/zenda/why/tuition.webp",
     href: "/pricing",
   },

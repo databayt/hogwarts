@@ -323,7 +323,6 @@ export function PlanLimitsSection({
             </p>
             <p>
               {fill(tp.summary.schedule, {
-                signing: money(q.atSigning, currency),
                 instalment: money(q.instalment, currency),
               })}
             </p>

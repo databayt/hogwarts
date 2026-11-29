@@ -791,7 +791,7 @@
           "title": "Pro",
           "description": "For growing schools ready to scale",
           "benefits": [
-            "Every student, 24 SAR a year",
+            "Every student, 24 SAR a year (6,000 SAR minimum)",
             "Unlimited teachers",
             "Custom branding",
             "Parent push notifications",
@@ -884,7 +884,7 @@
           "whiteLabel": "Yes, white-label"
         },
         "tooltips": {
-          "students": "Every new school gets one free month. After it, every student is 24 SAR a year, on every plan.",
+          "students": "Every new school gets one free month. After it, every student is 24 SAR a year (6,000 SAR yearly minimum, covering 250 students), on every plan.",
           "apiAccess": "Pro and the free month are rate-limited; Ultra is unlimited.",
           "sso": "Single sign-on via SAML or OAuth — Enterprise only.",
           "sla": "Enterprise includes a contractual 99.9% uptime guarantee."
@@ -896,7 +896,7 @@
         "questions": [
           {
             "question": "How is the price calculated?",
-            "answer": "Every student weighs the same: 24 SAR (about $6.40) a year, from the first student. A school of 250 pays 6,000 SAR a year; a school of 50 pays 1,200 SAR. Add or remove one student and the price moves by exactly 24 SAR, with no bands or jumps."
+            "answer": "Every student weighs the same: 24 SAR (about $6.40) a year, with a minimum of 6,000 SAR a year that covers up to 250 students. A school of 250 or fewer (say 48 students) pays 6,000 SAR a year; above 250, each student adds exactly 24 SAR (300 students pay 7,200 SAR), with no bands or jumps."
           },
           {
             "question": "What counts as a \"student\"?",
@@ -908,7 +908,7 @@
           },
           {
             "question": "How do I pay?",
-            "answer": "One annual price: half at signing or when the free month ends, the rest in four instalments of 12.5%, the last by the end of the school year. Schools in Saudi Arabia pay in riyals by bank transfer; schools in Sudan pay the riyal price in Sudanese pounds at the bank rate on the day, by Bankak. No VAT is added. Hosting, support and updates are included — no separate invoices."
+            "answer": "One annual price, paid in four equal instalments of 25%: the first when billing starts (when the free month ends, or at signing if there is no trial) and the other three spread evenly up to the end of the school year. Schools in Saudi Arabia pay in riyals by bank transfer; schools in Sudan pay the riyal price in Sudanese pounds at the bank rate on the day, by Bankak. No VAT is added. Hosting, support and updates are included — no separate invoices."
           },
           {
             "question": "What support is included?",
@@ -927,7 +927,7 @@
       },
       "calculator": {
         "title": "Calculate your price",
-        "subtitle": "Every student weighs the same — {rate} a year. Your first month is free.",
+        "subtitle": "Every student weighs the same — {rate} a year, with a 6,000 SAR yearly minimum. Your first month is free.",
         "studentCountLabel": "Students",
         "resultFree": "Add your students to see the price",
         "talkToSales": "Talk to Sales",
@@ -937,8 +937,10 @@
         "monthlyLabel": "Per month",
         "perStudentLabel": "Per student, per year",
         "scheduleTitle": "Payment plan",
-        "atSigning": "When the free month ends (50%)",
-        "instalment": "Month {month} (12.5%)",
+        "instalmentFirst": "Instalment {n} of 4, when billing starts (25%)",
+        "instalment": "Instalment {n} of 4 (25%)",
+        "minimumNote": "Minimum annual charge — covers up to {students} students",
+        "breakdownAbove": "{minimum} for the first {included} students + {extra} students × {rate}",
         "enterpriseNote": "Over 1,000 students: the same rate, with a dedicated contract and account manager.",
         "vatNote": "All-in: hosting, support and updates included, with no VAT added.",
         "ratesNote": "Converted from SAR at the exchange rate of {date}.",

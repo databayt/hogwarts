@@ -3,10 +3,10 @@
 // Copyright (c) 2025-present databayt
 // Licensed under SSPL-1.0 -- see LICENSE for details
 
-// Per-student price calculator. Every student beyond the free 100 weighs the
-// same (rates.ts), so the price moves with every single student — the slider
-// steps by one, and the bill, the per-student cost and the instalment plan
-// all recompute live in the chosen currency.
+// Per-student price calculator. Every student weighs the same (rates.ts) above
+// the 6,000 SAR minimum (which covers 250 students), so the slider steps by
+// one and the bill, the per-student cost and the 4 × 25% instalment plan all
+// recompute live in the chosen currency.
 import { useState } from "react"
 import Link from "next/link"
 
@@ -21,7 +21,8 @@ import { CurrencyToggle, useCurrency } from "./currency"
 import {
   ENTERPRISE_STUDENTS,
   formatMoney,
-  INSTALMENT_MONTHS,
+  INSTALMENT_COUNT,
+  MINIMUM_STUDENTS,
   quote,
 } from "./rates"
 
@@ -135,10 +136,22 @@ export function Calculator({
                   {money(q.annual)}
                 </p>
                 <p className="muted mt-1 text-sm tabular-nums">
-                  {fill(t?.breakdown || "{billable} students × {rate}", {
-                    billable: q.billable.toLocaleString("en-US"),
-                    rate: money(q.ratePerStudentYear),
-                  })}
+                  {q.minimumApplies
+                    ? fill(
+                        t?.minimumNote ||
+                          "Minimum annual charge — covers up to {students} students",
+                        { students: String(MINIMUM_STUDENTS) }
+                      )
+                    : fill(
+                        t?.breakdownAbove ||
+                          "{minimum} for the first {included} students + {extra} students × {rate}",
+                        {
+                          minimum: money(q.minimum),
+                          included: String(MINIMUM_STUDENTS),
+                          extra: String(q.students - MINIMUM_STUDENTS),
+                          rate: money(q.ratePerStudentYear),
+                        }
+                      )}
                 </p>
               </div>
 
@@ -165,29 +178,27 @@ export function Calculator({
                 <p className="font-heading mb-3 text-sm font-semibold">
                   {t?.scheduleTitle || "Payment plan"}
                 </p>
-                <div className="flex items-center justify-between gap-4 border-b pb-2 text-sm">
-                  <span className="muted">
-                    {t?.atSigning || "At signing (50%)"}
-                  </span>
-                  <span className="font-medium tabular-nums">
-                    {money(q.atSigning)}
-                  </span>
-                </div>
-                {INSTALMENT_MONTHS.map((month) => (
-                  <div
-                    key={month}
-                    className="flex items-center justify-between gap-4 border-b py-2 text-sm last:border-b-0"
-                  >
-                    <span className="muted">
-                      {fill(t?.instalment || "Month {month} (12.5%)", {
-                        month: String(month),
-                      })}
-                    </span>
-                    <span className="font-medium tabular-nums">
-                      {money(q.instalment)}
-                    </span>
-                  </div>
-                ))}
+                {Array.from({ length: INSTALMENT_COUNT }, (_, i) => i + 1).map(
+                  (n) => (
+                    <div
+                      key={n}
+                      className="flex items-center justify-between gap-4 border-b py-2 text-sm last:border-b-0"
+                    >
+                      <span className="muted">
+                        {fill(
+                          n === 1
+                            ? t?.instalmentFirst ||
+                                "Instalment {n} of 4, when billing starts (25%)"
+                            : t?.instalment || "Instalment {n} of 4 (25%)",
+                          { n: String(n) }
+                        )}
+                      </span>
+                      <span className="font-medium tabular-nums">
+                        {money(q.instalment)}
+                      </span>
+                    </div>
+                  )
+                )}
               </div>
 
               {isEnterprise && (

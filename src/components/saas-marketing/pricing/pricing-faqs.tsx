@@ -12,7 +12,7 @@ const defaultFaqs = [
   {
     question: "How is the price calculated?",
     answer:
-      "Every student weighs the same: 24 SAR (about $6.40) a year, from the first student. A school of 300 pays 7,200 SAR a year.",
+      "Every student weighs the same: 24 SAR (about $6.40) a year, with a minimum of 6,000 SAR a year that covers up to 250 students. A school of 48 pays 6,000 SAR; a school of 300 pays 7,200 SAR (6,000 plus 50 × 24).",
   },
   {
     question: 'What counts as a "student"?',
@@ -27,7 +27,7 @@ const defaultFaqs = [
   {
     question: "How do I pay?",
     answer:
-      "One annual price: half at signing or when the free month ends, the rest in four instalments of 12.5%, the last by the end of the school year. Schools in Saudi Arabia pay in riyals by bank transfer; schools in Sudan pay the riyal price in Sudanese pounds at the bank rate on the day, by Bankak. No VAT is added. Hosting, support and updates are included — no separate invoices.",
+      "One annual price, paid in four equal instalments of 25%: the first when billing starts (when the free month ends, or at signing if there is no trial) and the other three spread evenly up to the end of the school year. Schools in Saudi Arabia pay in riyals by bank transfer; schools in Sudan pay the riyal price in Sudanese pounds at the bank rate on the day, by Bankak. No VAT is added. Hosting, support and updates are included — no separate invoices.",
   },
 ]
 

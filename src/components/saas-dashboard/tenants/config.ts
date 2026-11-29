@@ -30,7 +30,7 @@ export const PLAN_TYPE_LABELS: Record<PlanType, string> = {
  */
 export const PLAN_TYPE_DESCRIPTIONS: Record<PlanType, string> = {
   free: "Up to 100 students, 10 teachers",
-  pro: "24 SAR per student a year for the first 250, then 16, then 14",
+  pro: "24 SAR per student a year, 6,000 SAR yearly minimum (covers 250 students)",
   enterprise: "1,000+ students, dedicated contract",
 } as const
 
