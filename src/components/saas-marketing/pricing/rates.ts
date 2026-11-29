@@ -17,8 +17,10 @@
  * Since 2026-11-29 (founder decision): a minimum annual charge of 6,000 SAR
  * covers up to 250 students — a smaller school still pays 6,000 — and each
  * student above 250 adds 24 SAR. The year is paid in 4 equal instalments of
- * 25%: the first when billing starts (the end of the free month, or signing
- * when there is no trial), the other three spread evenly up to the end of the
+ * 25%, in 4 consecutive months each due on the last day of the month: the
+ * first at the end of the month billing starts (the month the free month ends,
+ * or the month the contract starts when there is no trial), then the end of
+ * each of the next three months. The contract still runs to the end of the
  * school year.
  *
  * Single source for the pricing cards, the calculator and the chatbot.
@@ -36,7 +38,7 @@ export const VAT_RATE = 0.15
 export const MIN_ANNUAL_SAR = 6000
 /** Students the minimum charge covers (6,000 ÷ 24). */
 export const MINIMUM_STUDENTS = 250
-/** Four equal instalments of 25%: the first when billing starts, the rest spread evenly to the end of the school year. */
+/** Four equal instalments of 25%: one at the end of each of 4 consecutive months, the first in the month billing starts. */
 export const INSTALMENT_COUNT = 4
 export const INSTALMENT_SHARE = 0.25
 /** Above this the school gets a dedicated contract (same per-student rate). */

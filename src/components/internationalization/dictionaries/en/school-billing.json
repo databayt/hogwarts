@@ -80,7 +80,7 @@
       "allFree": "No students yet, so there is nothing to pay.",
       "reference": "About {amount}",
       "vat": "Excludes 15% VAT.",
-      "schedule": "Four equal payments of {instalment} (25% each): the first when billing starts, the other three spread evenly up to the end of the school year.",
+      "schedule": "Four equal payments of {instalment} (25% each): in 4 consecutive months, each due on the last day of the month: the first at the end of the month billing starts, then the end of each of the next three months.",
       "enterprise": "Above 1,000 students we sign a dedicated contract at the same rate."
     }
   },
