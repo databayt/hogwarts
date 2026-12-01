@@ -79,9 +79,11 @@ export async function AdminDashboard({
       <div className="space-y-6">
         <Card>
           <CardContent className="p-6">
-            <h3 className="mb-4">Dashboard Rendering Error</h3>
+            <h3 className="mb-4">
+              {dictionary?.dashboard?.roles?.errors?.renderTitle}
+            </h3>
             <p className="text-muted-foreground mb-2">
-              An error occurred while rendering the dashboard.
+              {dictionary?.dashboard?.roles?.errors?.renderBody}
             </p>
             <pre className="bg-muted max-h-40 overflow-auto rounded p-2 text-xs">
               {errorMessage}

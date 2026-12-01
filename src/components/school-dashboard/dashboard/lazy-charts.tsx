@@ -36,7 +36,7 @@ function ChartSectionSkeleton() {
   )
 }
 
-export function ChartSection(props: ChartSectionProps) {
+function ChartSectionLazy(props: ChartSectionProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [near, setNear] = useState(false)
 
@@ -65,6 +65,16 @@ export function ChartSection(props: ChartSectionProps) {
       {near ? <ChartSectionChunk {...props} /> : <ChartSectionSkeleton />}
     </div>
   )
+}
+
+/**
+ * Only the ADMIN charts are drawn from real data (`readiness`). Every other
+ * role's charts were invented series, so they render nothing — not even the
+ * skeleton, which would leave a hole where a section used to be.
+ */
+export function ChartSection(props: ChartSectionProps) {
+  if (props.role !== "ADMIN" || !props.readiness) return null
+  return <ChartSectionLazy {...props} />
 }
 
 export const PerformanceGauge = dynamic(() =>

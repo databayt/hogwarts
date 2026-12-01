@@ -456,38 +456,18 @@ async function guardianResourceUsage(
 }
 
 async function staffResourceUsage(): Promise<ResourceUsageRow[]> {
-  // Staff metrics — tasks/requests/efficiency are placeholders on the web too
-  // (there is no task or request model yet); only the work-day counts are real.
+  // Only the work-day count is real. "Tasks Assigned 12/20", "Requests
+  // Pending 5/15" and "Efficiency Score 88%" were written in for every school
+  // (there is no task or request model yet) and are gone.
   const today = new Date()
 
   return [
-    {
-      key: "tasksAssigned",
-      name: "Tasks Assigned",
-      used: 12,
-      limit: 20,
-      unit: "tasks",
-    },
-    {
-      key: "requestsPending",
-      name: "Requests Pending",
-      used: 5,
-      limit: 15,
-      unit: "requests",
-    },
     {
       key: "daysThisMonth",
       name: "Days This Month",
       used: getWorkDaysSoFar(today),
       limit: getWorkDaysInMonth(today),
       unit: "days",
-    },
-    {
-      key: "efficiencyScore",
-      name: "Efficiency Score",
-      used: 88,
-      limit: 100,
-      unit: "%",
     },
   ]
 }
@@ -691,7 +671,12 @@ export interface AdminReadinessOverview {
   /** Last 7 school days, oldest first. joined/expected are student class seats. */
   attendance: { date: string; joined: number; expected: number }[]
   /** Class joins per day by how the person got in. */
-  joinsByDay: { date: string; app: number; androidWeb: number; desktop: number }[]
+  joinsByDay: {
+    date: string
+    app: number
+    androidWeb: number
+    desktop: number
+  }[]
   /** % of teachers + students whose readiness level is ok; null with no members. */
   readinessPercent: number | null
   members: number
@@ -707,21 +692,24 @@ type AdminMembers = {
 }
 
 /** One readiness load per request — the overview and the usage table share it. */
-const loadAdminMembers = cache(async (schoolId: string): Promise<AdminMembers> => {
-  const now = new Date()
-  const rows = await loadMemberReadiness(schoolId, { now })
-  const weekAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000
-  return {
-    rows,
-    usage: {
-      total: rows.length,
-      active7d: rows.filter((r) => r.lastSeenAt && r.lastSeenAt.getTime() >= weekAgo)
-        .length,
-      onApp: rows.filter((r) => r.device.client === "app").length,
-      pushOn: rows.filter((r) => r.pushOn).length,
-    },
+const loadAdminMembers = cache(
+  async (schoolId: string): Promise<AdminMembers> => {
+    const now = new Date()
+    const rows = await loadMemberReadiness(schoolId, { now })
+    const weekAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000
+    return {
+      rows,
+      usage: {
+        total: rows.length,
+        active7d: rows.filter(
+          (r) => r.lastSeenAt && r.lastSeenAt.getTime() >= weekAgo
+        ).length,
+        onApp: rows.filter((r) => r.device.client === "app").length,
+        pushOn: rows.filter((r) => r.pushOn).length,
+      },
+    }
   }
-})
+)
 
 /**
  * Everything the admin charts need, loaded on the server and serializable:
@@ -754,9 +742,7 @@ export async function adminReadinessOverview(
   }
 
   const base = {
-    readinessPercent: okPercent(
-      members.rows.map((r) => r.readiness.level)
-    ),
+    readinessPercent: okPercent(members.rows.map((r) => r.readiness.level)),
     members: members.rows.length,
     attention: attentionList(members.rows, 8),
   }
@@ -1104,21 +1090,18 @@ export async function loadFeeCollectionMetrics(schoolId: string) {
     }
   } catch (error) {
     console.error("[loadFeeCollectionMetrics] Error fetching real data:", error)
-    // Fallback to mock data if tables don't exist or are empty
-    const totalStudents = await db.student.count({ where: { schoolId } })
-    const monthlyFeePerStudent = 5000
-    const expectedMonthlyRevenue = totalStudents * monthlyFeePerStudent
-    const collectionRate = 85
-
+    // No invented figures: a failed read reports zero, not a guess at the
+    // school's fees (the old fallback assumed 5,000 per student and an 85%
+    // collection rate).
     return {
-      totalExpected: expectedMonthlyRevenue,
-      collected: expectedMonthlyRevenue * 0.85,
-      pending: expectedMonthlyRevenue * 0.15,
-      overdue: expectedMonthlyRevenue * 0.05,
-      collectionRate,
-      defaulters: Math.floor(totalStudents * 0.15),
-      monthlyTarget: expectedMonthlyRevenue,
-      yearToDate: expectedMonthlyRevenue * 0.85 * (now.getMonth() + 1),
+      totalExpected: 0,
+      collected: 0,
+      pending: 0,
+      overdue: 0,
+      collectionRate: 0,
+      defaulters: 0,
+      monthlyTarget: 0,
+      yearToDate: 0,
     }
   }
 }

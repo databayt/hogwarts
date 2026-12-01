@@ -2,7 +2,6 @@
 // Licensed under SSPL-1.0 -- see LICENSE for details
 
 import Link from "next/link"
-import { format } from "date-fns"
 import { ChevronRight, TrendingDown, TrendingUp } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -13,19 +12,21 @@ import type { Dictionary } from "@/components/internationalization/dictionaries"
 import { getPrincipalDashboardData, getQuickLookData } from "./actions"
 import { ActivityRings } from "./activity-rings"
 import { EmptyState } from "./empty-state"
+import {
+  fill,
+  fmtMoney,
+  fmtNumber,
+  fmtWeekday,
+  fmtWeekdayFromIso,
+} from "./format"
 import { loadDashboardHero } from "./hero-data"
 import { InvoiceHistorySection } from "./invoice-history-section"
-import {
-  ChartSection,
-  ComparisonLineChart,
-  PerformanceGauge,
-  WeeklyActivityChart,
-} from "./lazy-charts"
+import { PerformanceGauge, WeeklyActivityChart } from "./lazy-charts"
 import { MetricCard } from "./metric-card"
 import { ProgressCard } from "./progress-card"
 import { QuickLookSection } from "./quick-look-section"
 import { ResourceUsageSection } from "./resource-usage-section"
-import { Upcoming } from "./upcoming"
+import { Upcoming, type PrincipalUpcomingData } from "./upcoming"
 import { Weather } from "./weather"
 import { getWeatherData } from "./weather-actions"
 
@@ -46,6 +47,8 @@ export async function PrincipalDashboard({
   dictionary,
   locale = "en",
 }: PrincipalDashboardProps) {
+  const t = dictionary?.dashboard?.roles?.principal
+  const errors = dictionary?.dashboard?.roles?.errors
   // Wrap entire component in try-catch for comprehensive error handling (like AdminDashboard)
   try {
     // Started before this dashboard's own data and awaited beside it —
@@ -66,36 +69,25 @@ export async function PrincipalDashboard({
     }
 
     const { school } = await hero
+    const currency = school?.currency || "USD"
 
     // Fetch real data from database with error handling
     let totalStudents = 0
     let totalTeachers = 0
     let totalClasses = 0
-    let recentAnnouncements: {
-      id: string
-      title: string | null
-      createdAt: Date
-    }[] = []
 
     try {
       if (user.schoolId) {
         const { db } = await import("@/lib/db")
-        const [students, teachers, classes, announcements] = await Promise.all([
+        const [students, teachers, classes] = await Promise.all([
           db.student.count({ where: { schoolId: user.schoolId } }),
           db.teacher.count({ where: { schoolId: user.schoolId } }),
           // "Classes" are sections (Grade 7-A) — subject-courses are retired
           db.section.count({ where: { schoolId: user.schoolId } }),
-          db.announcement.findMany({
-            where: { schoolId: user.schoolId, published: true },
-            take: 5,
-            orderBy: { createdAt: "desc" },
-            select: { id: true, title: true, createdAt: true },
-          }),
         ])
         totalStudents = students
         totalTeachers = teachers
         totalClasses = classes
-        recentAnnouncements = announcements
       }
     } catch (error) {
       console.error("[PrincipalDashboard] Error fetching school data:", error)
@@ -112,91 +104,77 @@ export async function PrincipalDashboard({
       )
     }
 
-    // Destructure with defaults for error handling
+    // Everything below comes from the school's own records. A score with no
+    // records behind it is null and is not drawn; there are no defaults such
+    // as "75" or "95".
     const {
-      performanceScorecard: mockPerformanceScorecard = {
-        overall: 0,
-        academic: 0,
-        attendance: 0,
-        discipline: 0,
-        parentSatisfaction: 0,
+      performanceScorecard = {
+        overall: null,
+        academic: null,
+        attendance: null,
+        financialHealth: null,
       },
-      criticalAlerts: mockCriticalAlerts = [],
-      todaysPriorities: mockTodaysPriorities = [],
-      academicTrends: mockAcademicTrends = [],
-      disciplinarySummary: mockDisciplinarySummary = {
-        totalIncidents: 0,
-        resolved: 0,
-        pending: 0,
-        topIssues: [],
-      },
-      staffEvaluations: mockStaffEvaluations = [],
-      budgetStatus: mockBudgetStatus = {
-        allocated: 0,
-        spent: 0,
-        remaining: 0,
-        utilization: 0,
-        projections: "On track",
-      },
-      parentFeedback: mockParentFeedback = {
-        overall: 0,
-        satisfaction: 0,
-        communication: 0,
-        academicQuality: 0,
-        facilities: 0,
-      },
-      goalProgress: mockGoalProgress = [],
-      boardMeetings: mockBoardMeetings = [],
+      criticalAlerts = [],
+      todaysPriorities = [],
+      academicTrends = [],
+      budgetStatus = null,
+      weeklyAttendance = [],
     } = principalData || {}
 
-    // TODO: Replace with real attendance data from attendance queries
-    const weeklyAttendance = [
-      { day: "Mon", value: 94 },
-      { day: "Tue", value: 92 },
-      { day: "Wed", value: 93 },
-      { day: "Thu", value: 91 },
-      { day: "Fri", value: 88 },
-    ]
+    const weeklyAttendanceData = weeklyAttendance.map((d) => ({
+      day: fmtWeekdayFromIso(d.date, locale),
+      value: d.value,
+    }))
 
-    const gradeComparison = [
-      { period: "Sep", current: 78, previous: 75 },
-      { period: "Oct", current: 80, previous: 76 },
-      { period: "Nov", current: 79, previous: 77 },
-      { period: "Dec", current: 82, previous: 78 },
-      { period: "Jan", current: 81, previous: 79 },
-      { period: "Feb", current: 84, previous: 80 },
-    ]
-
-    // Activity rings for school performance
+    // Activity rings for school performance — only the scores that exist
     const performanceRings = [
       {
-        label: "Academic",
-        value: mockPerformanceScorecard.academic,
+        label: t?.ringAcademic ?? "",
+        value: performanceScorecard.academic,
         color: "#22c55e",
-        current: mockPerformanceScorecard.academic,
-        target: 100,
-        unit: "score",
+        unit: t?.unitScore ?? "",
       },
       {
-        label: "Attendance",
-        value: mockPerformanceScorecard.attendance,
+        label: t?.ringAttendance ?? "",
+        value: performanceScorecard.attendance,
         color: "#3b82f6",
-        current: mockPerformanceScorecard.attendance,
-        target: 100,
-        unit: "rate",
+        unit: t?.unitRate ?? "",
       },
-      {
-        label: "Satisfaction",
-        value: mockPerformanceScorecard.parentSatisfaction,
-        color: "#8b5cf6",
-        current: mockPerformanceScorecard.parentSatisfaction,
-        target: 100,
-        unit: "score",
-      },
-    ]
+    ].flatMap((r) =>
+      r.value === null
+        ? []
+        : [{ ...r, value: r.value, current: r.value, target: 100 }]
+    )
 
     const studentTeacherRatio =
-      totalTeachers > 0 ? Math.round(totalStudents / totalTeachers) : 0
+      totalTeachers > 0 ? Math.round(totalStudents / totalTeachers) : null
+
+    const pendingAnnouncements =
+      todaysPriorities.find((p) => p.key === "pendingAnnouncements")?.count ?? 0
+
+    const upcomingData: PrincipalUpcomingData = {
+      criticalAlerts: criticalAlerts.map((a) => ({
+        type: a.type,
+        message: a.message,
+        severity:
+          a.severity === "high" || a.severity === "critical"
+            ? "high"
+            : a.severity === "medium"
+              ? "medium"
+              : "low",
+      })),
+      pendingApprovals: pendingAnnouncements,
+    }
+
+    const severityLabel = (severity: string) =>
+      (t?.severity as Record<string, string> | undefined)?.[severity] ??
+      severity
+
+    const budgetStatusLabel = budgetStatus?.projections
+      ? (t?.budgetStates as Record<string, string> | undefined)?.[
+          budgetStatus.projections
+        ]
+      : undefined
 
     return (
       <div className="space-y-6">
@@ -205,6 +183,7 @@ export async function PrincipalDashboard({
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:gap-8">
           <Upcoming
             role="PRINCIPAL"
+            data={upcomingData}
             locale={locale}
             subdomain={school?.domain || ""}
           />
@@ -228,54 +207,58 @@ export async function PrincipalDashboard({
         {/* Section 5: Invoice History (Budget Invoices) */}
         <InvoiceHistorySection role="PRINCIPAL" />
 
-        {/* Section 6: Analytics Charts */}
-        <ChartSection role="PRINCIPAL" />
+        {/* The School Analytics charts (`ChartSection role="PRINCIPAL"`) and the
+            year-over-year grade line stood here with hand-written series
+            (enrolment, attendance 92%, "+1.5%", Sep 78 / Oct 80 ...). They
+            return when a query supplies the real series. */}
 
         {/* ============ PRINCIPAL-SPECIFIC SECTIONS ============ */}
         {/* Key Metrics Row */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <MetricCard
-            title="Total Students"
-            value={totalStudents}
+            title={t?.totalStudents ?? ""}
+            value={fmtNumber(totalStudents, locale)}
             iconName="Users"
             iconColor="text-blue-500"
-            change={5.2}
-            changeType="positive"
             href={`/${locale}/students`}
           />
           <MetricCard
-            title="Total Teachers"
-            value={totalTeachers}
+            title={t?.totalTeachers ?? ""}
+            value={fmtNumber(totalTeachers, locale)}
             iconName="GraduationCap"
             iconColor="text-purple-500"
             href={`/${locale}/teachers`}
           />
           <MetricCard
-            title="Active Classes"
-            value={totalClasses}
+            title={t?.activeClasses ?? ""}
+            value={fmtNumber(totalClasses, locale)}
             iconName="BookOpen"
             iconColor="text-emerald-500"
             href={`/${locale}/subjects`}
           />
-          <MetricCard
-            title="Student:Teacher"
-            value={`${studentTeacherRatio}:1`}
-            iconName="BarChart3"
-            iconColor="text-amber-500"
-          />
+          {studentTeacherRatio !== null && (
+            <MetricCard
+              title={t?.studentTeacherRatio ?? ""}
+              value={`${fmtNumber(studentTeacherRatio, locale)}:1`}
+              iconName="BarChart3"
+              iconColor="text-amber-500"
+            />
+          )}
         </div>
 
         {/* Critical Alerts */}
-        {mockCriticalAlerts.length > 0 && (
+        {criticalAlerts.length > 0 && (
           <Card className="border-destructive/50 bg-destructive/5">
             <CardHeader className="pb-3">
               <CardTitle className="text-destructive flex items-center gap-2 text-base">
-                Critical Alerts
-                <Badge variant="destructive">{mockCriticalAlerts.length}</Badge>
+                {t?.criticalAlerts}
+                <Badge variant="destructive">
+                  {fmtNumber(criticalAlerts.length, locale)}
+                </Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {mockCriticalAlerts.map((alert, index) => (
+              {criticalAlerts.map((alert, index) => (
                 <div
                   key={index}
                   className="bg-background hover:bg-muted/50 flex items-center justify-between rounded-lg border p-3 transition-colors"
@@ -292,7 +275,7 @@ export async function PrincipalDashboard({
                         alert.severity === "high" ? "destructive" : "secondary"
                       }
                     >
-                      {alert.severity}
+                      {severityLabel(alert.severity)}
                     </Badge>
                     <p className="text-muted-foreground mt-1 text-xs">
                       {alert.action}
@@ -305,82 +288,73 @@ export async function PrincipalDashboard({
         )}
 
         {/* Main Content Grid */}
-        <div className="grid gap-6 lg:grid-cols-3">
-          {/* Grade Comparison Chart */}
-          <div className="lg:col-span-2">
-            <ComparisonLineChart
-              data={gradeComparison}
-              title="Academic Performance Trend"
-              description="Current vs Previous Year"
-              currentLabel="This Year"
-              previousLabel="Last Year"
-            />
+        {(performanceRings.length > 0 ||
+          performanceScorecard.overall !== null) && (
+          <div className="grid gap-6 lg:grid-cols-3">
+            {/* Performance Rings */}
+            {performanceRings.length > 0 && (
+              <div className="lg:col-span-2">
+                <ActivityRings
+                  activities={performanceRings}
+                  title={t?.schoolPerformance}
+                />
+              </div>
+            )}
+
+            {/* Overall Performance Gauge */}
+            {performanceScorecard.overall !== null && (
+              <PerformanceGauge
+                value={Math.round(performanceScorecard.overall)}
+                label={t?.schoolScore ?? ""}
+                description={t?.schoolScoreDesc}
+                maxValue={100}
+                color="hsl(142, 76%, 36%)"
+              />
+            )}
           </div>
+        )}
 
-          {/* Performance Rings */}
-          <ActivityRings
-            activities={performanceRings}
-            title="School Performance"
-          />
-        </div>
-
-        {/* Secondary Content Grid */}
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Weekly Attendance */}
+        {/* Weekly attendance — drawn only when attendance was taken */}
+        {weeklyAttendanceData.length > 0 && (
           <WeeklyActivityChart
-            data={weeklyAttendance}
-            title="Weekly Attendance"
-            label="Rate %"
+            data={weeklyAttendanceData}
+            title={t?.weeklyAttendance}
+            label={t?.weeklyAttendanceLabel}
             color="hsl(var(--chart-1))"
           />
-
-          {/* Overall Performance Gauge */}
-          <PerformanceGauge
-            value={Math.round(mockPerformanceScorecard.overall)}
-            label="School Score"
-            description="Overall performance index"
-            maxValue={100}
-            color="hsl(142, 76%, 36%)"
-          />
-        </div>
+        )}
 
         {/* Priorities and Academic Grid */}
         <div className="grid gap-6 md:grid-cols-2">
           {/* Today's Priorities */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base">
-                Today&apos;s Priorities
-              </CardTitle>
-              <Badge variant="outline">{format(new Date(), "EEEE")}</Badge>
+              <CardTitle className="text-base">{t?.todaysPriorities}</CardTitle>
+              <Badge variant="outline">{fmtWeekday(new Date(), locale)}</Badge>
             </CardHeader>
             <CardContent className="space-y-3">
-              {mockTodaysPriorities.length > 0 ? (
-                mockTodaysPriorities.map((item, index) => (
+              {todaysPriorities.length > 0 ? (
+                todaysPriorities.map((item, index) => (
                   <div
                     key={index}
                     className="hover:bg-muted/50 flex items-center justify-between rounded-lg border p-3 transition-colors"
                   >
-                    <div>
-                      <p className="font-medium">{item.priority}</p>
-                      <p className="text-muted-foreground text-sm">
-                        {item.time}
-                      </p>
-                    </div>
-                    <Badge
-                      variant={
-                        item.status === "scheduled" ? "default" : "secondary"
-                      }
-                    >
-                      {item.status}
-                    </Badge>
+                    <p className="font-medium">
+                      {fill(
+                        (t?.priorities as Record<string, string> | undefined)?.[
+                          item.key
+                        ],
+                        { count: fmtNumber(item.count, locale) }
+                      )}
+                    </p>
+                    <Badge variant="secondary">{t?.statusPending}</Badge>
                   </div>
                 ))
               ) : (
                 <EmptyState
                   iconName="Calendar"
-                  title="No priorities for today"
-                  description="Schedule looks clear"
+                  title={t?.noPriorities ?? ""}
+                  description={t?.noPrioritiesDesc}
                 />
               )}
             </CardContent>
@@ -389,17 +363,19 @@ export async function PrincipalDashboard({
           {/* Academic Trends */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base">Subject Performance</CardTitle>
+              <CardTitle className="text-base">
+                {t?.subjectPerformance}
+              </CardTitle>
               <Link
                 href={`/${locale}/grades`}
                 className="text-primary flex items-center gap-1 text-sm hover:underline"
               >
-                View all <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+                {t?.viewAll} <ChevronRight className="h-4 w-4 rtl:rotate-180" />
               </Link>
             </CardHeader>
             <CardContent className="space-y-3">
-              {mockAcademicTrends.length > 0 ? (
-                mockAcademicTrends.map((subject, index) => (
+              {academicTrends.length > 0 ? (
+                academicTrends.map((subject, index) => (
                   <div
                     key={index}
                     className="hover:bg-muted/50 flex items-center justify-between rounded-lg border p-3 transition-colors"
@@ -407,335 +383,137 @@ export async function PrincipalDashboard({
                     <div>
                       <p className="font-medium">{subject.subject}</p>
                       <p className="text-muted-foreground text-sm">
-                        Current Avg: {subject.currentAvg}%
+                        {fill(t?.currentAverage, {
+                          value: fmtNumber(Number(subject.currentAvg), locale, {
+                            maximumFractionDigits: 1,
+                          }),
+                        })}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      {subject.trend === "up" && (
-                        <TrendingUp className="h-4 w-4 text-emerald-500" />
-                      )}
-                      {subject.trend === "down" && (
-                        <TrendingDown className="text-destructive h-4 w-4" />
-                      )}
-                      <Badge
-                        variant={
-                          subject.trend === "up"
-                            ? "default"
-                            : subject.trend === "down"
-                              ? "destructive"
-                              : "secondary"
-                        }
-                        className={
-                          subject.trend === "up"
-                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
-                            : ""
-                        }
-                      >
-                        {subject.improvement}
-                      </Badge>
-                    </div>
+                    {/* The change badge only for a measured change; the
+                        action reports "stable" until a previous period exists. */}
+                    {subject.trend !== "stable" && (
+                      <div className="flex items-center gap-2">
+                        {subject.trend === "up" ? (
+                          <TrendingUp className="h-4 w-4 text-emerald-500" />
+                        ) : (
+                          <TrendingDown className="text-destructive h-4 w-4" />
+                        )}
+                        <Badge
+                          variant={
+                            subject.trend === "up" ? "default" : "destructive"
+                          }
+                          className={
+                            subject.trend === "up"
+                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
+                              : ""
+                          }
+                        >
+                          {subject.improvement}
+                        </Badge>
+                      </div>
+                    )}
                   </div>
                 ))
               ) : (
                 <EmptyState
                   iconName="BarChart3"
-                  title="No data available"
-                  description="Academic trends will appear here"
+                  title={t?.noAcademicData ?? ""}
+                  description={t?.noAcademicDataDesc}
                 />
               )}
             </CardContent>
           </Card>
         </div>
 
-        {/* Staff and Discipline Grid */}
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {/* Disciplinary Summary */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Discipline Summary</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-3 gap-4 text-center">
-                <div className="bg-muted/30 rounded-lg p-3">
-                  <p className="text-2xl font-bold">
-                    {mockDisciplinarySummary.totalIncidents}
-                  </p>
-                  <p className="text-muted-foreground text-xs">Total</p>
-                </div>
-                <div className="bg-muted/30 rounded-lg p-3">
-                  <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                    {mockDisciplinarySummary.resolved}
-                  </p>
-                  <p className="text-muted-foreground text-xs">Resolved</p>
-                </div>
-                <div className="bg-muted/30 rounded-lg p-3">
-                  <p className="text-2xl font-bold text-amber-600 dark:text-amber-400">
-                    {mockDisciplinarySummary.pending}
-                  </p>
-                  <p className="text-muted-foreground text-xs">Pending</p>
-                </div>
-              </div>
-              <div className="border-t pt-2">
-                <p className="text-muted-foreground mb-2 text-sm">Top Issues</p>
-                <div className="flex flex-wrap gap-2">
-                  {mockDisciplinarySummary.topIssues.map((issue, index) => (
-                    <Badge key={index} variant="outline">
-                      {issue}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Staff Evaluations */}
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base">Staff Evaluations</CardTitle>
-              <Badge variant="secondary">
-                {mockStaffEvaluations.length} due
-              </Badge>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {mockStaffEvaluations.length > 0 ? (
-                mockStaffEvaluations.map((evaluation, index) => (
-                  <div
-                    key={index}
-                    className="hover:bg-muted/50 flex items-center justify-between rounded-lg border p-3 transition-colors"
-                  >
-                    <div>
-                      <p className="font-medium">{evaluation.teacher}</p>
-                      <p className="text-muted-foreground text-sm">
-                        {evaluation.department}
-                      </p>
-                    </div>
-                    <div className="text-end">
-                      <Badge
-                        variant={
-                          evaluation.status === "in-progress"
-                            ? "default"
-                            : "secondary"
-                        }
-                      >
-                        {evaluation.status}
-                      </Badge>
-                      <p className="text-muted-foreground mt-1 text-xs">
-                        Due: {format(new Date(evaluation.dueDate), "MMM d")}
-                      </p>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <EmptyState
-                  iconName="Users"
-                  title="No evaluations due"
-                  description="All evaluations completed"
-                />
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Budget Status */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Budget Status</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Allocated</span>
-                  <span className="font-medium">
-                    ${(mockBudgetStatus.allocated / 1000000).toFixed(1)}M
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Spent</span>
-                  <span className="font-medium text-amber-600 dark:text-amber-400">
-                    ${(mockBudgetStatus.spent / 1000000).toFixed(2)}M
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Remaining</span>
-                  <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                    ${(mockBudgetStatus.remaining / 1000).toFixed(0)}K
-                  </span>
-                </div>
-              </div>
-              <div className="border-t pt-2">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-muted-foreground text-sm">
-                    Utilization
-                  </span>
-                  <span className="text-sm font-medium">
-                    {mockBudgetStatus.utilization}%
-                  </span>
-                </div>
-                <Progress
-                  value={mockBudgetStatus.utilization}
-                  className="h-2"
-                />
-                <p className="text-muted-foreground mt-2 text-center text-xs">
-                  Status: {mockBudgetStatus.projections}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Parent Feedback */}
+        {/* Budget Status — the school's approved budget, or an empty state */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              Parent Satisfaction Survey
-            </CardTitle>
+            <CardTitle className="text-base">{t?.budgetStatus}</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 md:grid-cols-5">
-              {[
-                { label: "Overall", value: mockParentFeedback.overall },
-                {
-                  label: "Satisfaction",
-                  value: mockParentFeedback.satisfaction,
-                },
-                {
-                  label: "Communication",
-                  value: mockParentFeedback.communication,
-                },
-                {
-                  label: "Academics",
-                  value: mockParentFeedback.academicQuality,
-                },
-                { label: "Facilities", value: mockParentFeedback.facilities },
-              ].map((item, index) => (
-                <div
-                  key={index}
-                  className="bg-muted/30 rounded-lg p-3 text-center"
-                >
-                  <p
-                    className={`text-2xl font-bold ${item.value >= 85 ? "text-emerald-600 dark:text-emerald-400" : item.value >= 75 ? "text-amber-600 dark:text-amber-400" : "text-destructive"}`}
-                  >
-                    {item.value}%
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    {item.label}
-                  </p>
+          <CardContent className="space-y-4">
+            {budgetStatus &&
+            budgetStatus.allocated !== null &&
+            budgetStatus.remaining !== null &&
+            budgetStatus.utilization !== null ? (
+              <>
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">
+                      {t?.allocated}
+                    </span>
+                    <span className="font-medium">
+                      {fmtMoney(budgetStatus.allocated, locale, currency)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">{t?.spent}</span>
+                    <span className="font-medium text-amber-600 dark:text-amber-400">
+                      {fmtMoney(budgetStatus.spent, locale, currency)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">
+                      {t?.remaining}
+                    </span>
+                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                      {fmtMoney(budgetStatus.remaining, locale, currency)}
+                    </span>
+                  </div>
                 </div>
-              ))}
-            </div>
+                <div className="border-t pt-2">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-muted-foreground text-sm">
+                      {t?.utilization}
+                    </span>
+                    <span className="text-sm font-medium">
+                      {fmtNumber(Math.round(budgetStatus.utilization), locale)}%
+                    </span>
+                  </div>
+                  <Progress
+                    value={Math.min(100, budgetStatus.utilization)}
+                    className="h-2"
+                  />
+                  {budgetStatusLabel && (
+                    <p className="text-muted-foreground mt-2 text-center text-xs">
+                      {t?.status}: {budgetStatusLabel}
+                    </p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <EmptyState
+                iconName="DollarSign"
+                title={t?.noBudget ?? ""}
+                description={t?.noBudgetDesc}
+              />
+            )}
           </CardContent>
         </Card>
 
-        {/* Goals and Meetings Grid */}
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Goal Progress */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Strategic Goals</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {mockGoalProgress.map((goal, index) => (
-                <div key={index} className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <p className="font-medium">{goal.goal}</p>
-                    <Badge
-                      variant={
-                        goal.progress >= 90
-                          ? "default"
-                          : goal.progress >= 70
-                            ? "secondary"
-                            : "destructive"
-                      }
-                    >
-                      {goal.progress}%
-                    </Badge>
-                  </div>
-                  <div className="text-muted-foreground flex justify-between text-sm">
-                    <span>Target: {goal.target}</span>
-                    <span>Current: {goal.current}</span>
-                  </div>
-                  <Progress value={goal.progress} className="h-2" />
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-
-          {/* Board Meetings */}
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base">
-                Upcoming Board Meetings
-              </CardTitle>
-              <Badge variant="outline">
-                {mockBoardMeetings.length} scheduled
-              </Badge>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {mockBoardMeetings.length > 0 ? (
-                mockBoardMeetings.map((meeting, index) => (
-                  <div
-                    key={index}
-                    className="hover:bg-muted/50 flex items-center justify-between rounded-lg border p-3 transition-colors"
-                  >
-                    <div>
-                      <p className="font-medium">{meeting.topic}</p>
-                      <p className="text-muted-foreground text-sm">
-                        {format(new Date(meeting.date), "EEEE, MMM d")}
-                      </p>
-                    </div>
-                    <div className="text-end">
-                      <Badge
-                        variant={
-                          meeting.status === "confirmed"
-                            ? "default"
-                            : "secondary"
-                        }
-                      >
-                        {meeting.status}
-                      </Badge>
-                      <p className="text-muted-foreground mt-1 text-xs">
-                        {meeting.attendees} attendees
-                      </p>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <EmptyState
-                  iconName="Calendar"
-                  title="No meetings scheduled"
-                  description="Board meetings will appear here"
-                />
-              )}
-            </CardContent>
-          </Card>
-        </div>
+        {/* The Discipline Summary, Staff Evaluations, Parent Satisfaction
+            Survey, Strategic Goals and Board Meetings cards stood here. Their
+            figures (a 5% incident rate, evaluations "due" in 5-day steps,
+            satisfaction 91.3%, three meetings) were written into
+            `actions.ts` for every school with no model behind them, so the
+            cards were removed rather than shown. Each returns with the model
+            that backs it. */}
 
         {/* Progress Cards */}
-        <div className="grid gap-6 md:grid-cols-3">
-          <ProgressCard
-            title="Academic Year"
-            current={7}
-            total={12}
-            unit="months"
-            iconName="Calendar"
-            showPercentage
-          />
-          <ProgressCard
-            title="Budget Utilization"
-            current={mockBudgetStatus.spent}
-            total={mockBudgetStatus.allocated}
-            unit="utilized"
-            iconName="DollarSign"
-            showPercentage
-          />
-          <ProgressCard
-            title="Evaluations Complete"
-            current={totalTeachers - mockStaffEvaluations.length}
-            total={totalTeachers || 1}
-            unit="staff"
-            iconName="CheckCircle"
-            showPercentage
-          />
-        </div>
+        {budgetStatus &&
+          budgetStatus.allocated !== null &&
+          budgetStatus.allocated > 0 && (
+            <div className="grid gap-6 md:grid-cols-3">
+              <ProgressCard
+                title={t?.budgetUtilization ?? ""}
+                current={budgetStatus.spent}
+                total={budgetStatus.allocated}
+                unit={t?.unitUtilized}
+                iconName="DollarSign"
+                showPercentage
+              />
+            </div>
+          )}
       </div>
     )
   } catch (renderError) {
@@ -751,10 +529,8 @@ export async function PrincipalDashboard({
       <div className="space-y-6">
         <Card>
           <CardContent className="p-6">
-            <h3 className="mb-4">Dashboard Rendering Error</h3>
-            <p className="text-muted-foreground mb-2">
-              An error occurred while rendering the dashboard.
-            </p>
+            <h3 className="mb-4">{errors?.renderTitle}</h3>
+            <p className="text-muted-foreground mb-2">{errors?.renderBody}</p>
             <pre className="bg-muted max-h-40 overflow-auto rounded p-2 text-xs">
               {errorMessage}
             </pre>

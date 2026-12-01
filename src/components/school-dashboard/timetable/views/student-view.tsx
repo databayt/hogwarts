@@ -352,6 +352,32 @@ export default function StudentView({
     []
   )
 
+  // Subject filter chips ("All subjects" + one per subject), the same row the
+  // Android timetable has above its day list. Client-side over the slots the
+  // grid already loaded — no refetch; local state (the timetable does not use
+  // nuqs anywhere).
+  const [subjectFilter, setSubjectFilter] = useState<string | null>(null)
+  const subjectNames = useMemo(() => {
+    const names = new Set<string>()
+    for (const slot of slots) {
+      const name = slot.subjectName || slot.subject
+      if (name) names.add(name)
+    }
+    return [...names].sort((a, b) => a.localeCompare(b, lang))
+  }, [slots, lang])
+  // A filter whose subject left the loaded week (term switch) falls back to all.
+  const activeSubject =
+    subjectFilter && subjectNames.includes(subjectFilter) ? subjectFilter : null
+  const visibleSlots = useMemo(
+    () =>
+      activeSubject
+        ? slots.filter(
+            (slot) => (slot.subjectName || slot.subject) === activeSubject
+          )
+        : slots,
+    [slots, activeSubject]
+  )
+
   if (error) {
     return (
       <Alert variant="destructive">
@@ -425,6 +451,34 @@ export default function StudentView({
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+
+          {subjectNames.length > 1 && (
+            <div
+              role="group"
+              aria-label={sv?.filterBySubject}
+              className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1"
+            >
+              {[null, ...subjectNames].map((name) => {
+                const selected = (name ?? null) === activeSubject
+                return (
+                  <button
+                    key={name ?? "__all"}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setSubjectFilter(name)}
+                    className={cn(
+                      "h-9 shrink-0 rounded-full border px-4 text-sm whitespace-nowrap transition-colors",
+                      selected
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background text-muted-foreground hover:text-foreground hover:bg-muted"
+                    )}
+                  >
+                    {name ?? sv?.allSubjects}
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
 
         {isLoadingData || isLoading ? (
@@ -443,7 +497,7 @@ export default function StudentView({
           />
         ) : (
           <SimpleGrid
-            slots={slots}
+            slots={visibleSlots}
             workingDays={visibleDays}
             periods={periods}
             isRTL={isRTL}

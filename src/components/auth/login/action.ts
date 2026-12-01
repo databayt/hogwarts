@@ -9,9 +9,9 @@ import { AuthError } from "next-auth"
 import * as z from "zod"
 
 import { touchActivity } from "@/lib/activity"
+import { toAsciiDigits } from "@/lib/ascii-digits"
 import { isBruteForceBlocked, logLoginAttempt } from "@/lib/audit-log"
 import { platformFromHeaders } from "@/lib/client-info"
-import { toAsciiDigits } from "@/lib/ascii-digits"
 import { getClientIp } from "@/lib/client-ip"
 import { db } from "@/lib/db"
 import { passwordMatches } from "@/lib/password-match"
@@ -42,6 +42,31 @@ import { getTwoFactorTokenByEmail } from "@/components/auth/verification/2f-toke
  *
  * The ONLY path to /onboarding is via explicit callbackUrl (from "Get Started" button)
  */
+/**
+ * Does this school teach live classes? One indexed read of the school's
+ * delivery mode: `online` (every section) or `hybrid` (some) count, `physical`
+ * does not. A failed read answers false, so login never breaks on it and the
+ * student keeps the fees redirect.
+ */
+async function schoolRunsLiveClasses(
+  schoolId: string | undefined
+): Promise<boolean> {
+  if (!schoolId) return false
+  try {
+    const school = await db.school.findUnique({
+      where: { id: schoolId },
+      select: { conferenceDeliveryMode: true },
+    })
+    return (
+      school?.conferenceDeliveryMode === "online" ||
+      school?.conferenceDeliveryMode === "hybrid"
+    )
+  } catch (error) {
+    console.error("[LOGIN-ACTION] live-class check failed:", error)
+    return false
+  }
+}
+
 export type LoginContext = "saas" | "school"
 
 export interface LoginOptions {
@@ -348,8 +373,20 @@ export const login = async (
       // navigation step that's caused real friction in the kingfahad pilot
       // (admin shares credentials → student logs in → lands on marketing →
       // gives up). Send them straight to /finance/fees/my instead.
+      //
+      // A STUDENT of a school that runs live classes (delivery mode online or
+      // hybrid) comes for the classes, not the fees: they go to the dashboard,
+      // where today's class and its Join sit first. GUARDIAN is unchanged.
       const role = existingUser.role
-      if (role === "STUDENT" || role === "GUARDIAN") {
+      const studentForLive =
+        role === "STUDENT" && (await schoolRunsLiveClasses(loginSchoolId))
+      if (studentForLive) {
+        finalRedirectUrl = `${baseUrl}/${redirectLocale}/dashboard`
+        console.log(
+          "[LOGIN-ACTION] 🎥 STUDENT of a live-class school to dashboard:",
+          { subdomain, role, finalRedirectUrl }
+        )
+      } else if (role === "STUDENT" || role === "GUARDIAN") {
         finalRedirectUrl = `${baseUrl}/${redirectLocale}/finance/fees/my`
         console.log("[LOGIN-ACTION] 💸 STUDENT/GUARDIAN to fees:", {
           subdomain,

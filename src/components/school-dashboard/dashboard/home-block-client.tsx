@@ -2,11 +2,11 @@
 
 // Copyright (c) 2025-present databayt
 // Licensed under SSPL-1.0 -- see LICENSE for details
-import Link from "next/link"
-
 import { cn } from "@/lib/utils"
 import { BlurImage } from "@/components/atom/blur-image"
 import { useDictionary } from "@/components/internationalization/use-dictionary"
+
+import { IntentLink } from "./intent-link"
 
 /**
  * The dashboard's opening block, ported from the Android app's home screen
@@ -185,7 +185,7 @@ export function HomeBlockClient({
           the block is the same; rows keep Android's 20dp. */}
       <div className="grid grid-cols-2 gap-x-8 gap-y-5 md:contents">
         {TILES.map((tile) => (
-          <Link
+          <IntentLink
             key={tile.key}
             href={`/${locale}${tile.href}`}
             className="flex flex-col items-center gap-[5px] focus:outline-none"
@@ -202,7 +202,7 @@ export function HomeBlockClient({
             <span className="text-foreground max-w-full truncate text-[13px] leading-4 font-semibold md:max-w-none md:overflow-visible">
               {dict?.tiles?.[tile.key] || tile.fallback}
             </span>
-          </Link>
+          </IntentLink>
         ))}
       </div>
     </div>

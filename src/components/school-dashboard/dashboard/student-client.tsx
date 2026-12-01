@@ -4,7 +4,6 @@
 // Licensed under SSPL-1.0 -- see LICENSE for details
 import type { QuickLookData } from "./actions"
 import { InvoiceHistorySection } from "./invoice-history-section"
-import { ChartSection } from "./lazy-charts"
 import { QuickLookSection } from "./quick-look-section"
 import { ResourceUsageSection } from "./resource-usage-section"
 import type { StudentDashboardData } from "./types"
@@ -51,10 +50,11 @@ export function StudentDashboardClient({
           data={quickLookData}
         /> */}
 
-        {/* Section 4: Analytics Charts. Directly under the quick actions, ahead
-            of the two tables, since 2026-09-09. The quick-action tiles
-            themselves render once, above every role, from `content.tsx`. */}
-        <ChartSection role="STUDENT" />
+        {/* Section 4, the Academic Performance charts, is hidden: their grades,
+            class average and attendance were hand-written placeholders, so
+            every student saw the same invented figures. Restore
+            `<ChartSection role="STUDENT" />` (from `./lazy-charts`) once a
+            query supplies the student's own grades and attendance. */}
 
         {/* Section 5: Resource Usage */}
         <ResourceUsageSection role="STUDENT" />

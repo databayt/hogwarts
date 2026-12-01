@@ -10,7 +10,11 @@ import { getWeatherData, type WeatherData } from "./weather-actions"
 
 export interface DashboardHero {
   weatherData: WeatherData | null
-  school: { domain: string | null; name: string | null } | null
+  school: {
+    domain: string | null
+    name: string | null
+    currency: string
+  } | null
 }
 
 /**
@@ -37,7 +41,7 @@ export async function loadDashboardHero(
       schoolId
         ? db.school.findUnique({
             where: { id: schoolId },
-            select: { domain: true, name: true },
+            select: { domain: true, name: true, currency: true },
           })
         : null
     ),

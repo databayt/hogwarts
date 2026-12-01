@@ -37,6 +37,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useDictionary } from "@/components/internationalization/use-dictionary"
+import { useLocale } from "@/components/internationalization/use-locale"
 
 import { getSubstitutionRecords, getTeacherAbsences } from "../actions"
 import { getAbsenceTypeOptions } from "../config"
@@ -101,6 +102,7 @@ export function SubstitutionsContent({ termId }: SubstitutionsContentProps) {
   const [absenceDialogOpen, setAbsenceDialogOpen] = useState(false)
   const { toast } = useToast()
   const { dictionary } = useDictionary()
+  const { locale } = useLocale()
 
   const t = dictionary?.school?.timetable?.substitutions
 
@@ -188,17 +190,17 @@ export function SubstitutionsContent({ termId }: SubstitutionsContentProps) {
     const sameDay = startDate.toDateString() === endDate.toDateString()
 
     if (sameDay) {
-      return startDate.toLocaleDateString(undefined, {
+      return startDate.toLocaleDateString(locale, {
         weekday: "short",
         month: "short",
         day: "numeric",
       })
     }
 
-    return `${startDate.toLocaleDateString(undefined, {
+    return `${startDate.toLocaleDateString(locale, {
       month: "short",
       day: "numeric",
-    })} - ${endDate.toLocaleDateString(undefined, {
+    })} - ${endDate.toLocaleDateString(locale, {
       month: "short",
       day: "numeric",
     })}`

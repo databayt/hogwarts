@@ -3,12 +3,13 @@
 // Copyright (c) 2025-present databayt
 // Licensed under SSPL-1.0 -- see LICENSE for details
 import React from "react"
-import Link from "next/link"
 
 import { cn } from "@/lib/utils"
 import { BlurImage } from "@/components/atom/blur-image"
 import { AnthropicIcons } from "@/components/icons"
 import { useDictionary } from "@/components/internationalization/use-dictionary"
+
+import { IntentLink } from "./intent-link"
 
 /**
  * QuickActions Component
@@ -206,7 +207,7 @@ export function QuickActions({
           const color = cardColors[index % cardColors.length]
 
           return (
-            <Link
+            <IntentLink
               key={`${action.label}-${index}`}
               href={`/${locale}${action.href ?? ""}`}
               className={cn(
@@ -241,7 +242,7 @@ export function QuickActions({
               <span className="text-foreground max-w-full truncate text-[13px] leading-4 font-semibold md:max-w-none md:overflow-visible">
                 {label}
               </span>
-            </Link>
+            </IntentLink>
           )
         })}
       </div>
@@ -275,12 +276,12 @@ export function QuickActions({
           )
 
           const wrappedContent = action.href ? (
-            <Link
+            <IntentLink
               href={`/${locale}${action.href}`}
               className="focus-visible:ring-primary block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             >
               {content}
-            </Link>
+            </IntentLink>
           ) : (
             <button
               onClick={action.onClick}

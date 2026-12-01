@@ -24,7 +24,7 @@ import { AnnouncementCard } from "./announcement-card"
 import { EmptyState } from "./empty-state"
 import { loadDashboardHero } from "./hero-data"
 import { InvoiceHistorySection } from "./invoice-history-section"
-import { ChartSection, ComparisonLineChart } from "./lazy-charts"
+import { ComparisonLineChart } from "./lazy-charts"
 import { MetricCard } from "./metric-card"
 import { ParentLiveToday } from "./parent-live-today"
 import { ProgressCard } from "./progress-card"
@@ -166,10 +166,10 @@ export async function ParentDashboard({
             hidden — restore it by putting its JSX back and re-importing
             `QuickLookSection` and `getQuickLookData`. */}
         <div className="space-y-6">
-          {/* Analytics, directly under the quick actions rather than below the
-              two tables — the order the student dashboard settled on. */}
-          <ChartSection role="GUARDIAN" />
-
+          {/* The Children's Progress charts are hidden: their grades and
+              attendance series were hand-written placeholders. Restore
+              `<ChartSection role="GUARDIAN" />` once a query supplies each
+              child's own numbers. */}
           <ResourceUsageSection role="GUARDIAN" />
 
           <InvoiceHistorySection role="GUARDIAN" />

@@ -76,6 +76,32 @@ export interface TranslationFileDiff {
 }
 
 /**
+ * CLDR plural categories that only SOME languages have. Arabic uses six
+ * (zero, one, two, few, many, other); English only `one` and `other`. A
+ * `.zero` / `.two` / `.few` / `.many` leaf that exists in one language only is
+ * therefore language grammar, not drift — adding a fake English `few` would be
+ * the bug.
+ */
+const LANGUAGE_SPECIFIC_PLURALS = new Set(["zero", "two", "few", "many"])
+
+/**
+ * Is `key` a language-specific plural form whose group exists on the side
+ * that lacks it? The group exists when a sibling `other` leaf is there
+ * (`other` is the one category every language must carry). A lone `…few` with
+ * no `…other` beside it is a real, half-written key and still counts as drift.
+ */
+function isLanguageSpecificPlural(
+  key: string,
+  otherSide: Set<string>
+): boolean {
+  const dot = key.lastIndexOf(".")
+  if (dot < 0) return false
+  const category = key.slice(dot + 1)
+  if (!LANGUAGE_SPECIFIC_PLURALS.has(category)) return false
+  return otherSide.has(`${key.slice(0, dot)}.other`)
+}
+
+/**
  * Convenience wrapper for the dictionary-pair case (the script's primary
  * caller). Returns `isSynced: true` only when both sides have exactly the
  * same leaf paths.
@@ -87,9 +113,18 @@ export function compareTranslationFiles(
   const arKeys = flattenKeys(arContent)
   const enKeys = flattenKeys(enContent)
   const diff = diffKeys(arKeys, enKeys)
+  const arSet = new Set(arKeys)
+  const enSet = new Set(enKeys)
+  // `missingFromA` = in EN, absent from AR; `missingFromB` = in AR, absent from EN.
+  const missingInAr = diff.missingFromA.filter(
+    (k) => !isLanguageSpecificPlural(k, arSet)
+  )
+  const missingInEn = diff.missingFromB.filter(
+    (k) => !isLanguageSpecificPlural(k, enSet)
+  )
   return {
-    missingInAr: diff.missingFromA,
-    missingInEn: diff.missingFromB,
-    isSynced: diff.missingFromA.length === 0 && diff.missingFromB.length === 0,
+    missingInAr,
+    missingInEn,
+    isSynced: missingInAr.length === 0 && missingInEn.length === 0,
   }
 }

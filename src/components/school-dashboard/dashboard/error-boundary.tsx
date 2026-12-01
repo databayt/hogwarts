@@ -8,6 +8,7 @@ import { CircleAlert, House, RefreshCw } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useDictionary } from "@/components/internationalization/use-dictionary"
 
 interface ErrorBoundaryState {
   hasError: boolean
@@ -92,41 +93,39 @@ export function DefaultErrorFallback({
   error: Error
   reset: () => void
 }) {
+  const { dictionary } = useDictionary()
+  const t = dictionary?.school?.dashboard?.roles?.errors
   const isDevelopment = process.env.NODE_ENV === "development"
 
   return (
     <div className="space-y-6">
       <Alert variant="destructive">
         <CircleAlert className="h-4 w-4" />
-        <AlertTitle>Dashboard Error</AlertTitle>
-        <AlertDescription>
-          We encountered an error while loading your dashboard. Please try
-          refreshing the page.
-        </AlertDescription>
+        <AlertTitle>{t?.loadTitle}</AlertTitle>
+        <AlertDescription>{t?.boundaryAlert}</AlertDescription>
       </Alert>
 
       <Card>
         <CardHeader>
           <CardTitle className="text-destructive">
-            Something went wrong
+            {t?.somethingWrong}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="text-muted-foreground text-sm">
-            An unexpected error occurred while loading your dashboard. Our team
-            has been notified and is working to resolve the issue.
-          </p>
+          <p className="text-muted-foreground text-sm">{t?.boundaryBody}</p>
 
           {isDevelopment && error && (
             <div className="bg-muted mt-4 rounded-lg p-4">
               <p className="mb-2 font-mono text-xs font-semibold">
-                Error Details:
+                {t?.errorDetails}
               </p>
               <pre className="overflow-auto font-mono text-xs">
                 {error.message}
                 {error.stack && (
                   <>
-                    {"\n\n"}Stack trace:{"\n"}
+                    {"\n\n"}
+                    {t?.stackTrace}
+                    {"\n"}
                     {error.stack}
                   </>
                 )}
@@ -137,14 +136,14 @@ export function DefaultErrorFallback({
           <div className="flex gap-2 pt-4">
             <Button onClick={reset} variant="default">
               <RefreshCw className="me-2 h-4 w-4" />
-              Retry
+              {t?.retry}
             </Button>
             <Button
               onClick={() => (window.location.href = "/")}
               variant="outline"
             >
               <House className="me-2 h-4 w-4" />
-              Go Home
+              {t?.goHome}
             </Button>
           </div>
         </CardContent>
@@ -157,27 +156,31 @@ export function DefaultErrorFallback({
  * Error fallback for specific lab sections
  */
 export function DashboardSectionError({
-  title = "Section unavailable",
-  message = "This section couldn't be loaded. Please try again.",
+  title,
+  message,
   onRetry,
 }: {
   title?: string
   message?: string
   onRetry?: () => void
 }) {
+  const { dictionary } = useDictionary()
+  const t = dictionary?.school?.dashboard?.roles?.errors
   return (
     <Card className="border-destructive/50">
       <CardContent className="pt-6">
         <div className="flex flex-col items-center justify-center space-y-4 py-8">
           <CircleAlert className="text-destructive/70 h-8 w-8" />
           <div className="space-y-2 text-center">
-            <h3 className="font-semibold">{title}</h3>
-            <p className="text-muted-foreground max-w-sm text-sm">{message}</p>
+            <h3 className="font-semibold">{title ?? t?.sectionUnavailable}</h3>
+            <p className="text-muted-foreground max-w-sm text-sm">
+              {message ?? t?.sectionUnavailableBody}
+            </p>
           </div>
           {onRetry && (
             <Button onClick={onRetry} variant="outline" size="sm">
               <RefreshCw className="me-2 h-3 w-3" />
-              Try Again
+              {t?.tryAgain}
             </Button>
           )}
         </div>

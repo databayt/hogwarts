@@ -4,6 +4,8 @@
 // Licensed under SSPL-1.0 -- see LICENSE for details
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
+import { useDictionary } from "@/components/internationalization/use-dictionary"
+import { useLocale } from "@/components/internationalization/use-locale"
 
 import type { AnnouncementCardProps } from "./types"
 
@@ -15,11 +17,14 @@ export function AnnouncementCard({
   priority = "normal",
   className,
 }: AnnouncementCardProps) {
+  const { dictionary } = useDictionary()
+  const { locale } = useLocale()
+  const t = dictionary?.school?.dashboard?.roles?.announcement
   const formattedDate = (() => {
     if (!date) return "-"
     if (typeof date === "string") return date
     try {
-      return date.toLocaleDateString()
+      return date.toLocaleDateString(locale)
     } catch {
       return "-"
     }
@@ -37,7 +42,7 @@ export function AnnouncementCard({
         <h4 className="text-foreground line-clamp-1 font-medium">{title}</h4>
         {priority === "high" && (
           <Badge variant="destructive" className="flex-shrink-0">
-            Urgent
+            {t?.urgent}
           </Badge>
         )}
       </div>
@@ -46,7 +51,11 @@ export function AnnouncementCard({
       </p>
       <div className="text-muted-foreground flex items-center justify-between text-xs">
         <span>{formattedDate}</span>
-        {author && <span>by {author}</span>}
+        {author && (
+          <span>
+            {t?.by} {author}
+          </span>
+        )}
       </div>
     </div>
   )

@@ -523,7 +523,7 @@ export const LoginForm = ({
                             />
                           </FormControl>
                           <Link
-                            href="/reset"
+                            href={`/${lang}/reset`}
                             className="muted text-start underline-offset-4 hover:underline"
                           >
                             {dictionary?.auth?.forgotPassword ||

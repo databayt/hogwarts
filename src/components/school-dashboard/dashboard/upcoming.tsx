@@ -24,6 +24,8 @@ import { Badge } from "@/components/ui/badge"
 import { AnthropicIcons } from "@/components/icons"
 import { useDictionary } from "@/components/internationalization/use-dictionary"
 
+import { fmtMoney } from "./format"
+
 // ============================================================================
 // TYPES
 // ============================================================================
@@ -113,7 +115,6 @@ export interface PrincipalUpcomingData {
     message: string
     severity: "high" | "medium" | "low"
   }[]
-  todayMeetings: number
   pendingApprovals: number
 }
 
@@ -140,112 +141,17 @@ export type UpcomingData =
 
 export interface UpcomingProps {
   role: UserRole
+  /**
+   * Real data for the role. The card used to fall back to sample numbers
+   * ("3 meetings", "12 pending payments", "Math Homework") when this was
+   * omitted; with nothing to show it now renders nothing.
+   */
   data?: UpcomingData
   locale: string
   subdomain: string
+  /** ISO 4217 code of the school's currency (accountant card amounts). */
+  currency?: string
   className?: string
-}
-
-// ============================================================================
-// DEFAULT MOCK DATA BY ROLE
-// ============================================================================
-
-const defaultStudentData: StudentUpcomingData = {
-  assignments: [
-    {
-      id: "1",
-      title: "Math Homework",
-      subject: "Mathematics",
-      dueDate: "Tomorrow",
-      isOverdue: false,
-      status: "not_submitted",
-    },
-    {
-      id: "2",
-      title: "Science Report",
-      subject: "Physics",
-      dueDate: "Yesterday",
-      isOverdue: true,
-      status: "not_submitted",
-    },
-  ],
-  nextClass: { subject: "Mathematics", time: "09:00 AM", room: "Room 101" },
-}
-
-const defaultTeacherData: TeacherUpcomingData = {
-  nextClass: {
-    subject: "Mathematics",
-    time: "09:00 AM",
-    room: "Room 101",
-    students: 32,
-  },
-  pendingGrading: 15,
-  attendanceDue: 3,
-  classesToday: 4,
-}
-
-const defaultParentData: ParentUpcomingData = {
-  children: [
-    { id: "1", name: "Ahmed", pendingAssignments: 3, overdueAssignments: 1 },
-    { id: "2", name: "Sara", pendingAssignments: 2, overdueAssignments: 0 },
-  ],
-  upcomingEvents: [{ title: "Parent-Teacher Meeting", date: "Next Monday" }],
-}
-
-const defaultStaffData: StaffUpcomingData = {
-  urgentTasks: [
-    { id: "1", title: "Prepare assembly hall", priority: "high" },
-    { id: "2", title: "Submit inventory report", priority: "medium" },
-  ],
-  pendingRequests: 5,
-  todaysTasks: 8,
-}
-
-const defaultAccountantData: AccountantUpcomingData = {
-  pendingPayments: { count: 12, totalAmount: 45000 },
-  overdueInvoices: { count: 4, totalAmount: 15000 },
-  todayCollections: 8500,
-}
-
-const defaultPrincipalData: PrincipalUpcomingData = {
-  criticalAlerts: [
-    {
-      type: "attendance",
-      message: "Grade 8 attendance below 85%",
-      severity: "medium",
-    },
-  ],
-  todayMeetings: 3,
-  pendingApprovals: 7,
-}
-
-const defaultAdminData: AdminUpcomingData = {
-  systemAlerts: [
-    { type: "storage", message: "Storage usage at 85%", severity: "medium" },
-  ],
-  pendingApprovals: 5,
-  activeIssues: 2,
-}
-
-function getDefaultData(role: UserRole): UpcomingData {
-  switch (role) {
-    case "STUDENT":
-      return defaultStudentData
-    case "TEACHER":
-      return defaultTeacherData
-    case "GUARDIAN":
-      return defaultParentData
-    case "STAFF":
-      return defaultStaffData
-    case "ACCOUNTANT":
-      return defaultAccountantData
-    case "PRINCIPAL":
-      return defaultPrincipalData
-    case "ADMIN":
-    case "DEVELOPER":
-    default:
-      return defaultAdminData
-  }
 }
 
 // ============================================================================
@@ -446,13 +352,16 @@ function AccountantCard({
   locale,
   subdomain,
   dict,
+  currency,
 }: {
   data: AccountantUpcomingData
   locale: string
   subdomain: string
   dict?: Record<string, string>
+  currency?: string
 }) {
-  const formatCurrency = (amount: number) => `$${amount.toLocaleString()}`
+  const formatCurrency = (amount: number) =>
+    fmtMoney(amount, locale, currency || "USD")
 
   return {
     title: dict?.financialStatus || "Financial Status",
@@ -502,7 +411,7 @@ function PrincipalCard({
 
   return {
     title: dict?.todaysPriorities || "Today's Priorities",
-    subtitle: `${data.todayMeetings} ${dict?.meetingsScheduled || "meetings scheduled"}`,
+    subtitle: `${data.criticalAlerts.length} ${dict?.alerts || "alerts"}`,
     icon: Calendar,
     badge:
       highAlerts > 0
@@ -512,10 +421,6 @@ function PrincipalCard({
           }
         : undefined,
     details: [
-      {
-        label: dict?.meetingsToday || "Meetings Today",
-        value: `${data.todayMeetings}`,
-      },
       {
         label: dict?.pendingApprovals || "Pending Approvals",
         value: `${data.pendingApprovals}`,
@@ -582,7 +487,8 @@ function getRoleCardConfig(
   data: UpcomingData,
   locale: string,
   subdomain: string,
-  dict?: Record<string, string>
+  dict?: Record<string, string>,
+  currency?: string
 ) {
   switch (role) {
     case "STUDENT":
@@ -619,6 +525,7 @@ function getRoleCardConfig(
         locale,
         subdomain,
         dict,
+        currency,
       })
     case "PRINCIPAL":
       return PrincipalCard({
@@ -660,6 +567,7 @@ export function Upcoming({
   data,
   locale,
   subdomain,
+  currency,
   className,
 }: UpcomingProps) {
   const [isFlipped, setIsFlipped] = useState(false)
@@ -668,16 +576,15 @@ export function Upcoming({
     | Record<string, string>
     | undefined
 
-  // Use provided data or fallback to defaults
-  const effectiveData = data || getDefaultData(role)
+  if (!data) return null
   const cardConfig = getRoleCardConfig(
     role,
-    effectiveData,
+    data,
     locale,
     subdomain,
-    dict
+    dict,
+    currency
   )
-  const Icon = cardConfig.icon
 
   return (
     <div
@@ -859,19 +766,21 @@ export function SimpleUpcoming({
   data,
   locale,
   subdomain,
+  currency,
   className,
 }: UpcomingProps) {
   const { dictionary } = useDictionary()
   const simpleDict = dictionary?.school?.dashboard?.upcoming as
     | Record<string, string>
     | undefined
-  const effectiveData = data || getDefaultData(role)
+  if (!data) return null
   const cardConfig = getRoleCardConfig(
     role,
-    effectiveData,
+    data,
     locale,
     subdomain,
-    simpleDict
+    simpleDict,
+    currency
   )
   const Icon = cardConfig.icon
 

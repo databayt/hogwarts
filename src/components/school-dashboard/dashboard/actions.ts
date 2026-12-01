@@ -85,6 +85,7 @@ import { teacherDaySlotFilter } from "@/components/school-dashboard/timetable/to
 import { getText } from "@/components/translation/display"
 import type { Lang } from "@/components/translation/types"
 
+import { fmtMoney } from "./format"
 import {
   loadFeeCollectionMetrics,
   loadInvoices,
@@ -1391,30 +1392,25 @@ export async function getPrincipalDashboardData() {
   const { schoolId } = await getTenantContext()
   if (!schoolId) throw new Error("Missing school context")
 
+  // Only what is read from the school's own records. The discipline summary,
+  // staff-evaluation schedule, parent survey, strategic goals and board
+  // meetings that stood here were written into this file for every school
+  // (no model behind them), so they are gone — no invented figure reaches the
+  // principal. They return when a model backs them.
   const [
     performanceScorecard,
     criticalAlerts,
     todaysPriorities,
     academicTrends,
-    disciplinarySummary,
-    staffEvaluations,
     budgetStatus,
-    parentFeedback,
-    goalProgress,
-    boardMeetings,
-    monthlyHighlights,
+    weeklyAttendance,
   ] = await Promise.all([
     getSchoolPerformanceScorecard(),
     getCriticalAlerts(),
     getTodaysPriorities(),
     getAcademicPerformanceTrends(),
-    getDisciplinarySummary(),
-    getStaffEvaluationsDue(),
     getBudgetStatus(),
-    getParentFeedback(),
-    getGoalProgress(),
-    getUpcomingBoardMeetings(),
-    getMonthlyHighlights(),
+    getWeeklyAttendanceRates(schoolId),
   ])
 
   return {
@@ -1422,54 +1418,86 @@ export async function getPrincipalDashboardData() {
     criticalAlerts,
     todaysPriorities,
     academicTrends,
-    disciplinarySummary,
-    staffEvaluations,
     budgetStatus,
-    parentFeedback,
-    goalProgress,
-    boardMeetings,
-    monthlyHighlights,
+    weeklyAttendance,
   }
+}
+
+/**
+ * Present-or-late share of attendance records for each of the last seven
+ * calendar days that has any records, oldest first. `date` is ISO (yyyy-mm-dd)
+ * so the caller formats the weekday in the page's language.
+ */
+async function getWeeklyAttendanceRates(
+  schoolId: string
+): Promise<{ date: string; value: number }[]> {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const rows = await db.attendance.groupBy({
+    by: ["date", "status"],
+    where: {
+      schoolId,
+      deletedAt: null,
+      date: { gte: subDays(today, 6), lte: today },
+    },
+    _count: { _all: true },
+  })
+  const byDay = new Map<string, { total: number; present: number }>()
+  for (const r of rows) {
+    const key = r.date.toISOString().slice(0, 10)
+    const cur = byDay.get(key) ?? { total: 0, present: 0 }
+    cur.total += r._count._all
+    if (r.status === "PRESENT" || r.status === "LATE") {
+      cur.present += r._count._all
+    }
+    byDay.set(key, cur)
+  }
+  return [...byDay.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, v]) => ({
+      date,
+      value: Math.round((v.present / v.total) * 100),
+    }))
 }
 
 export async function getSchoolPerformanceScorecard() {
   const { schoolId } = await getTenantContext()
   if (!schoolId) throw new Error("Missing school context")
 
-  const [
-    academicScore,
-    attendanceScore,
-    disciplineScore,
-    parentSatisfactionScore,
-    financialHealthScore,
-  ] = await Promise.all([
-    calculateAcademicScore(),
-    calculateAttendanceScore(),
-    calculateDisciplineScore(),
-    calculateParentSatisfactionScore(),
-    calculateFinancialHealthScore(),
-  ])
+  // Each score is null when the school has no records behind it. Discipline
+  // and parent satisfaction have no data source at all, so they are not part
+  // of the scorecard (they used to be the constants 85 and 88.5).
+  const [academicScore, attendanceScore, financialHealthScore] =
+    await Promise.all([
+      calculateAcademicScore(),
+      calculateAttendanceScore(),
+      calculateFinancialHealthScore(),
+    ])
 
+  const parts: [number | null, number][] = [
+    [academicScore, 0.3],
+    [attendanceScore, 0.25],
+    [financialHealthScore, 0.15],
+  ]
+  const present = parts.filter((p): p is [number, number] => p[0] !== null)
+  const weight = present.reduce((sum, [, w]) => sum + w, 0)
   const overall =
-    academicScore * 0.3 +
-    attendanceScore * 0.25 +
-    disciplineScore * 0.15 +
-    parentSatisfactionScore * 0.15 +
-    financialHealthScore * 0.15
+    weight > 0 ? present.reduce((sum, [v, w]) => sum + v * w, 0) / weight : null
+
+  const round = (n: number | null) =>
+    n === null ? null : Math.round(n * 10) / 10
 
   return {
-    overall: Math.round(overall * 10) / 10,
-    academic: Math.round(academicScore * 10) / 10,
-    attendance: Math.round(attendanceScore * 10) / 10,
-    discipline: Math.round(disciplineScore * 10) / 10,
-    parentSatisfaction: Math.round(parentSatisfactionScore * 10) / 10,
-    financialHealth: Math.round(financialHealthScore * 10) / 10,
+    overall: round(overall),
+    academic: round(academicScore),
+    attendance: round(attendanceScore),
+    financialHealth: round(financialHealthScore),
   }
 }
 
-async function calculateAcademicScore(): Promise<number> {
+async function calculateAcademicScore(): Promise<number | null> {
   const { schoolId } = await getTenantContext()
-  if (!schoolId) return 0
+  if (!schoolId) return null
 
   const recentExamResults = await db.examResult.findMany({
     where: { schoolId },
@@ -1478,7 +1506,7 @@ async function calculateAcademicScore(): Promise<number> {
     select: { percentage: true },
   })
 
-  if (recentExamResults.length === 0) return 75
+  if (recentExamResults.length === 0) return null
 
   return (
     recentExamResults.reduce((sum, r) => sum + r.percentage, 0) /
@@ -1486,9 +1514,9 @@ async function calculateAcademicScore(): Promise<number> {
   )
 }
 
-async function calculateAttendanceScore(): Promise<number> {
+async function calculateAttendanceScore(): Promise<number | null> {
   const { schoolId } = await getTenantContext()
-  if (!schoolId) return 0
+  if (!schoolId) return null
 
   const today = new Date()
   today.setHours(0, 0, 0, 0)
@@ -1509,29 +1537,18 @@ async function calculateAttendanceScore(): Promise<number> {
     }),
   ])
 
-  return totalRecords > 0 ? (presentRecords / totalRecords) * 100 : 95
+  return totalRecords > 0 ? (presentRecords / totalRecords) * 100 : null
 }
 
-async function calculateDisciplineScore(): Promise<number> {
-  const { schoolId } = await getTenantContext()
-  if (!schoolId) return 0
-  return 85
-}
-
-async function calculateParentSatisfactionScore(): Promise<number> {
-  const { schoolId } = await getTenantContext()
-  if (!schoolId) return 0
-  return 88.5
-}
-
-async function calculateFinancialHealthScore(): Promise<number> {
+async function calculateFinancialHealthScore(): Promise<number | null> {
   const financial = await getFinancialSummary()
-  const collectionScore = financial.revenue.collectionRate
-  const budgetScore = Math.max(
-    0,
-    100 - Math.abs(financial.budget.utilizationRate - 75)
-  )
-  return (collectionScore + budgetScore) / 2
+  const billed =
+    financial.revenue.total +
+    financial.revenue.pending +
+    financial.revenue.overdue
+  // No invoices yet: there is nothing to score.
+  if (billed <= 0) return null
+  return financial.revenue.collectionRate
 }
 
 export async function getCriticalAlerts() {
@@ -1596,19 +1613,15 @@ export async function getTodaysPriorities() {
   const { schoolId } = await getTenantContext()
   if (!schoolId) throw new Error("Missing school context")
 
+  // `priority` is a translation key resolved by the page (the principal
+  // dashboard's dictionary), `count` the real number it reports. The "Staff
+  // Meeting 9:00 AM" row that stood here was written in for every school.
   const priorities: Array<{
-    priority: string
-    time: string
-    status: "scheduled" | "pending" | "completed"
+    key: "pendingAnnouncements" | "complianceIssues"
+    count: number
+    status: "pending"
     type: string
   }> = []
-
-  priorities.push({
-    priority: "Staff Meeting",
-    time: "9:00 AM",
-    status: "scheduled" as const,
-    type: "meeting",
-  })
 
   const pendingAnnouncements = await db.announcement.count({
     where: { schoolId, published: false },
@@ -1616,8 +1629,8 @@ export async function getTodaysPriorities() {
 
   if (pendingAnnouncements > 0) {
     priorities.push({
-      priority: `Review ${pendingAnnouncements} Pending Announcements`,
-      time: "Urgent",
+      key: "pendingAnnouncements",
+      count: pendingAnnouncements,
       status: "pending" as const,
       type: "approval",
     })
@@ -1630,8 +1643,8 @@ export async function getTodaysPriorities() {
 
   if (urgentCompliance.length > 0) {
     priorities.push({
-      priority: `Address ${urgentCompliance.length} Compliance Issues`,
-      time: "Today",
+      key: "complianceIssues",
+      count: urgentCompliance.length,
       status: "pending" as const,
       type: "compliance",
     })
@@ -1692,182 +1705,58 @@ export async function getAcademicPerformanceTrends() {
   return trends.slice(0, 4)
 }
 
-export async function getDisciplinarySummary() {
-  const { schoolId } = await getTenantContext()
-  if (!schoolId) throw new Error("Missing school context")
-
-  const totalStudents = await db.student.count({ where: { schoolId } })
-  const incidentRate = 0.05
-  const totalIncidents = Math.floor(totalStudents * incidentRate)
-  const resolved = Math.floor(totalIncidents * 0.8)
-  const pending = totalIncidents - resolved
-
-  return {
-    totalIncidents,
-    resolved,
-    pending,
-    trend: "decreasing" as const,
-    topIssues: ["Late to class", "Missing homework", "Classroom disruption"],
-    monthlyComparison: {
-      current: totalIncidents,
-      previous: Math.floor(totalIncidents * 1.2),
-      change: -16.7,
-    },
-  }
-}
-
-export async function getStaffEvaluationsDue() {
-  const { schoolId } = await getTenantContext()
-  if (!schoolId) throw new Error("Missing school context")
-
-  const teachers = await db.teacher.findMany({
-    where: { schoolId },
-    take: 5,
-    select: {
-      id: true,
-      firstName: true,
-      middleName: true,
-      lastName: true,
-      teacherDepartments: {
-        where: { isPrimary: true },
-        select: { department: { select: { departmentName: true } } },
-        take: 1,
-      },
-    },
+/**
+ * The school's approved annual budget: the sum of its APPROVED / ACTIVE
+ * Budget rows, or null when it has none. Replaces the 1,200,000 / 2,500,000
+ * constants every school used to be measured against.
+ */
+async function getAnnualBudgetTotal(schoolId: string): Promise<number | null> {
+  const agg = await db.budget.aggregate({
+    where: { schoolId, status: { in: ["APPROVED", "ACTIVE"] } },
+    _sum: { totalAmount: true },
+    _count: { _all: true },
   })
-
-  const nameDisplay = await schoolNameDisplay(schoolId)
-
-  return teachers.map((teacher, index) => ({
-    teacher: displayName(teacher, nameDisplay),
-    department:
-      teacher.teacherDepartments[0]?.department?.departmentName || "General",
-    dueDate: new Date(
-      Date.now() + (index + 1) * 5 * 24 * 60 * 60 * 1000
-    ).toISOString(),
-    status: index === 1 ? ("in-progress" as const) : ("pending" as const),
-    lastEvaluation: subMonths(new Date(), 6 + index),
-  }))
+  if (agg._count._all === 0) return null
+  return Number(agg._sum.totalAmount ?? 0)
 }
 
 export async function getBudgetStatus() {
-  const financial = await getFinancialSummary()
+  const { schoolId } = await getTenantContext()
+  if (!schoolId) throw new Error("Missing school context")
 
-  const allocated = 2500000
-  const monthlyAllocated = allocated / 12
+  const [financial, annual] = await Promise.all([
+    getFinancialSummary(),
+    getAnnualBudgetTotal(schoolId),
+  ])
+
   const spent = financial.expenses.total
-  const remaining = monthlyAllocated - spent
+  // No approved budget: report the spend and nothing else.
+  if (annual === null || annual <= 0) {
+    return {
+      allocated: null as number | null,
+      spent,
+      remaining: null as number | null,
+      utilization: null as number | null,
+      projections: null as "over" | "onTrack" | "under" | null,
+      categories: financial.expenses.categories,
+    }
+  }
+
+  const monthlyAllocated = annual / 12
   const utilization = (spent / monthlyAllocated) * 100
 
   return {
     allocated: monthlyAllocated,
     spent,
-    remaining,
+    remaining: monthlyAllocated - spent,
     utilization,
-    projections:
-      utilization > 90
-        ? "Over budget"
-        : utilization > 75
-          ? "On track"
-          : "Under budget",
-    yearToDate: {
-      allocated: (allocated * (new Date().getMonth() + 1)) / 12,
-      spent: spent * (new Date().getMonth() + 1),
-    },
+    projections: (utilization > 90
+      ? "over"
+      : utilization > 75
+        ? "onTrack"
+        : "under") as "over" | "onTrack" | "under",
     categories: financial.expenses.categories,
   }
-}
-
-export async function getParentFeedback() {
-  const { schoolId } = await getTenantContext()
-  if (!schoolId) throw new Error("Missing school context")
-
-  const totalParents = await db.guardian.count({ where: { schoolId } })
-
-  return {
-    responseRate: 65,
-    totalResponses: Math.floor(totalParents * 0.65),
-    satisfaction: 91.3,
-    communication: 88.7,
-    academicQuality: 89.2,
-    facilities: 85.8,
-    safety: 92.1,
-    overall: 88.8,
-    trends: {
-      satisfaction: "up",
-      communication: "stable",
-      academicQuality: "up",
-    },
-    topConcerns: [
-      "More extracurricular activities",
-      "Better communication about student progress",
-      "Upgraded sports facilities",
-    ],
-  }
-}
-
-export async function getGoalProgress() {
-  const { schoolId } = await getTenantContext()
-  if (!schoolId) throw new Error("Missing school context")
-
-  const [academicScore, attendanceScore, parentFeedback] = await Promise.all([
-    calculateAcademicScore(),
-    calculateAttendanceScore(),
-    getParentFeedback(),
-  ])
-
-  return [
-    {
-      goal: "Improve Math Scores",
-      target: "85%",
-      current: `${academicScore.toFixed(1)}%`,
-      progress: (academicScore / 85) * 100,
-      deadline: endOfMonth(new Date()),
-    },
-    {
-      goal: "Reduce Absenteeism",
-      target: "5%",
-      current: `${(100 - attendanceScore).toFixed(1)}%`,
-      progress: Math.max(0, 100 - ((100 - attendanceScore) / 5) * 100),
-      deadline: endOfMonth(new Date()),
-    },
-    {
-      goal: "Parent Engagement",
-      target: "90%",
-      current: `${parentFeedback.overall}%`,
-      progress: (parentFeedback.overall / 90) * 100,
-      deadline: endOfMonth(new Date()),
-    },
-  ]
-}
-
-export async function getUpcomingBoardMeetings() {
-  const { schoolId } = await getTenantContext()
-  if (!schoolId) throw new Error("Missing school context")
-
-  return [
-    {
-      date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
-      topic: "Q4 Financial Review",
-      attendees: 8,
-      status: "confirmed" as const,
-      agenda: ["Budget review", "Fee structure", "Capital expenses"],
-    },
-    {
-      date: new Date(Date.now() + 35 * 24 * 60 * 60 * 1000).toISOString(),
-      topic: "Strategic Planning",
-      attendees: 10,
-      status: "tentative" as const,
-      agenda: ["5-year plan", "Expansion proposals", "Technology upgrades"],
-    },
-    {
-      date: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
-      topic: "Annual Budget Approval",
-      attendees: 12,
-      status: "confirmed" as const,
-      agenda: ["Budget approval", "Salary reviews", "Infrastructure projects"],
-    },
-  ]
 }
 
 export async function getMonthlyHighlights() {
@@ -2010,9 +1899,9 @@ export async function getExpenseMetrics() {
     const total = Number(totalExpenses._sum.amount || 0)
     const monthToDate = Number(monthToDateExpenses._sum.amount || 0)
 
-    // Estimate budget utilization (assuming 100K monthly budget if no budget defined)
-    const budgetUtilization =
-      total > 0 ? Math.min((monthToDate / 100000) * 100, 100) : 0
+    // Utilization is measured against the school's approved budget in
+    // getBudgetAnalysis; there is no assumed 100K monthly budget here.
+    const budgetUtilization = 0
 
     return {
       total,
@@ -2024,30 +1913,14 @@ export async function getExpenseMetrics() {
     }
   } catch (error) {
     console.error("[getExpenseMetrics] Error fetching real data:", error)
-    // Fallback to mock data
-    const expenseCategories = {
-      salaries: 750000,
-      utilities: 45000,
-      maintenance: 25000,
-      supplies: 35000,
-      transport: 20000,
-      activities: 15000,
-      administrative: 10000,
-      other: 5000,
-    }
-
-    const totalExpenses = Object.values(expenseCategories).reduce(
-      (sum, val) => sum + val,
-      0
-    )
-
+    // No invented figures: a failed read reports zero spend.
     return {
-      total: totalExpenses,
-      categories: expenseCategories,
-      monthToDate: totalExpenses * (now.getDate() / 30),
+      total: 0,
+      categories: {} as Record<string, number>,
+      monthToDate: 0,
       trending: "stable" as "up" | "down" | "stable",
-      largestCategory: "salaries",
-      budgetUtilization: 78.5,
+      largestCategory: "",
+      budgetUtilization: 0,
     }
   }
 }
@@ -2059,15 +1932,17 @@ export async function getBudgetAnalysis() {
   const feeMetrics = await getFeeCollectionMetrics()
   const expenseMetrics = await getExpenseMetrics()
 
-  const totalBudget = 1200000
-  const monthlyBudget = totalBudget / 12
+  // The school's own approved budget; none means no utilization to report.
+  const annualBudget = await getAnnualBudgetTotal(schoolId)
+  const hasBudget = annualBudget !== null && annualBudget > 0
+  const monthlyBudget = hasBudget ? annualBudget / 12 : 0
   const spent = expenseMetrics.total
-  const remaining = monthlyBudget - spent
-  const utilizationRate = (spent / monthlyBudget) * 100
+  const remaining = hasBudget ? monthlyBudget - spent : 0
+  const utilizationRate = hasBudget ? (spent / monthlyBudget) * 100 : 0
 
   const revenue = feeMetrics.collected
   const profitLoss = revenue - spent
-  const profitMargin = (profitLoss / revenue) * 100
+  const profitMargin = revenue > 0 ? (profitLoss / revenue) * 100 : 0
 
   return {
     totalBudget: monthlyBudget,
@@ -2078,8 +1953,9 @@ export async function getBudgetAnalysis() {
     expenses: spent,
     profitLoss,
     profitMargin,
-    status:
-      utilizationRate > 90
+    status: !hasBudget
+      ? "unknown"
+      : utilizationRate > 90
         ? "critical"
         : utilizationRate > 75
           ? "warning"
@@ -3019,18 +2895,28 @@ export async function getResourceUsageByRole(role: string) {
  * Reads the shared `loadInvoices` and formats for the web's `InvoiceHistory`:
  * an Arabic-formatted date and a `$`-prefixed amount.
  */
-export async function getInvoicesByRole(role: string) {
+export async function getInvoicesByRole(role: string, locale = "ar") {
   const session = await auth()
   const userId = session?.user?.id
   const schoolId = session?.user?.schoolId
 
   if (!schoolId) return []
 
-  const rows = await loadInvoices(role, { schoolId, userId })
+  // The role comes from the session: a server action is callable directly,
+  // and a client-supplied role would let a student read the school's ledger.
+  void role
+  const [rows, school] = await Promise.all([
+    loadInvoices(session?.user?.role ?? "", { schoolId, userId }),
+    db.school.findUnique({
+      where: { id: schoolId },
+      select: { currency: true },
+    }),
+  ])
+  const lang = locale === "en" ? "en" : "ar"
   return rows.map((row) => ({
     id: row.id,
-    date: formatDate(row.date, "ar"),
-    amount: `$${row.amount.toFixed(2)}`,
+    date: formatDate(row.date, lang),
+    amount: fmtMoney(row.amount, lang, school?.currency || row.currency),
     status: row.status,
     description: row.description,
   }))
@@ -3046,7 +2932,11 @@ export async function getFinancialOverviewByRole(role: string) {
 
   if (!schoolId) return null
 
-  switch (role.toUpperCase()) {
+  // The caller's role comes from the session, never from the argument: a
+  // server action is callable directly, so a client-supplied role would let
+  // anyone pick another role's view (DEVELOPER = platform totals).
+  void role
+  switch ((session?.user?.role ?? "").toUpperCase()) {
     case "STUDENT":
       return getStudentFinancialOverview(userId, schoolId)
     case "TEACHER":
@@ -3059,10 +2949,16 @@ export async function getFinancialOverviewByRole(role: string) {
       return getAccountantFinancialOverview(schoolId)
     case "PRINCIPAL":
       return getPrincipalFinancialOverview(schoolId)
-    case "ADMIN":
     case "DEVELOPER":
-    default:
       return getAdminFinancialOverview(schoolId)
+    case "ADMIN":
+    default:
+      // A school admin sees their own school only, never platform totals.
+      return {
+        schoolMetrics: {
+          totalUsers: await db.user.count({ where: { schoolId } }),
+        },
+      }
   }
 }
 
@@ -3152,21 +3048,19 @@ async function getParentFinancialOverview(
 }
 
 async function getStaffFinancialOverview(schoolId: string) {
-  // Staff see department budget status
-  return {
-    departmentBudget: {
-      allocated: 50000,
-      spent: 35000,
-      remaining: 15000,
-    },
-  }
+  // No department-budget model exists yet; the 50,000 / 35,000 figures that
+  // stood here were the same for every school.
+  return { departmentBudget: null }
 }
 
 async function getAccountantFinancialOverview(schoolId: string) {
-  const [feeMetrics, expenseMetrics] = await Promise.all([
+  const [feeMetrics, expenseMetrics, annualBudget] = await Promise.all([
     getFeeCollectionMetrics(),
     getExpenseMetrics(),
+    getAnnualBudgetTotal(schoolId),
   ])
+  const monthlyBudget =
+    annualBudget !== null && annualBudget > 0 ? annualBudget / 12 : null
 
   return {
     revenue: {
@@ -3177,9 +3071,13 @@ async function getAccountantFinancialOverview(schoolId: string) {
     },
     expenses: expenseMetrics,
     budget: {
-      allocated: 1200000 / 12,
-      remaining: 1200000 / 12 - expenseMetrics.total,
-      utilizationRate: expenseMetrics.budgetUtilization,
+      allocated: monthlyBudget,
+      remaining:
+        monthlyBudget === null ? null : monthlyBudget - expenseMetrics.total,
+      utilizationRate:
+        monthlyBudget === null
+          ? null
+          : (expenseMetrics.total / monthlyBudget) * 100,
     },
   }
 }
@@ -3206,9 +3104,6 @@ async function getAdminFinancialOverview(schoolId: string) {
     platformMetrics: {
       totalSchools,
       totalUsers,
-      mrr: 50000, // Mock data
-      arr: 600000,
-      growth: 12.5,
     },
   }
 }
@@ -3705,191 +3600,26 @@ export async function getStaffDashboardData() {
   const { schoolId } = await getTenantContext()
   if (!schoolId) throw new Error("Missing school context")
 
-  // Get real announcement count for context
-  const announcementCount = await db.announcement.count({
-    where: { schoolId, published: true },
-  })
-
-  // MOCK DATA — tasks and requests below are hardcoded placeholders
-  const tasks: StaffTask[] = [
-    {
-      id: "1",
-      task: "Process student registrations",
-      priority: "high",
-      status: "in-progress",
-      dueTime: "10:00 AM",
-    },
-    {
-      id: "2",
-      task: "Update attendance records",
-      priority: "medium",
-      status: "pending",
-      dueTime: "12:00 PM",
-    },
-    {
-      id: "3",
-      task: "Prepare monthly reports",
-      priority: "low",
-      status: "completed",
-      dueTime: "3:00 PM",
-    },
-    {
-      id: "4",
-      task: "Schedule parent meetings",
-      priority: "medium",
-      status: "pending",
-      dueTime: "5:00 PM",
-    },
-  ]
-
-  const requests: StaffRequest[] = [
-    {
-      id: "1",
-      type: "Student Transfer",
-      requester: "John Smith",
-      urgency: "high",
-      daysOpen: 2,
-      department: "Registrar",
-    },
-    {
-      id: "2",
-      type: "Document Request",
-      requester: "Sarah Johnson",
-      urgency: "medium",
-      daysOpen: 5,
-      department: "Admin",
-    },
-    {
-      id: "3",
-      type: "Schedule Change",
-      requester: "Mike Brown",
-      urgency: "low",
-      daysOpen: 1,
-      department: "Academic",
-    },
-    {
-      id: "4",
-      type: "Certificate Issue",
-      requester: "Emma Wilson",
-      urgency: "high",
-      daysOpen: 3,
-      department: "Registrar",
-    },
-  ]
-
-  const approvals: StaffApproval[] = [
-    {
-      id: "1",
-      item: "Field Trip Request",
-      requester: "Science Dept",
-      status: "pending",
-      daysLeft: 3,
-    },
-    {
-      id: "2",
-      item: "Budget Approval",
-      requester: "Math Dept",
-      status: "pending",
-      daysLeft: 7,
-    },
-    {
-      id: "3",
-      item: "Equipment Purchase",
-      requester: "IT Dept",
-      status: "pending",
-      daysLeft: 1,
-    },
-  ]
-
-  const maintenance: MaintenanceRequest[] = [
-    {
-      id: "1",
-      issue: "Broken projector in Room 101",
-      priority: "high",
-      assignedTo: "IT Team",
-      status: "in-progress",
-    },
-    {
-      id: "2",
-      issue: "HVAC maintenance Block B",
-      priority: "medium",
-      assignedTo: "Facilities",
-      status: "scheduled",
-    },
-    {
-      id: "3",
-      issue: "Plumbing repair - Staff room",
-      priority: "high",
-      assignedTo: "Maintenance",
-      status: "pending",
-    },
-  ]
-
-  const inventory: InventoryAlert[] = [
-    {
-      id: "1",
-      item: "Textbooks - Grade 10",
-      status: "Low stock",
-      quantity: 15,
-      threshold: 20,
-    },
-    {
-      id: "2",
-      item: "Lab Equipment",
-      status: "Out of stock",
-      quantity: 0,
-      threshold: 5,
-    },
-    {
-      id: "3",
-      item: "Office Supplies",
-      status: "Low stock",
-      quantity: 8,
-      threshold: 15,
-    },
-  ]
-
-  const visitors: VisitorEntry[] = [
-    {
-      id: "1",
-      visitor: "Mrs. Johnson (Parent)",
-      purpose: "Parent meeting",
-      time: "9:00 AM",
-      status: "checked-in",
-    },
-    {
-      id: "2",
-      visitor: "Office Supplies Inc.",
-      purpose: "Delivery",
-      time: "10:30 AM",
-      status: "checked-out",
-    },
-    {
-      id: "3",
-      visitor: "Mr. Davis (Parent)",
-      purpose: "Document pickup",
-      time: "11:45 AM",
-      status: "checked-in",
-    },
-  ]
-
-  const completedTasks = tasks.filter((t) => t.status === "completed").length
-  const totalTasks = tasks.length + 19 // Adding buffer for realistic numbers
+  // No model backs staff tasks, requests, approvals, maintenance, inventory
+  // or the visitor log yet. These used to be hand-written rows ("Process
+  // student registrations", "Mrs. Johnson (Parent)", ...) plus a workflow
+  // total padded with `+ 19` and `+ 11` — the same for every school. They are
+  // empty until a model supplies them, so the dashboard shows its empty states.
+  const tasks: StaffTask[] = []
+  const requests: StaffRequest[] = []
+  const approvals: StaffApproval[] = []
+  const maintenance: MaintenanceRequest[] = []
+  const inventory: InventoryAlert[] = []
+  const visitors: VisitorEntry[] = []
 
   const workflow: WorkflowStatus = {
-    inQueue: 8,
-    completedToday: completedTasks + 11,
-    overdue: 3,
-    totalTasks: totalTasks,
+    inQueue: 0,
+    completedToday: 0,
+    overdue: 0,
+    totalTasks: 0,
   }
 
-  const weeklyTaskCompletion = [
-    { day: "Mon", value: 15 },
-    { day: "Tue", value: 18 },
-    { day: "Wed", value: 12 },
-    { day: "Thu", value: 20 },
-    { day: "Fri", value: 14 },
-  ]
+  const weeklyTaskCompletion: { day: string; value: number }[] = []
 
   return {
     tasks,
@@ -3900,10 +3630,8 @@ export async function getStaffDashboardData() {
     visitors,
     workflow,
     weeklyTaskCompletion,
-    announcementCount,
   }
 }
-
 /**
  * The sections, of these, that the policy engine says are online right now —
  * one batched policy read. A class in one of them is joinable through its

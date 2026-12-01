@@ -210,9 +210,11 @@ export default async function DashboardContent({
       <div className="space-y-6">
         <Card>
           <CardContent className="p-6">
-            <h3 className="mb-4">Dashboard Error</h3>
+            <h3 className="mb-4">
+              {dictionary?.dashboard?.roles?.errors?.loadTitle}
+            </h3>
             <p className="text-muted-foreground mb-2">
-              An error occurred while loading the dashboard.
+              {dictionary?.dashboard?.roles?.errors?.loadBody}
             </p>
             <pre className="bg-muted max-h-40 overflow-auto rounded p-2 text-xs">
               {errorMessage}

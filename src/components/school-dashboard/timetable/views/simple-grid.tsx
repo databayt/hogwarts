@@ -45,6 +45,11 @@ interface Period {
   untimed?: boolean
 }
 
+/** True when a period's stored name is just a clock time ("16:00", "4:00 PM"). */
+function isTimeName(name: string): boolean {
+  return /^\s*\d{1,2}[:.]\d{2}(\s*[AaPp][Mm])?\s*$/.test(name)
+}
+
 interface SimpleGridProps {
   slots: Slot[]
   workingDays: number[]
@@ -397,17 +402,37 @@ function SimpleGrid({
                     STICKY_PERIOD_COL
                   )}
                 >
-                  <span className="text-sm font-medium text-neutral-700 sm:text-base dark:text-neutral-300 print:text-sm">
-                    {(dictionary?.period ?? "Period") + " "}
-                    {/* Period names are stored as the full "Period 1"; strip the
+                  {/* A period named by its clock time ("16:00") would read
+                      "الحصة 16:00" over "(16:00)" — the same time twice. Such a
+                      period shows the time once; a real name ("Period 3",
+                      "الحصة الثالثة") keeps its name with the time beneath. */}
+                  {isTimeName(period.name) ? (
+                    <span
+                      dir="ltr"
+                      className="text-sm font-medium text-neutral-700 sm:text-base dark:text-neutral-300 print:text-sm"
+                    >
+                      {period.untimed
+                        ? period.name
+                        : `${formatTime(period.startTime)} - ${formatTime(period.endTime)}`}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-sm font-medium text-neutral-700 sm:text-base dark:text-neutral-300 print:text-sm">
+                        {(dictionary?.period ?? "Period") + " "}
+                        {/* Period names are stored as the full "Period 1"; strip the
                         redundant prefix so the dictionary label isn't doubled
                         ("Period Period 1" → "Period 1" / "الحصة 1"). */}
-                    {period.name.replace(/^(period|الحصة)\s+/i, "")}
-                  </span>
-                  {!period.untimed && (
-                    <span className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                      ({formatTime(period.startTime)})
-                    </span>
+                        {period.name.replace(/^(period|الحصة)\s+/i, "")}
+                      </span>
+                      {!period.untimed && (
+                        <span
+                          dir="ltr"
+                          className="mt-1 text-xs text-neutral-500 dark:text-neutral-400"
+                        >
+                          ({formatTime(period.startTime)})
+                        </span>
+                      )}
+                    </>
                   )}
                 </div>
 

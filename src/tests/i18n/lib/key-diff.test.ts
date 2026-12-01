@@ -153,3 +153,41 @@ describe("compareTranslationFiles", () => {
     expect(diff.isSynced).toBe(true)
   })
 })
+
+// ---------------------------------------------------------------------------
+// CLDR plural categories are language grammar, not drift
+// ---------------------------------------------------------------------------
+
+describe("compareTranslationFiles — plural categories", () => {
+  const en = { items: { one: "{n} item", other: "{n} items" } }
+  const ar = {
+    items: {
+      zero: "لا عناصر",
+      one: "عنصر",
+      two: "عنصران",
+      few: "{n} عناصر",
+      many: "{n} عنصرًا",
+      other: "{n} عنصر",
+    },
+  }
+
+  it("does not report Arabic zero/two/few/many as missing in EN", () => {
+    const diff = compareTranslationFiles(ar, en)
+    expect(diff.missingInEn).toEqual([])
+    expect(diff.missingInAr).toEqual([])
+    expect(diff.isSynced).toBe(true)
+  })
+
+  it("still reports a missing `one` or `other` — those are real drift", () => {
+    const diff = compareTranslationFiles(
+      { items: { zero: "لا عناصر", other: "{n} عنصر" } },
+      en
+    )
+    expect(diff.missingInAr).toEqual(["items.one"])
+  })
+
+  it("still reports a lone plural category with no `other` beside it", () => {
+    const diff = compareTranslationFiles({ items: { few: "x" } }, { items: {} })
+    expect(diff.missingInEn).toEqual(["items.few"])
+  })
+})

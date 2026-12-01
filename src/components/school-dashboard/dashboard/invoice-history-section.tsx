@@ -9,6 +9,7 @@ import {
   type InvoiceItem,
 } from "@/components/billingsdk/invoice-history"
 import { useDictionary } from "@/components/internationalization/use-dictionary"
+import { useLocale } from "@/components/internationalization/use-locale"
 
 import { getInvoicesByRole } from "./actions"
 import type { DashboardRole } from "./resource-usage-section"
@@ -86,12 +87,13 @@ export function InvoiceHistorySection({
 
   // Use provided title or derive from role
   const title = sectionTitle || getHistoryTitleByRole(role, dict)
+  const { locale } = useLocale()
 
   useEffect(() => {
     let cancelled = false
     async function fetchData() {
       try {
-        const data = await getInvoicesByRole(role)
+        const data = await getInvoicesByRole(role, locale)
         if (cancelled) return
         const mappedInvoices: InvoiceItem[] = (data ?? []).map((item) => ({
           id: item.id,
@@ -111,7 +113,7 @@ export function InvoiceHistorySection({
     return () => {
       cancelled = true
     }
-  }, [role])
+  }, [role, locale])
 
   const handleDownload = (invoiceId: string) => {
     onDownload?.(invoiceId)

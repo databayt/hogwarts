@@ -2,7 +2,7 @@
 // Licensed under SSPL-1.0 -- see LICENSE for details
 
 import Link from "next/link"
-import { format, isToday, isTomorrow } from "date-fns"
+import { isToday, isTomorrow } from "date-fns"
 import { ArrowDownRight, ArrowUpRight, ChevronRight } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -12,9 +12,17 @@ import type { Dictionary } from "@/components/internationalization/dictionaries"
 import { getFinancialSummary } from "./actions"
 import { ActivityRings } from "./activity-rings"
 import { EmptyState } from "./empty-state"
+import {
+  fill,
+  fmtDay,
+  fmtMoney,
+  fmtMoneyCompact,
+  fmtNumber,
+  fmtTime,
+} from "./format"
 import { loadDashboardHero } from "./hero-data"
 import { InvoiceHistorySection } from "./invoice-history-section"
-import { ChartSection, PerformanceGauge } from "./lazy-charts"
+import { PerformanceGauge } from "./lazy-charts"
 import { MetricCard } from "./metric-card"
 import { ProgressCard } from "./progress-card"
 import { ResourceUsageSection } from "./resource-usage-section"
@@ -36,6 +44,8 @@ export async function AccountantDashboard({
   dictionary,
   locale = "en",
 }: AccountantDashboardProps) {
+  const t = dictionary?.dashboard?.roles?.accountant
+  const errors = dictionary?.dashboard?.roles?.errors
   // Wrap entire component in try-catch for comprehensive error handling (like AdminDashboard)
   try {
     // Started before this dashboard's own data and awaited beside it —
@@ -45,7 +55,10 @@ export async function AccountantDashboard({
     // `getQuickLookData` is not called here — restore it alongside the JSX
     // below. The Upcoming/Weather hero is back, so its fetch is made.
 
-    const { weatherData, school } = await hero
+    const { school } = await hero
+    const currency = school?.currency || "USD"
+    const money = (n: number) => fmtMoney(n, locale, currency)
+    const moneyCompact = (n: number) => fmtMoneyCompact(n, locale, currency)
 
     // Fetch real invoice data from database with error handling
     let totalInvoices = 0
@@ -111,7 +124,7 @@ export async function AccountantDashboard({
         ? recentTransactions
             .slice(0, 4)
             .map(
-              (t: {
+              (tx: {
                 id: string
                 type: string
                 amount: number
@@ -120,13 +133,13 @@ export async function AccountantDashboard({
                 description?: string
                 status?: string
               }) => ({
-                type: t.type === "fee_payment" ? "Payment" : "Expense",
-                amount: t.amount,
-                description: t.studentName
-                  ? `Fee payment - ${t.studentName}`
-                  : t.description || "Transaction",
-                status: t.status === "completed" ? "completed" : "pending",
-                time: format(t.date, "h:mm a"),
+                type: tx.type === "fee_payment" ? "payment" : "expense",
+                amount: tx.amount,
+                description: tx.studentName
+                  ? fill(t?.feePaymentFor, { name: tx.studentName })
+                  : tx.description || t?.transaction || "",
+                status: tx.status === "completed" ? "completed" : "pending",
+                time: fmtTime(tx.date, locale),
               })
             )
         : []
@@ -159,40 +172,36 @@ export async function AccountantDashboard({
         : []
 
     // Activity rings for financial health
+    const outstandingShare =
+      feeCollection.totalFees > 0
+        ? (feeCollection.outstanding / feeCollection.totalFees) * 100
+        : 0
     const financialRings = [
       {
-        label: "Collection",
+        label: t?.ringCollection ?? "",
         value: feeCollection.collectionRate,
         color: "#22c55e",
         current: feeCollection.collected,
         target: feeCollection.totalFees,
-        unit: "collected",
+        unit: t?.unitCollected ?? "",
       },
       {
-        label: "Invoices",
+        label: t?.ringInvoices ?? "",
         value: totalInvoices > 0 ? (paidInvoices / totalInvoices) * 100 : 0,
         color: "#3b82f6",
         current: paidInvoices,
         target: totalInvoices,
-        unit: "paid",
+        unit: t?.unitPaid ?? "",
       },
       {
-        label: "Outstanding",
-        value: Math.max(
-          0,
-          100 - (feeCollection.outstanding / feeCollection.totalFees) * 100
-        ),
-        color: feeCollection.outstanding > 50000 ? "#ef4444" : "#f59e0b",
+        label: t?.ringOutstanding ?? "",
+        value: Math.max(0, 100 - outstandingShare),
+        color: "#f59e0b",
         current: feeCollection.outstanding,
         target: 0,
-        unit: "pending",
+        unit: t?.unitPending ?? "",
       },
     ]
-
-    // Calculate totals for today
-    const todayTotal = todaysTransactions
-      .filter((t) => t.status === "completed")
-      .reduce((sum, t) => sum + t.amount, 0)
 
     return (
       <div className="space-y-8">
@@ -203,10 +212,10 @@ export async function AccountantDashboard({
             hidden — restore it by putting its JSX back and re-importing
             `QuickLookSection` and `getQuickLookData`. */}
         <div className="space-y-6">
-          {/* Analytics, directly under the quick actions rather than below the
-              two tables — the order the student dashboard settled on. */}
-          <ChartSection role="ACCOUNTANT" />
-
+          {/* The Financial Analytics charts (`ChartSection role="ACCOUNTANT"`)
+              are hidden: their revenue / expense series and "+8.5%" trend were
+              hand-written placeholders. They return when a query supplies the
+              real monthly series. */}
           <ResourceUsageSection role="ACCOUNTANT" />
 
           <InvoiceHistorySection role="ACCOUNTANT" />
@@ -216,29 +225,29 @@ export async function AccountantDashboard({
         {/* Key Metrics Row */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <MetricCard
-            title="Fees Collected"
-            value={`$${(feeCollection.collected / 1000).toFixed(0)}K`}
+            title={t?.feesCollected ?? ""}
+            value={moneyCompact(feeCollection.collected)}
             iconName="DollarSign"
             iconColor="text-emerald-500"
             href={`/${locale}/finance`}
           />
           <MetricCard
-            title="Outstanding"
-            value={`$${(feeCollection.outstanding / 1000).toFixed(0)}K`}
+            title={t?.outstanding ?? ""}
+            value={moneyCompact(feeCollection.outstanding)}
             iconName="Clock"
             iconColor="text-amber-500"
             href={`/${locale}/finance`}
           />
           <MetricCard
-            title="Total Invoices"
-            value={totalInvoices}
+            title={t?.totalInvoices ?? ""}
+            value={fmtNumber(totalInvoices, locale)}
             iconName="FileText"
             iconColor="text-blue-500"
             href={`/${locale}/finance/invoice`}
           />
           <MetricCard
-            title="Overdue"
-            value={`$${(feeCollection.overdue / 1000).toFixed(0)}K`}
+            title={t?.overdue ?? ""}
+            value={moneyCompact(feeCollection.overdue)}
             iconName="Bell"
             iconColor="text-destructive"
             href={`/${locale}/finance`}
@@ -255,12 +264,14 @@ export async function AccountantDashboard({
             What is left of the two rows is real: the rings read the school's
             own collection rate and invoice counts, the gauge the same rate. */}
         <div className="grid gap-6 md:grid-cols-2">
-          <ActivityRings activities={financialRings} title="Financial Health" />
+          <ActivityRings
+            activities={financialRings}
+            title={t?.financialHealth}
+          />
 
           <PerformanceGauge
             value={Math.round(feeCollection.collectionRate)}
-            label="Collection Rate"
-            description="Target: 95%"
+            label={t?.collectionRate ?? ""}
             maxValue={100}
             color="hsl(142, 76%, 36%)"
           />
@@ -272,9 +283,9 @@ export async function AccountantDashboard({
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-base">
-                Today&apos;s Transactions
+                {t?.recentTransactions}
               </CardTitle>
-              <Badge variant="outline">{format(new Date(), "MMM d")}</Badge>
+              <Badge variant="outline">{fmtDay(new Date(), locale)}</Badge>
             </CardHeader>
             <CardContent className="space-y-3">
               {todaysTransactions.length > 0 ? (
@@ -308,8 +319,8 @@ export async function AccountantDashboard({
                             : "text-destructive"
                         }`}
                       >
-                        {transaction.amount > 0 ? "+" : ""}$
-                        {Math.abs(transaction.amount).toLocaleString()}
+                        {transaction.amount > 0 ? "+" : ""}
+                        {money(Math.abs(transaction.amount))}
                       </p>
                       <Badge
                         variant={
@@ -323,7 +334,9 @@ export async function AccountantDashboard({
                             : ""
                         }
                       >
-                        {transaction.status}
+                        {transaction.status === "completed"
+                          ? t?.statusCompleted
+                          : t?.statusPending}
                       </Badge>
                     </div>
                   </div>
@@ -331,8 +344,8 @@ export async function AccountantDashboard({
               ) : (
                 <EmptyState
                   iconName="DollarSign"
-                  title="No transactions today"
-                  description="Transactions will appear here"
+                  title={t?.noTransactions ?? ""}
+                  description={t?.noTransactionsDesc}
                 />
               )}
             </CardContent>
@@ -341,12 +354,12 @@ export async function AccountantDashboard({
           {/* Pending Payments */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base">Pending Payments</CardTitle>
+              <CardTitle className="text-base">{t?.pendingPayments}</CardTitle>
               <Link
                 href={`/${locale}/finance`}
                 className="text-primary flex items-center gap-1 text-sm hover:underline"
               >
-                View all <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+                {t?.viewAll} <ChevronRight className="h-4 w-4 rtl:rotate-180" />
               </Link>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -365,13 +378,11 @@ export async function AccountantDashboard({
                       <div>
                         <p className="font-medium">{payment.student}</p>
                         <p className="text-muted-foreground text-sm">
-                          {payment.grade} • Due: {format(dueDate, "MMM d")}
+                          {payment.grade} • {t?.due}: {fmtDay(dueDate, locale)}
                         </p>
                       </div>
                       <div className="text-end">
-                        <p className="font-bold">
-                          ${payment.amount.toLocaleString()}
-                        </p>
+                        <p className="font-bold">{money(payment.amount)}</p>
                         <Badge
                           variant={
                             isOverdue
@@ -382,12 +393,12 @@ export async function AccountantDashboard({
                           }
                         >
                           {isOverdue
-                            ? "Overdue"
+                            ? t?.overdue
                             : isDueToday
-                              ? "Due Today"
+                              ? t?.dueToday
                               : isDueTomorrow
-                                ? "Tomorrow"
-                                : format(dueDate, "MMM d")}
+                                ? t?.tomorrow
+                                : fmtDay(dueDate, locale)}
                         </Badge>
                       </div>
                     </div>
@@ -396,8 +407,8 @@ export async function AccountantDashboard({
               ) : (
                 <EmptyState
                   iconName="FileText"
-                  title="No pending payments"
-                  description="All payments are up to date"
+                  title={t?.noPendingPayments ?? ""}
+                  description={t?.noPendingPaymentsDesc}
                 />
               )}
             </CardContent>
@@ -412,38 +423,40 @@ export async function AccountantDashboard({
         {/* Summary Stats */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Financial Summary</CardTitle>
+            <CardTitle className="text-base">{t?.financialSummary}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid gap-6 md:grid-cols-4">
               <div className="bg-muted/30 rounded-lg p-4 text-center">
                 <p className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">
-                  ${(feeCollection.collected / 1000).toFixed(0)}K
+                  {moneyCompact(feeCollection.collected)}
                 </p>
                 <p className="text-muted-foreground mt-1 text-sm">
-                  Total Collected
+                  {t?.totalCollected}
                 </p>
               </div>
               <div className="bg-muted/30 rounded-lg p-4 text-center">
                 <p className="text-3xl font-bold text-amber-600 dark:text-amber-400">
-                  ${(feeCollection.outstanding / 1000).toFixed(0)}K
+                  {moneyCompact(feeCollection.outstanding)}
                 </p>
                 <p className="text-muted-foreground mt-1 text-sm">
-                  Outstanding
+                  {t?.outstanding}
                 </p>
               </div>
               <div className="bg-muted/30 rounded-lg p-4 text-center">
                 <p className="text-3xl font-bold text-blue-600 dark:text-blue-400">
-                  {totalInvoices}
+                  {fmtNumber(totalInvoices, locale)}
                 </p>
-                <p className="text-muted-foreground mt-1 text-sm">Invoices</p>
+                <p className="text-muted-foreground mt-1 text-sm">
+                  {t?.invoices}
+                </p>
               </div>
               <div className="bg-muted/30 rounded-lg p-4 text-center">
                 <p className="text-primary text-3xl font-bold">
-                  {feeCollection.collectionRate.toFixed(0)}%
+                  {fmtNumber(Math.round(feeCollection.collectionRate), locale)}%
                 </p>
                 <p className="text-muted-foreground mt-1 text-sm">
-                  Collection Rate
+                  {t?.collectionRate}
                 </p>
               </div>
             </div>
@@ -453,18 +466,18 @@ export async function AccountantDashboard({
         {/* Progress Cards */}
         <div className="grid gap-6 md:grid-cols-2">
           <ProgressCard
-            title="Fee Collection"
+            title={t?.feeCollection ?? ""}
             current={feeCollection.collected}
             total={feeCollection.totalFees}
-            unit="collected"
+            unit={t?.unitCollected}
             iconName="DollarSign"
             showPercentage
           />
           <ProgressCard
-            title="Invoices Paid"
+            title={t?.invoicesPaid ?? ""}
             current={paidInvoices}
             total={Math.max(totalInvoices, 1)}
-            unit="invoices"
+            unit={t?.unitInvoices}
             iconName="FileText"
             showPercentage
           />
@@ -484,10 +497,8 @@ export async function AccountantDashboard({
       <div className="space-y-6">
         <Card>
           <CardContent className="p-6">
-            <h3 className="mb-4">Dashboard Rendering Error</h3>
-            <p className="text-muted-foreground mb-2">
-              An error occurred while rendering the dashboard.
-            </p>
+            <h3 className="mb-4">{errors?.renderTitle}</h3>
+            <p className="text-muted-foreground mb-2">{errors?.renderBody}</p>
             <pre className="bg-muted max-h-40 overflow-auto rounded p-2 text-xs">
               {errorMessage}
             </pre>

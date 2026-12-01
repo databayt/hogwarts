@@ -389,7 +389,7 @@ export default function TimetableSettingsContent({
   const handleDeletePeriod = async (periodId: string, periodName: string) => {
     if (
       !confirm(
-        s?.deleteConfirm ??
+        s?.deleteConfirm?.replace("{name}", periodName) ??
           `Are you sure you want to delete "${periodName}"? This cannot be undone.`
       )
     ) {

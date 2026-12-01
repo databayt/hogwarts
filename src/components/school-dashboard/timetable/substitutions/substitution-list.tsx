@@ -31,6 +31,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useDictionary } from "@/components/internationalization/use-dictionary"
+import { useLocale } from "@/components/internationalization/use-locale"
 
 import { cancelSubstitution, respondToSubstitution } from "../actions"
 
@@ -67,6 +68,7 @@ export function SubstitutionList({
   const [isPending, startTransition] = useTransition()
   const { toast } = useToast()
   const { dictionary } = useDictionary()
+  const { locale } = useLocale()
 
   const t = dictionary?.school?.timetable?.substitutions
 
@@ -193,7 +195,7 @@ export function SubstitutionList({
   }
 
   const formatDate = (date: Date) => {
-    return new Date(date).toLocaleDateString(undefined, {
+    return new Date(date).toLocaleDateString(locale, {
       weekday: "short",
       month: "short",
       day: "numeric",
@@ -346,7 +348,7 @@ export function SubstitutionList({
             {record.confirmedAt && (
               <p className="text-muted-foreground mt-2 text-xs">
                 {t?.list?.confirmedOn ?? "Confirmed on"}{" "}
-                {new Date(record.confirmedAt).toLocaleString()}
+                {new Date(record.confirmedAt).toLocaleString(locale)}
               </p>
             )}
           </CardContent>
