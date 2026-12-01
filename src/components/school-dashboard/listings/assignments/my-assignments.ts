@@ -11,6 +11,7 @@ import {
 
 import type { AttachmentLink } from "./assignment-attachments"
 import { buildAttachmentLinks } from "./attachment-links"
+import { safeTypeFilter } from "./list-core"
 import {
   ownSubmissionSelect,
   toOwnSubmission,
@@ -43,7 +44,8 @@ export interface MyAssignment {
  */
 export async function getMyAssignments(
   userId: string,
-  schoolId: string
+  schoolId: string,
+  filter: AssignmentListFilter = {}
 ): Promise<MyAssignment[]> {
   // One read: the student's id plus the section/grade the audience filter
   // needs (what getStudentScopes would read again from the same row).
@@ -52,7 +54,12 @@ export async function getMyAssignments(
     select: STUDENT_SCOPE_SELECT,
   })
   if (!student) return []
-  return loadAssignments(schoolId, student.id, [toStudentScope(student)])
+  return loadAssignments(
+    schoolId,
+    student.id,
+    [toStudentScope(student)],
+    filter
+  )
 }
 
 /**
@@ -67,12 +74,22 @@ export async function getAssignmentsForStudent(
   return loadAssignments(schoolId, studentId, scopes)
 }
 
+/** The `title` / `type` URL params the list page shares with the staff table. */
+export interface AssignmentListFilter {
+  title?: string
+  type?: string
+}
+
 async function loadAssignments(
   schoolId: string,
   studentId: string,
-  scopes: StudentScope[]
+  scopes: StudentScope[],
+  filter: AssignmentListFilter = {}
 ): Promise<MyAssignment[]> {
   if (scopes.length === 0) return []
+
+  const title = filter.title?.trim()
+  const type = safeTypeFilter(filter.type)
 
   const rows = await db.schoolAssignment.findMany({
     where: {
@@ -80,6 +97,10 @@ async function loadAssignments(
       ...studentAudienceWhere(scopes),
       status: { not: "DRAFT" },
       wizardStep: null,
+      ...(title
+        ? { title: { contains: title, mode: "insensitive" as const } }
+        : {}),
+      ...(type ? { type } : {}),
     },
     orderBy: [{ dueDate: "desc" }],
     take: 100,

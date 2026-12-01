@@ -8,9 +8,10 @@ import { initialsOf } from "@/lib/name-utils"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { BlurImage } from "@/components/atom/blur-image"
-import { blurFromColor } from "@/components/atom/blur-placeholder"
+import { blurFromColor, NEUTRAL_BLUR } from "@/components/atom/blur-placeholder"
 
 import { MakeupBadge } from "../makeup-badge"
+import { ArtFallback } from "./art-fallback"
 import type {
   LandingSectionProps,
   LandingSession,
@@ -349,15 +350,16 @@ function Portrait({
 }) {
   if (photoUrl) {
     return (
-      <BlurImage
-        src={photoUrl}
-        alt=""
-        plain
-        width={24}
-        height={24}
-        className="size-6 shrink-0 rounded-full object-cover"
-        unoptimized
-      />
+      <span className="relative block size-6 shrink-0 overflow-hidden rounded-full">
+        <BlurImage
+          src={photoUrl}
+          alt=""
+          blurDataURL={NEUTRAL_BLUR}
+          fill
+          sizes="48px"
+          className="object-cover"
+        />
+      </span>
     )
   }
 
@@ -381,12 +383,7 @@ function Portrait({
  */
 function Art({ session, sizes }: { session: LandingSession; sizes: string }) {
   if (!session.imageUrl) {
-    return (
-      <div
-        className="h-full w-full"
-        style={{ backgroundColor: session.color || "#e5e7eb" }}
-      />
-    )
+    return <ArtFallback session={session} />
   }
   return (
     <BlurImage

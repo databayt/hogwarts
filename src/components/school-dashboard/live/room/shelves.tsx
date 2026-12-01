@@ -369,8 +369,7 @@ export function RoomPeopleShelf({
                   alt={person.name}
                   fill
                   className="object-cover"
-                  sizes="80px"
-                  unoptimized
+                  sizes="160px"
                 />
               ) : (
                 <span

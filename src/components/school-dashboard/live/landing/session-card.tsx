@@ -10,6 +10,7 @@ import { BlurImage } from "@/components/atom/blur-image"
 import { blurFromColor } from "@/components/atom/blur-placeholder"
 
 import { MakeupBadge } from "../makeup-badge"
+import { ArtFallback } from "./art-fallback"
 import type {
   LandingSectionProps,
   LandingSession,
@@ -145,12 +146,7 @@ export function LandingSessionCard({
  */
 function Art({ session }: { session: LandingSession }) {
   if (!session.imageUrl) {
-    return (
-      <div
-        className="h-full w-full"
-        style={{ backgroundColor: session.color || "#e5e7eb" }}
-      />
-    )
+    return <ArtFallback session={session} />
   }
   return (
     <BlurImage

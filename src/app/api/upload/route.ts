@@ -53,6 +53,32 @@ import { db } from "@/lib/db"
 import { logger } from "@/lib/logger"
 import { uploadFile } from "@/components/file"
 
+/**
+ * Profile photos are shown at 24-160 px, so storing a 4000 px camera original
+ * only costs bandwidth (and keeps EXIF/GPS). Re-encode to a 512 px WebP, auto-
+ * rotated, metadata stripped. Never blocks the upload: any failure (unsupported
+ * format, sharp unavailable) falls back to the file as sent.
+ */
+async function shrinkAvatar(file: File): Promise<File> {
+  try {
+    if (!file.type.startsWith("image/") || file.type === "image/svg+xml") {
+      return file
+    }
+    const sharp = (await import("sharp")).default
+    const out = await sharp(Buffer.from(await file.arrayBuffer()))
+      .rotate()
+      .resize(512, 512, { fit: "cover", withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer()
+    const base = file.name.replace(/\.[^.]+$/, "") || "avatar"
+    return new File([new Uint8Array(out)], `${base}.webp`, {
+      type: "image/webp",
+    })
+  } catch {
+    return file
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const session = await auth()
@@ -78,7 +104,10 @@ export async function POST(request: NextRequest) {
 
     // Configure upload options based on type
     const uploadFormData = new FormData()
-    uploadFormData.set("file", file)
+    uploadFormData.set(
+      "file",
+      type === "avatar" ? await shrinkAvatar(file) : file
+    )
 
     const uploadOptions =
       type === "logo"

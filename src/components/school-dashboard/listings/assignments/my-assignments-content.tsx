@@ -20,9 +20,10 @@ import {
 
 import { AssignmentAttachments } from "./assignment-attachments"
 import { formatAssignmentDate } from "./date"
+import { FamilySubmissionStatus } from "./family-submission"
 import { typeLabel as lookupType } from "./labels"
 import type { MyAssignment } from "./my-assignments"
-import { FamilySubmissionStatus } from "./family-submission"
+import { MyAssignmentsFilter } from "./my-assignments-filter"
 import { StudentSubmissionCard } from "./submission-card"
 
 interface Props {
@@ -39,7 +40,12 @@ interface Props {
   switcher?: ReactNode
   /** The school's IANA zone; due dates print on the school's clock. */
   timeZone?: string
+  /** A title/type filter is on — keep the toolbar even if few rows match. */
+  filtered?: boolean
 }
+
+// Past this many assignments the student gets a search + type filter.
+const FILTER_THRESHOLD = 5
 
 type Text = Record<string, string | undefined>
 
@@ -81,6 +87,7 @@ export function MyAssignmentsContent({
   childId,
   switcher,
   timeZone,
+  filtered = false,
 }: Props) {
   const school = dictionary?.school as Record<string, any> | undefined
   const root = (school?.assignments ?? {}) as Record<string, any>
@@ -165,10 +172,15 @@ export function MyAssignmentsContent({
               <span className="mt-1 block text-lg">
                 {[
                   next.subjectName ?? next.className,
-                  formatAssignmentDate(next.dueDate, lang, {
-                    day: "numeric",
-                    month: "long",
-                  }, timeZone),
+                  formatAssignmentDate(
+                    next.dueDate,
+                    lang,
+                    {
+                      day: "numeric",
+                      month: "long",
+                    },
+                    timeZone
+                  ),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -197,6 +209,15 @@ export function MyAssignmentsContent({
       </BrandBanner>
 
       {switcher}
+
+      {!readOnly && (filtered || assignments.length > FILTER_THRESHOLD) ? (
+        <MyAssignmentsFilter
+          titleLabel={(root.titleColumn as string) ?? ""}
+          typeLabel={(root.type as string) ?? ""}
+          typeNames={types as Record<string, string>}
+          resetLabel={t.reset}
+        />
+      ) : null}
 
       {assignments.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-[36px] border border-dashed px-4 py-12 text-center sm:py-16">
@@ -387,10 +408,20 @@ function AssignmentRow({
         <ListRow
           art={
             <DateTile
-              weekday={formatAssignmentDate(a.dueDate, lang, {
-                weekday: "short",
-              }, timeZone)}
-              day={formatAssignmentDate(a.dueDate, lang, { day: "numeric" }, timeZone)}
+              weekday={formatAssignmentDate(
+                a.dueDate,
+                lang,
+                {
+                  weekday: "short",
+                },
+                timeZone
+              )}
+              day={formatAssignmentDate(
+                a.dueDate,
+                lang,
+                { day: "numeric" },
+                timeZone
+              )}
             />
           }
           title={a.title}

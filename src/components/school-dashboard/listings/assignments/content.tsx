@@ -1,10 +1,10 @@
 // Copyright (c) 2025-present databayt
 // Licensed under SSPL-1.0 -- see LICENSE for details
 
-import { ClipboardList } from "lucide-react"
 import { redirect } from "next/navigation"
-import { SearchParams } from "nuqs/server"
 import { auth } from "@/auth"
+import { ClipboardList } from "lucide-react"
+import { SearchParams } from "nuqs/server"
 
 import { db } from "@/lib/db"
 import { getTenantContext } from "@/lib/tenant-context"
@@ -15,10 +15,7 @@ import { PageHeadingSetter } from "@/components/school-dashboard/context/page-he
 import { getGuardianChildren, pickChild } from "./access"
 import { ChildSwitcher } from "./child-switcher"
 import { assignmentsSearchParams } from "./list-params"
-import {
-  getAssignmentsForStudent,
-  getMyAssignments,
-} from "./my-assignments"
+import { getAssignmentsForStudent, getMyAssignments } from "./my-assignments"
 import { MyAssignmentsContent } from "./my-assignments-content"
 import StaffAssignmentsContent from "./staff-content"
 import { assignmentsViewForRole } from "./view"
@@ -77,9 +74,14 @@ export default async function AssignmentsContent({
   }
 
   if (view === "student" && schoolId) {
-    const assignments = await getMyAssignments(session.user.id, schoolId)
+    const sp = await searchParams.then((p) => assignmentsSearchParams.parse(p))
+    const assignments = await getMyAssignments(session.user.id, schoolId, {
+      title: sp.title,
+      type: sp.type,
+    })
     return (
       <MyAssignmentsContent
+        filtered={Boolean(sp.title || sp.type)}
         assignments={assignments}
         dictionary={dictionary}
         lang={lang}
@@ -123,8 +125,10 @@ export default async function AssignmentsContent({
   }
 
   // ACCOUNTANT, USER, or a signed-in account with no school: nothing to show.
-  const none = ((dictionary?.school?.assignments as any)?.none ??
-    {}) as Record<string, string>
+  const none = ((dictionary?.school?.assignments as any)?.none ?? {}) as Record<
+    string,
+    string
+  >
   return (
     <div className="flex flex-col items-center gap-3 rounded-[36px] border border-dashed px-4 py-16 text-center">
       <PageHeadingSetter title={dictionary?.school?.assignments?.title ?? ""} />
