@@ -32,6 +32,37 @@ interface PlatformSidebarProps extends React.ComponentProps<typeof Sidebar> {
   serverRole?: string
 }
 
+// Prefetch on intent, not on sight: every sidebar link used to prefetch its
+// route the moment it scrolled into view (the default) — a burst of RSC
+// requests on every dashboard open. Hover / touch / focus is the signal that
+// the prefetch is worth it (same rule as the header's mail icon).
+function IntentLink({
+  onMouseEnter,
+  onTouchStart,
+  onFocus,
+  ...props
+}: Omit<React.ComponentProps<typeof Link>, "prefetch">) {
+  const [intent, setIntent] = React.useState(false)
+  return (
+    <Link
+      {...props}
+      prefetch={intent ? null : false}
+      onMouseEnter={(e) => {
+        setIntent(true)
+        onMouseEnter?.(e)
+      }}
+      onTouchStart={(e) => {
+        setIntent(true)
+        onTouchStart?.(e)
+      }}
+      onFocus={(e) => {
+        setIntent(true)
+        onFocus?.(e)
+      }}
+    />
+  )
+}
+
 export default function PlatformSidebar({
   school,
   lang,
@@ -100,7 +131,7 @@ export default function PlatformSidebar({
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton asChild isActive={isActive} size="sm">
-                      <Link
+                      <IntentLink
                         href={localizedHref}
                         className="muted"
                         onClick={handleLinkClick}
@@ -117,7 +148,7 @@ export default function PlatformSidebar({
                           })()}
                         </span>
                         {translatedTitle}
-                      </Link>
+                      </IntentLink>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 )

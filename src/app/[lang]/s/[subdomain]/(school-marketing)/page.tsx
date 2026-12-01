@@ -18,9 +18,13 @@ import { HomeContent } from "@/components/school-marketing/zenda-home/content"
 import { HeroIntro } from "@/components/school-marketing/zenda-home/hero-intro"
 import { ZendaRootScale } from "@/components/school-marketing/zenda-home/root-scale"
 
-// Inert in practice: the layout above exports `dynamic = "force-dynamic"`,
-// which forces this whole subtree dynamic. Kept so the intent survives if that
-// ever changes.
+// Inert in practice, and not only because of this route group's layout: the
+// parent `[subdomain]/layout.tsx` is `force-dynamic`, and `[lang]/layout.tsx`
+// reads `auth()` and `headers()` (session + x-subdomain) for every page under
+// it. The page is therefore rendered per request; what IS cached is the data
+// it needs (getSchoolBySubdomain: 60 s per normalized subdomain, getDictionary:
+// per locale). Making the HTML itself cacheable means lifting auth/headers out
+// of the shared locale layout first — kept so the intent survives that.
 export const revalidate = 3600
 
 interface SiteProps {

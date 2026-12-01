@@ -29,11 +29,28 @@ export const fontMono = FontMono({
   preload: false,
 })
 
+// Rubik only backs `--font-heading` for LTR and the textbook reader. It was
+// preloaded (latin + arabic) on every route and declared with seven weights;
+// Rubik is a variable font, so no `weight` means one file per subset, and
+// `preload: false` makes the browser fetch it only when a glyph asks for it
+// (unicode-range keeps the Arabic subset from loading on Latin text).
 export const fontRubik = Rubik({
   subsets: ["latin", "arabic"],
-  weight: ["300", "400", "500", "600", "700", "800", "900"],
   variable: "--font-rubik",
   display: "swap",
+  preload: false,
+})
+
+// Geist is the LTR body face. The `geist/font/sans` export preloads on every
+// route, including the Arabic default where `--font-sans` is Thmanyah and
+// Geist draws nothing, so the same Geist-Variable.woff2 is declared here
+// without a preload. LTR pages fetch it on first use (display: swap).
+export const fontGeist = localFont({
+  src: "../../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2",
+  variable: "--font-geist-sans",
+  weight: "100 900",
+  display: "swap",
+  preload: false,
 })
 
 // Thmanyah (خط ثمانية) — the Arabic UI face, self-hosted from
@@ -51,6 +68,8 @@ export const fontThmanyahText = localFont({
       path: "../../../public/fonts/thmanyah/thmanyah-serif-text-400.woff2",
       weight: "400",
     },
+    // 500 stays declared so font-medium keeps its weight; with no preload the
+    // browser fetches it only when medium text is on screen.
     {
       path: "../../../public/fonts/thmanyah/thmanyah-serif-text-500.woff2",
       weight: "500",

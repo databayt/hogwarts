@@ -11,7 +11,7 @@ import { BlurImage } from "@/components/atom/blur-image"
 import type { Dictionary } from "@/components/internationalization/dictionaries"
 
 import { InstitutesLottie } from "./schools-lottie"
-import { SchoolsScroll } from "./schools-scroll"
+import { SchoolsScroll } from "./lazy-scroll"
 
 const CDN = "https://cdn.prod.website-files.com/622da43f87e21836ee21bed6/"
 const LOCATION_ICON = CDN + "67e397d50fcc10ce71f963a4_IcBaselineLocationOn.svg"

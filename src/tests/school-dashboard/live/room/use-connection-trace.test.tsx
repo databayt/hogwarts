@@ -9,7 +9,6 @@
 import { renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { recordConnectionTrace } from "@/components/school-dashboard/live/actions/connection-trace"
 import { noteTrace } from "@/components/school-dashboard/live/room/connection-trace"
 
 type Handler = (...args: unknown[]) => void
@@ -30,18 +29,25 @@ const emit = (event: string, ...args: unknown[]) => {
 vi.mock("@livekit/components-react", () => ({
   useRoomContext: () => fakeRoom,
 }))
-vi.mock("@/components/school-dashboard/live/actions/connection-trace", () => ({
-  recordConnectionTrace: vi.fn(async () => ({
-    success: true,
-    data: { stored: true },
-  })),
+// The hook POSTs to /api/live/connection-trace; calls are recorded as the
+// parsed JSON body so the assertions read the same as when it was an action.
+const sendMock = vi.fn(async (_input: { sessionId: string; events: unknown }) => ({
+  success: true,
+  data: { stored: true },
 }))
+vi.stubGlobal(
+  "fetch",
+  vi.fn(async (_url: string, init: { body: string }) => {
+    const out = await sendMock(JSON.parse(init.body))
+    return { ok: true, json: async () => out }
+  })
+)
 
 const { useConnectionTrace } =
   await import("@/components/school-dashboard/live/room/use-connection-trace")
 const { DisconnectReason, RoomEvent } = await import("livekit-client")
 
-const mSend = recordConnectionTrace as unknown as ReturnType<typeof vi.fn>
+const mSend = sendMock
 const kinds = (call = 0) =>
   (mSend.mock.calls[call][0].events as Array<{ k: string }>).map((e) => e.k)
 const sentEvents = () =>

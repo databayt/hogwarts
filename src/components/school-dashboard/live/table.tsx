@@ -181,7 +181,9 @@ function LiveClassesTableInner({
     data,
     columns,
     pageCount: 1,
-    enableClientFiltering: true,
+    // Search is applied by the server (`title` above); the toolbar never sets
+    // column filters, so client filtering would only re-filter the same rows.
+    enableClientFiltering: false,
     initialState: {
       pagination: {
         pageIndex: 0,

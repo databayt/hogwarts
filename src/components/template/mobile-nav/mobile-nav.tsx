@@ -298,6 +298,7 @@ function MobileLink({
       href={fullHref}
       onClick={() => onOpenChange?.(false)}
       className={cn("text-2xl font-medium", className)}
+      prefetch={false}
       {...props}
     >
       {children}

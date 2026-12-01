@@ -38,7 +38,7 @@ interface UseNotificationsReturn {
   clearRecent: () => void
 }
 
-const DEFAULT_POLL_INTERVAL = 30000
+const DEFAULT_POLL_INTERVAL = 60000
 
 // ---------------------------------------------------------------------------
 // Shared bell fetch — module scope so every hook instance in the tab (header

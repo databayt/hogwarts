@@ -8,7 +8,7 @@
 import { BlurImage } from "@/components/atom/blur-image"
 import type { Dictionary } from "@/components/internationalization/dictionaries"
 
-import { BenefitsScroll } from "./benefits-scroll"
+import { BenefitsScroll } from "./lazy-scroll"
 
 const CDN = "https://cdn.prod.website-files.com/622da43f87e21836ee21bed6/"
 const GIFT = CDN + "67da6096879cc0328843d835_gift.webp"

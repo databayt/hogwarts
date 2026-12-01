@@ -10,7 +10,7 @@ import { Fragment } from "react"
 import { BlurImage } from "@/components/atom/blur-image"
 import type { Dictionary } from "@/components/internationalization/dictionaries"
 
-import { HiwScroll } from "./hiw-scroll"
+import { HiwScroll } from "./lazy-scroll"
 
 const CDN = "https://cdn.prod.website-files.com/622da43f87e21836ee21bed6/"
 

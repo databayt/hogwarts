@@ -20,6 +20,39 @@ interface MessageMailIconProps {
   iconClassName?: string
 }
 
+// One unread-count request for the whole tab. The icon is mounted twice (the
+// desktop header and the phone menu) and used to fetch on mount and on every
+// visibilitychange, each instance on its own. Now every instance shares the
+// in-flight request and the last answer, and nobody asks again within a minute
+// (socket `message:new` events keep the badge live between fetches).
+const UNREAD_MIN_INTERVAL_MS = 60_000
+let unreadInflight: Promise<number | null> | null = null
+let unreadLastAt = 0
+let unreadLastCount: number | null = null
+
+function fetchUnreadShared(): Promise<number | null> {
+  if (unreadInflight) return unreadInflight
+  if (unreadLastCount !== null && Date.now() - unreadLastAt < UNREAD_MIN_INTERVAL_MS) {
+    return Promise.resolve(unreadLastCount)
+  }
+  unreadInflight = (async () => {
+    try {
+      const res = await fetch("/api/messages/unread-count")
+      if (!res.ok) return unreadLastCount
+      const data = await res.json()
+      unreadLastCount = data.count ?? 0
+      return unreadLastCount
+    } catch {
+      return unreadLastCount // badge just keeps its last value
+    } finally {
+      // A failure also waits out the window, so a dead network is not hammered.
+      unreadLastAt = Date.now()
+      unreadInflight = null
+    }
+  })()
+  return unreadInflight
+}
+
 export function MessageMailIcon({
   messagesUrl,
   label = "Messages",
@@ -33,15 +66,8 @@ export function MessageMailIcon({
   const [intent, setIntent] = useState(false)
 
   const fetchUnreadCount = useCallback(async () => {
-    try {
-      const res = await fetch("/api/messages/unread-count")
-      if (res.ok) {
-        const data = await res.json()
-        setUnreadCount(data.count ?? 0)
-      }
-    } catch {
-      // Silently fail — badge just won't show
-    }
+    const count = await fetchUnreadShared()
+    if (count !== null) setUnreadCount(count)
   }, [])
 
   // Fetch on mount
@@ -55,6 +81,8 @@ export function MessageMailIcon({
     const unsub = socketService.on("message:new", (data) => {
       if (data.senderId !== userId) {
         setUnreadCount((prev) => prev + 1)
+        // Keep the shared cache in step so a remount doesn't show a stale count.
+        if (unreadLastCount !== null) unreadLastCount += 1
       }
     })
     return unsub

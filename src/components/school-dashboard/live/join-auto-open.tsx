@@ -3,6 +3,7 @@
 // Copyright (c) 2025-present databayt
 // Licensed under SSPL-1.0 -- see LICENSE for details
 import { useEffect } from "react"
+import { useRouter } from "next/navigation"
 
 /** A page that reloaded itself waits this long before it may do so again. */
 export const RELOAD_FLOOR_MS = 30_000
@@ -57,6 +58,7 @@ function readLastReload(): number | null {
  * check when the tab comes back cover a phone that slept through the timeout.
  */
 export function JoinAutoOpen({ opensInMs }: { opensInMs: number }) {
+  const router = useRouter()
   useEffect(() => {
     const mountedMono = performance.now()
     const mountedWall = Date.now()
@@ -80,7 +82,10 @@ export function JoinAutoOpen({ opensInMs }: { opensInMs: number }) {
       } catch {
         // Private mode: the duration above is still the guard.
       }
-      window.location.reload()
+      // A soft refresh re-runs the server page (which redirects into the room
+      // once the class is open) without tearing down the document and
+      // re-downloading every script, font and stylesheet.
+      router.refresh()
     }
     // setTimeout overflows past ~24.8 days; a class that far out is not
     // "today", so clamping is only a guard against bad input.
@@ -98,7 +103,7 @@ export function JoinAutoOpen({ opensInMs }: { opensInMs: number }) {
       clearInterval(poll)
       document.removeEventListener("visibilitychange", onVisible)
     }
-  }, [opensInMs])
+  }, [opensInMs, router])
 
   return null
 }

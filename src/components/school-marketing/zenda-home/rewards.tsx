@@ -10,7 +10,7 @@ import Link from "next/link"
 import { BlurImage } from "@/components/atom/blur-image"
 import type { Dictionary } from "@/components/internationalization/dictionaries"
 
-import { RewardsScroll } from "./rewards-scroll"
+import { RewardsScroll } from "./lazy-scroll"
 
 // The reference also floats three real brand logos (Amazon, talabat, noon) as
 // reward coupons and three gift-card images (Ulta, ribbon, Givingli). They are

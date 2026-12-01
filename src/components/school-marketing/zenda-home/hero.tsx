@@ -11,6 +11,7 @@
 // press all still work.
 
 import Link from "next/link"
+import { preload } from "react-dom"
 
 import { getVideo } from "@/components/docs/media"
 import type { Dictionary } from "@/components/internationalization/dictionaries"
@@ -30,6 +31,12 @@ export function Hero({
   // the above-the-fold autoplay, so it keeps preload="auto"; the poster stays a
   // same-origin public/images file (edge-cached) since it is the first paint.
   const heroVideo = getVideo("hero-3d")
+  // The poster is the first paint of the hero (the video behind it is far
+  // heavier). Hoist it into the document head with high priority so it
+  // downloads beside the CSS instead of after the <video> is discovered.
+  if (heroVideo.poster) {
+    preload(heroVideo.poster, { as: "image", fetchPriority: "high" })
+  }
   const applyLabel =
     dictionary?.marketing?.site?.home?.hero?.applyLabel ?? "Application"
 

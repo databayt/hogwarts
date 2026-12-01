@@ -11,8 +11,6 @@ import {
   type Participant,
 } from "livekit-client"
 
-import { recordConnectionTrace } from "@/components/school-dashboard/live/actions/connection-trace"
-
 import { createTraceRecorder, onTraceNote } from "./connection-trace"
 
 const FIRST_FLUSH_MS = 8_000
@@ -68,8 +66,19 @@ export function useConnectionTrace(sessionId: string) {
     const recorder = createTraceRecorder({
       now: () => Date.now(),
       send: async (events) => {
-        const res = await recordConnectionTrace({ sessionId, events })
-        return Boolean(res && "success" in res && res.success)
+        // A POST route, not the server action: an action that calls auth()
+        // re-renders the whole RSC page with every response (~1 MB / 20 s).
+        const res = await fetch("/api/live/connection-trace", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId, events }),
+          keepalive: true,
+        })
+        if (!res.ok) return false
+        const data = (await res.json().catch(() => null)) as {
+          success?: boolean
+        } | null
+        return Boolean(data?.success)
       },
       canSend: () =>
         document.visibilityState === "visible" && navigator.onLine !== false,

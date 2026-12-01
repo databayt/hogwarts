@@ -8,7 +8,7 @@
 import { BlurImage } from "@/components/atom/blur-image"
 import type { Dictionary } from "@/components/internationalization/dictionaries"
 
-import { FeaturesScroll } from "./features-scroll"
+import { FeaturesScroll } from "./lazy-scroll"
 
 // Reference assets live on the Webflow CDN (same project bucket the site loads
 // its CSS from); the section_features classes below are styled by that CSS.
