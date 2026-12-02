@@ -2,9 +2,11 @@
  * Plan the next wave — PRINTS the commands, never runs them.
  *
  *   pnpm crm:funnel-next-wave                 plan wN+1 from the ledgers + queue
- *   pnpm crm:funnel-next-wave --size=20       override the per-lane size
+ *   pnpm crm:funnel-next-wave --size=20       override the wave size
  *
- * Size follows the ramp (10 → 20 → 30 per lane; a fresh sender domain and a
+ * A wave is the shortlist: 10 schools in total across lanes, WhatsApp first
+ * (D-20261202-sales-wave-yes). It steps up the ramp (10 → 20 → 30) only after
+ * a wave delivered to at least 80% of the schools it reached for (a fresh sender domain and a
  * fresh WhatsApp number both warm up, and a burned one is gone). Within a
  * lane, schools are split across segments (rail-tier) in proportion to a
  * smoothed reply rate — (replied+1)/(reached+2), so an unmeasured segment
@@ -131,7 +133,18 @@ async function main() {
   )
   const n = ledgers.length
   const next = `w${n + 1}`
-  const size = Number(argv("size", "0")) || RAMP[Math.min(n, RAMP.length - 1)]
+  // Step up the ramp only on waves that delivered: ≥80% of rows not bounced
+  // or failed. A burned number or a bad list keeps the next wave at 10.
+  const delivered = ledgers.filter((l) => {
+    const sent = l.rows.filter((r) => r.status !== "queued")
+    if (sent.length === 0) return false
+    const ok = sent.filter(
+      (r) => r.status !== "failed" && !r.events.some((e) => e.kind === "bounced")
+    )
+    return ok.length / sent.length >= 0.8
+  }).length
+  const size =
+    Number(argv("size", "0")) || RAMP[Math.min(delivered, RAMP.length - 1)]
 
   const last = ledgers.sort((a, b) => a.createdAt.localeCompare(b.createdAt))[
     n - 1
@@ -163,16 +176,22 @@ async function main() {
   const queue = buildQueue((await t.all("companies")) as unknown as Company[])
 
   const picked: QueueRow[] = []
-  console.log(`\n═══ Next wave: ${next} — ${size} per lane ═══\n`)
-  for (const lane of ["email", "whatsapp"] as const) {
+  console.log(`\n═══ Next wave: ${next} — ${size} schools ═══\n`)
+  let left = size
+  for (const lane of ["whatsapp", "email"] as const) {
     const q = queue.filter((r) => r.lane === lane)
+    const laneSize = Math.min(left, q.length)
+    if (laneSize === 0) {
+      console.log(`  ${lane}: ${q.length ? "wave already full" : "queue empty"}`)
+      continue
+    }
     const segs = [...new Set(q.map((r) => r.seg))]
       // tier A/B before C: C is the long tail, and a first impression spent
       // there teaches least.
       .filter(
         (s) =>
           !s.endsWith("-C") ||
-          q.filter((r) => /-(A|B)$/.test(r.seg)).length < size
+          q.filter((r) => /-(A|B)$/.test(r.seg)).length < laneSize
       )
     if (!segs.length) {
       console.log(`  ${lane}: queue empty`)
@@ -182,18 +201,19 @@ async function main() {
     let alloc = segs.map((s) => ({
       seg: s,
       avail: q.filter((r) => r.seg === s).length,
-      n: Math.max(1, Math.round((score(s) / total) * size)),
+      n: Math.max(1, Math.round((score(s) / total) * laneSize)),
     }))
     alloc = alloc.map((a) => ({ ...a, n: Math.min(a.n, a.avail) }))
     // Trim or fill to the lane size, best-scoring segments first.
     alloc.sort((a, b) => score(b.seg) - score(a.seg))
     let sum = alloc.reduce((a, x) => a + x.n, 0)
     for (const a of [...alloc].reverse()) {
-      while (sum > size && a.n > 1) (a.n--, sum--)
+      while (sum > laneSize && a.n > 1) (a.n--, sum--)
     }
     for (const a of alloc) {
-      while (sum < size && a.n < a.avail) (a.n++, sum++)
+      while (sum < laneSize && a.n < a.avail) (a.n++, sum++)
     }
+    left -= sum
     console.log(`  ${lane} (${sum} of ${q.length} queued):`)
     for (const a of alloc.filter((x) => x.n > 0)) {
       const s = seg.get(a.seg)
