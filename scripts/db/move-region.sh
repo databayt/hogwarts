@@ -135,7 +135,30 @@ copy_db() {
   say "$name: restore ($(host_of "$to"))"
   "$PG/pg_restore" --jobs="$JOBS" --no-owner --no-acl --exit-on-error --dbname="$to" "$dir"
   say "$name: restored in $(elapsed $t)"
+  copy_settings "$name" "$from" "$to"
   rm -rf "$dir"
+}
+
+# Database-level settings (`ALTER DATABASE … SET`) are not in a pg_dump without
+# --create, so they are copied by hand. The 2026-11-23 move lost evolution's
+# `search_path=evolution_api, public`: the bridge's raw queries on "Message"
+# then failed on every message and no WhatsApp webhook fired until 12-01.
+# List settings (search_path, …) keep their raw value; the rest are quoted.
+copy_settings() {
+  local name=$1 from=$2 to=$3 target sql
+  target=$("$PG/psql" -X -A -t -q -v ON_ERROR_STOP=1 "$to" -c 'SELECT current_database()')
+  sql=$("$PG/psql" -X -A -t -q -v ON_ERROR_STOP=1 -v tgt="$target" "$from" <<'SQL'
+SELECT format('ALTER DATABASE %I SET %s TO %s;', :'tgt', k,
+              CASE WHEN k IN ('search_path', 'temp_tablespaces', 'local_preload_libraries', 'session_preload_libraries')
+                   THEN v ELSE quote_literal(v) END)
+FROM (SELECT split_part(c, '=', 1) AS k, substr(c, strpos(c, '=') + 1) AS v
+      FROM pg_db_role_setting s, unnest(s.setconfig) c
+      WHERE s.setrole = 0 AND s.setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())) x
+ORDER BY k;
+SQL
+)
+  "$PG/psql" -X -q -v ON_ERROR_STOP=1 "$to" -c "ALTER DATABASE \"$target\" RESET ALL; $sql" >/dev/null
+  say "$name: database settings copied ($(grep -c 'ALTER DATABASE' <<<"$sql" || true))"
 }
 
 # Exact row count of every table + the value of every sequence, as one sorted list.
@@ -148,6 +171,9 @@ WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema' AND c.relkind = 
 UNION ALL
 SELECT 's ' || schemaname || '.' || sequencename || ' ' || coalesce(last_value::text, '-')
 FROM pg_sequences WHERE schemaname !~ '^pg_' AND schemaname <> 'information_schema'
+UNION ALL
+SELECT 'g ' || c FROM pg_db_role_setting s, unnest(s.setconfig) c
+WHERE s.setrole = 0 AND s.setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())
 ORDER BY 1;
 SQL
 }
