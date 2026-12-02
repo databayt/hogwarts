@@ -30,32 +30,37 @@ export function ShowView({ data }: { data: ShowPageDTO }) {
     show.cadence,
     episodeCountLabel(show.episodeCount, lang, labels.show.episodeCount),
   ].filter(Boolean)
+  // The floating controls and the pill are cream glass mixed from the accent,
+  // as on the reference: never plain white on a coloured header.
+  const glass = `color-mix(in oklab, white 72%, ${show.accentColor})`
+  const cream = `color-mix(in oklab, white 90%, ${show.accentColor})`
 
   return (
     <div className="space-y-6">
       <header
-        className="relative -mx-2 overflow-hidden rounded-3xl px-6 pt-20 pb-8 text-white sm:mx-0"
+        className="relative -mx-2 overflow-hidden px-6 pt-20 pb-7 text-white sm:mx-0 sm:rounded-3xl"
         style={{ background: show.accentColor }}
       >
         <div className="absolute inset-x-4 top-4 flex items-center justify-between">
           <Link
             href={`/${lang}/podcast`}
             aria-label={labels.show.back}
-            className="grid size-11 place-items-center rounded-full bg-white/20 backdrop-blur-md"
+            className="grid size-11 place-items-center rounded-full text-neutral-900 shadow-sm"
+            style={{ background: glass }}
           >
             <Back className="size-5" />
           </Link>
-          <FollowCapsule show={show} follow={follow} />
+          <FollowCapsule show={show} follow={follow} tint={glass} />
         </div>
 
         <div className="mx-auto flex max-w-md flex-col items-center gap-4 text-center">
           <CoverTile
             src={show.coverUrl}
             accent={show.accentColor}
-            className="aspect-square w-3/5 max-w-60 rounded-2xl shadow-xl"
+            className="aspect-square w-1/2 max-w-56 rounded-xl shadow-xl"
           />
           <div className="space-y-1">
-            <h1 className="text-xl font-bold">{show.title}</h1>
+            <h1 className="text-xl font-semibold">{show.title}</h1>
             <p
               className="text-base"
               style={{
@@ -69,23 +74,26 @@ export function ShowView({ data }: { data: ShowPageDTO }) {
             <button
               type="button"
               onClick={() => player.play(latest)}
-              className="inline-flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-full bg-white/90 text-base font-semibold text-neutral-900 shadow-sm transition-colors hover:bg-white"
+              className="inline-flex h-12 w-full max-w-60 items-center justify-center gap-2 rounded-full text-base font-semibold text-neutral-900 shadow-sm transition-opacity hover:opacity-90"
+              style={{ background: cream }}
             >
               <Play className="size-5 fill-current" />
               {labels.show.latestEpisode}
             </button>
           ) : null}
           {show.description ? (
-            <p className="text-start text-sm leading-relaxed text-white/90">
+            <p className="w-full text-start text-sm leading-relaxed text-white/90">
               {show.description}
             </p>
           ) : null}
-          <p className="text-xs text-white/70">{meta.join(" · ")}</p>
+          <p className="w-full text-start text-sm text-white/70">
+            {meta.join(" · ")}
+          </p>
         </div>
       </header>
 
       <section>
-        <h2 className="pb-1 text-xl font-bold">{labels.show.episodes}</h2>
+        <h2 className="pb-1 text-2xl font-bold">{labels.show.episodes}</h2>
         {episodes.length === 0 ? (
           <p className="text-muted-foreground py-8 text-center">
             {labels.show.noEpisodes}

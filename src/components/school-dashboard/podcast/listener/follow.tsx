@@ -4,7 +4,14 @@
 "use client"
 
 import { useCallback, useState, useTransition } from "react"
-import { Bell, Check, MoreHorizontal, Plus, Share } from "lucide-react"
+import {
+  Check,
+  CheckCircle2,
+  MoreHorizontal,
+  Plus,
+  PlusCircle,
+  Share,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -12,7 +19,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -102,18 +108,28 @@ export function useShowFollow(showId: string, initial: boolean) {
 
 export type ShowFollow = ReturnType<typeof useShowFollow>
 
-/** The [ + | ⋯ ] capsule: + becomes ✓ once followed; ⋯ opens Follow and Share. */
+/**
+ * The [ + | ⋯ ] capsule: + becomes ✓ once followed. ⋯ opens a menu whose top
+ * row is two tiles, Follow and Share, as on the reference. `tint` is the
+ * header's cream glass, so the capsule and its menu read as one surface.
+ */
 export function FollowCapsule({
   show,
   follow,
+  tint,
 }: {
   show: ShowDTO
   follow: ShowFollow
+  tint: string
 }) {
-  const { labels, isRTL } = usePodcastLabels()
+  const { labels, isRTL, dir } = usePodcastLabels()
   const label = follow.following ? labels.show.unfollow : labels.show.follow
+  const FollowIcon = follow.following ? CheckCircle2 : PlusCircle
   return (
-    <div className="flex h-11 items-center rounded-full bg-white/20 text-white backdrop-blur-md">
+    <div
+      className="flex h-11 items-center rounded-full text-neutral-900 shadow-sm"
+      style={{ background: tint }}
+    >
       <button
         type="button"
         onClick={follow.toggle}
@@ -128,7 +144,7 @@ export function FollowCapsule({
           <Plus className="size-5" />
         )}
       </button>
-      <DropdownMenu>
+      <DropdownMenu dir={dir}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
@@ -140,22 +156,23 @@ export function FollowCapsule({
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align={isRTL ? "start" : "end"}
-          className="bg-background/80 min-w-48 rounded-2xl backdrop-blur-xl"
+          sideOffset={8}
+          collisionPadding={12}
+          className="grid min-w-60 grid-cols-2 gap-1 rounded-3xl border-0 p-2 text-neutral-900 shadow-xl"
+          style={{ background: tint }}
         >
-          <DropdownMenuItem onSelect={follow.toggle} className="gap-3 py-2.5">
-            {follow.following ? (
-              <Check className="size-4" />
-            ) : (
-              <Plus className="size-4" />
-            )}
+          <DropdownMenuItem
+            onSelect={follow.toggle}
+            className="flex-col gap-1.5 rounded-2xl py-3 text-sm font-medium focus:bg-black/5"
+          >
+            <FollowIcon className="size-6 text-neutral-900" />
             {label}
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
           <DropdownMenuItem
             onSelect={() => void follow.share(show.title)}
-            className="gap-3 py-2.5"
+            className="flex-col gap-1.5 rounded-2xl py-3 text-sm font-medium focus:bg-black/5"
           >
-            <Share className="size-4" />
+            <Share className="size-6 text-neutral-900" />
             {labels.show.share}
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -199,51 +216,60 @@ export function NotifySheet({
       <SheetContent
         side="bottom"
         dir={dir}
-        className="mx-auto max-w-md rounded-t-3xl px-6 pt-8 pb-8"
+        className="mx-auto flex h-[92svh] max-w-md flex-col gap-0 overflow-hidden rounded-t-[2rem] p-0"
       >
-        <div className="space-y-6 text-center">
-          <div
-            aria-hidden
-            className="bg-muted/60 mx-auto flex w-full max-w-xs items-center gap-3 rounded-2xl border p-3 text-start shadow-sm"
-          >
-            <CoverTile
-              src={show.coverUrl}
-              accent={show.accentColor}
-              className="size-11 shrink-0 rounded-lg"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{show.title}</p>
-              <p className="text-muted-foreground truncate text-xs">
-                {labels.home.latest}
-              </p>
+        {/* A phone's lock screen with the show's notification on it. */}
+        <div
+          aria-hidden
+          className="from-background to-muted relative flex h-[46%] shrink-0 justify-center overflow-hidden bg-gradient-to-b pt-8"
+        >
+          <div className="bg-muted-foreground/15 relative flex h-full w-3/5 flex-col justify-end rounded-b-[2.5rem] px-4 pb-10">
+            <div className="bg-background flex items-center gap-3 rounded-2xl p-3 shadow-lg">
+              <CoverTile
+                src={show.coverUrl}
+                accent={show.accentColor}
+                className="size-10 shrink-0 rounded-lg"
+              />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="truncate text-xs font-semibold">{show.title}</p>
+                <div className="bg-muted h-1.5 w-full rounded-full" />
+                <div className="bg-muted h-1.5 w-4/5 rounded-full" />
+              </div>
             </div>
-            <Bell className="text-primary size-5 shrink-0" />
+            <div className="mt-6 flex justify-between px-2">
+              <span className="bg-background/60 size-8 rounded-full" />
+              <span className="bg-background/60 size-8 rounded-full" />
+            </div>
+            <span className="bg-foreground/30 absolute inset-x-1/3 bottom-3 h-1 rounded-full" />
           </div>
-          <div className="space-y-2">
-            <SheetTitle className="text-xl font-bold">
+        </div>
+
+        <div className="flex flex-1 flex-col px-8 pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] text-center">
+          <div className="space-y-3">
+            <SheetTitle className="text-2xl leading-tight font-bold">
               {labels.notify.title}
             </SheetTitle>
-            <SheetDescription>{labels.notify.body}</SheetDescription>
+            <SheetDescription className="text-base leading-relaxed">
+              {labels.notify.body}
+            </SheetDescription>
           </div>
-          <div className="space-y-2">
+          <div className="mt-auto space-y-3">
             <Button
               type="button"
               size="lg"
-              className="w-full rounded-full"
+              className="h-12 w-full rounded-full text-base"
               disabled={busy}
               onClick={enable}
             >
               {labels.notify.enable}
             </Button>
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="lg"
-              className="w-full rounded-full"
               onClick={close}
+              className="text-primary h-10 w-full text-base font-semibold"
             >
               {labels.notify.notNow}
-            </Button>
+            </button>
           </div>
         </div>
       </SheetContent>

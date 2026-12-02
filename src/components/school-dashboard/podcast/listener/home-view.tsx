@@ -38,15 +38,23 @@ export function matchesEpisode(ep: EpisodeDTO, q: string) {
 function UpNextCard({ episode }: { episode: EpisodeDTO }) {
   const { lang, labels } = usePodcastLabels()
   return (
-    <article className="w-full max-w-md overflow-hidden rounded-3xl bg-neutral-900 text-white shadow-md">
-      <Link href={`/${lang}/podcast/episode/${episode.id}`} className="block">
+    <article className="w-full max-w-xs overflow-hidden rounded-3xl bg-neutral-900 text-white shadow-md sm:max-w-sm">
+      <Link
+        href={`/${lang}/podcast/episode/${episode.id}`}
+        className="relative block"
+      >
         <CoverTile
           src={episode.coverUrl}
           accent={episode.showAccentColor}
           className="aspect-[4/3] w-full"
         />
+        {/* The art melts into the card, as on the reference. */}
+        <span
+          aria-hidden
+          className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-neutral-900 to-transparent"
+        />
       </Link>
-      <div className="space-y-3 p-5">
+      <div className="relative -mt-6 space-y-3 px-5 pb-5">
         <div className="space-y-1">
           <p className="text-xs font-medium text-white/60">
             {episode.showTitle}

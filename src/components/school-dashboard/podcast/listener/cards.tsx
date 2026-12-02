@@ -4,9 +4,24 @@
 "use client"
 
 import Link from "next/link"
-import { ChevronLeft, ChevronRight, Pause, Play, Radio } from "lucide-react"
+import {
+  ChevronLeft,
+  ChevronRight,
+  MoreHorizontal,
+  Pause,
+  Play,
+  Radio,
+  Share,
+} from "lucide-react"
+import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 import { formatDuration, relativeTime, remainingSec } from "../format"
 import { usePodcastPlayer } from "../player/provider"
@@ -58,7 +73,7 @@ export function ShelfHeading({
   const { isRTL } = usePodcastLabels()
   const Chevron = isRTL ? ChevronLeft : ChevronRight
   const heading = (
-    <h2 className="flex items-center gap-1 text-xl font-bold">
+    <h2 className="flex items-center gap-1 text-2xl font-bold">
       {title}
       {href ? <Chevron className="text-muted-foreground size-5" /> : null}
     </h2>
@@ -162,6 +177,56 @@ export function PlayPill({
   )
 }
 
+/** The row's ⋯: share the episode, or open its show. */
+function EpisodeMenu({ episode }: { episode: EpisodeDTO }) {
+  const { labels, lang, isRTL, dir } = usePodcastLabels()
+  const share = async () => {
+    const url = `${window.location.origin}/${lang}/podcast/episode/${episode.id}`
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: episode.title, url })
+        return
+      }
+    } catch (e) {
+      if ((e as DOMException)?.name === "AbortError") return
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      toast.success(labels.show.linkCopied)
+    } catch {
+      toast.error(labels.manage.errors.UNKNOWN)
+    }
+  }
+  return (
+    <DropdownMenu dir={dir}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={labels.show.more}
+          className="text-muted-foreground hover:text-foreground grid size-9 place-items-center rounded-full"
+        >
+          <MoreHorizontal className="size-5" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align={isRTL ? "start" : "end"}
+        className="min-w-48 rounded-2xl"
+      >
+        <DropdownMenuItem onSelect={() => void share()} className="gap-3">
+          <Share className="size-4" />
+          {labels.show.share}
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className="gap-3">
+          <Link href={`/${lang}/podcast/${episode.showId}`}>
+            <Radio className="size-4" />
+            <span className="truncate">{episode.showTitle}</span>
+          </Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 /** One line of an "Episodes" list: relative date, bold title, thumbnail, pill. */
 export function EpisodeRow({
   episode,
@@ -175,28 +240,32 @@ export function EpisodeRow({
   const { labels, lang, timeZone } = usePodcastLabels()
   const link = href ?? `/${lang}/podcast/episode/${episode.id}`
   return (
-    <article className="flex gap-4 border-b py-5 last:border-b-0">
-      <div className="min-w-0 flex-1 space-y-2">
-        <p className="text-muted-foreground text-xs font-medium">
-          {relativeTime(episode.publishedAt, lang, labels.time, timeZone)}
-          {showCover ? ` · ${episode.showTitle}` : ""}
-        </p>
-        <Link href={link} className="block">
-          <h3 className="line-clamp-4 text-base leading-snug font-bold">
-            {episode.title}
-          </h3>
-        </Link>
-        <div className="pt-1">
-          <PlayPill episode={episode} />
+    <article className="space-y-3 border-b py-5 last:border-b-0">
+      <div className="flex gap-4">
+        <div className="min-w-0 flex-1 space-y-2">
+          <p className="text-muted-foreground text-xs font-medium">
+            {relativeTime(episode.publishedAt, lang, labels.time, timeZone)}
+            {showCover ? ` · ${episode.showTitle}` : ""}
+          </p>
+          <Link href={link} className="block">
+            <h3 className="line-clamp-4 text-base leading-snug font-bold">
+              {episode.title}
+            </h3>
+          </Link>
         </div>
+        <Link href={link} className="shrink-0" tabIndex={-1} aria-hidden>
+          <CoverTile
+            src={episode.coverUrl}
+            accent={episode.showAccentColor}
+            className="size-24 rounded-xl shadow-sm sm:size-28"
+          />
+        </Link>
       </div>
-      <Link href={link} className="shrink-0" tabIndex={-1} aria-hidden>
-        <CoverTile
-          src={episode.coverUrl}
-          accent={episode.showAccentColor}
-          className="size-24 rounded-xl shadow-sm sm:size-28"
-        />
-      </Link>
+      {/* The pill row spans the row, so ⋯ sits under the thumbnail. */}
+      <div className="flex items-center justify-between">
+        <PlayPill episode={episode} />
+        <EpisodeMenu episode={episode} />
+      </div>
     </article>
   )
 }
