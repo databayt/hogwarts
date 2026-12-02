@@ -110,6 +110,62 @@ async function writePatches(tx: Tx, schoolId: string, patches: SlotPatch[]) {
   }
 }
 
+/**
+ * Keeps today's-and-later scheduled online classes in step with timetable
+ * patches. A class is only cancelled when its slot moved (day or period),
+ * changed subject, or lost its teacher; when ONLY the teacher changed the
+ * room is kept and handed to the new teacher. A live class is never touched.
+ * Classroom-only patches leave the online class alone (it has no room).
+ */
+export async function reconcileSessionsForPatches(
+  tx: Tx,
+  schoolId: string,
+  patches: readonly SlotPatch[],
+  before: ReadonlyMap<string, PlanSlot>
+): Promise<{ reassigned: number; cancelled: number }> {
+  const cancelIds: string[] = []
+  const byTeacher = new Map<string, string[]>()
+  for (const p of patches) {
+    const o = before.get(p.id)
+    const moved =
+      (p.dayOfWeek !== undefined && p.dayOfWeek !== o?.dayOfWeek) ||
+      (p.periodId !== undefined && p.periodId !== o?.periodId)
+    const subjectChanged =
+      p.subjectId !== undefined && p.subjectId !== (o?.subjectId ?? null)
+    const teacherChanged =
+      p.teacherId !== undefined && p.teacherId !== (o?.teacherId ?? null)
+    if (!o || moved || subjectChanged || (teacherChanged && !p.teacherId)) {
+      cancelIds.push(p.id)
+    } else if (teacherChanged && p.teacherId) {
+      const list = byTeacher.get(p.teacherId) ?? []
+      list.push(p.id)
+      byTeacher.set(p.teacherId, list)
+    }
+  }
+
+  const scheduledLater = {
+    status: "scheduled" as const,
+    scheduledStart: { gt: new Date() },
+  }
+  let cancelled = 0
+  let reassigned = 0
+  if (cancelIds.length > 0) {
+    const r = await tx.conference.updateMany({
+      where: { schoolId, timetableId: { in: cancelIds }, ...scheduledLater },
+      data: { status: "cancelled" },
+    })
+    cancelled = r.count
+  }
+  for (const [teacherId, ids] of byTeacher) {
+    const r = await tx.conference.updateMany({
+      where: { schoolId, timetableId: { in: ids }, ...scheduledLater },
+      data: { teacherId },
+    })
+    reassigned += r.count
+  }
+  return { reassigned, cancelled }
+}
+
 /** The planner's result applied to a state, for chaining plans in memory. */
 function applyPatches(state: PlanState, patches: SlotPatch[]): PlanState {
   if (patches.length === 0) return state
@@ -409,21 +465,10 @@ export async function applyAssignment(
 
       await writePatches(tx, schoolId, plan.patches)
 
-      // Scheduled online classes on changed periods were set up for the old
-      // teacher, subject or time — cancel them; the daily sweep re-creates
-      // them from the new timetable. A live class is never touched.
-      const changedIds = plan.patches.map((p) => p.id)
-      if (changedIds.length > 0) {
-        await tx.conference.updateMany({
-          where: {
-            schoolId,
-            timetableId: { in: changedIds },
-            status: "scheduled",
-            scheduledStart: { gt: new Date() },
-          },
-          data: { status: "cancelled" },
-        })
-      }
+      // Scheduled online classes follow the slot: a teacher-only change hands
+      // the room to the new teacher; a move or subject change cancels it and
+      // the daily sweep re-creates it. A live class is never touched.
+      await reconcileSessionsForPatches(tx, schoolId, plan.patches, before)
 
       for (const sectionId of sectionIds) {
         await tx.subjectTeacher.upsert({
@@ -724,17 +769,12 @@ export async function applyAssignmentsBatch(
 
       const patches = diffStates(initial, state)
       await writePatches(tx, schoolId, patches)
-      if (patches.length > 0) {
-        await tx.conference.updateMany({
-          where: {
-            schoolId,
-            timetableId: { in: patches.map((p) => p.id) },
-            status: "scheduled",
-            scheduledStart: { gt: new Date() },
-          },
-          data: { status: "cancelled" },
-        })
-      }
+      await reconcileSessionsForPatches(
+        tx,
+        schoolId,
+        patches,
+        new Map(initial.slots.map((x) => [x.id, x]))
+      )
       for (const a of saved) {
         await tx.subjectTeacher.upsert({
           where: {
