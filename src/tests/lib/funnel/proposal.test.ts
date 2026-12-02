@@ -5,6 +5,7 @@ import {
   bodyHash,
   buildProposal,
   checkApproval,
+  checkFollowUp,
 } from "@/lib/funnel/proposal"
 import type { Variant } from "@/lib/funnel/waves"
 
@@ -49,5 +50,46 @@ describe("wave gate", () => {
     expect(bodyHash(own, env("https://v/1.mp4"))).not.toBe(
       bodyHash(v, env("https://v/1.mp4"))
     )
+  })
+})
+
+describe("follow-up hashes", () => {
+  const f: Variant = {
+    ...v,
+    id: "wa-ar-f2@1",
+    touch: 2,
+    body: ["أعود إلى {school}", "{video}"],
+  }
+  const all = [v, f]
+  const e = env("https://v/1.mp4")
+
+  it("the proposal records the touch-2 hash; an opener is not one", () => {
+    const p = buildProposal("w2", rows, all, e)
+    expect(p.followUps?.map((x) => x.id)).toEqual(["wa-ar-f2@1"])
+    expect(p.followUps?.[0].bodyHash).toBe(bodyHash(f, e))
+  })
+  it("approval covers the follow-up; an edit after the yes is refused", () => {
+    const a = approveProposal(buildProposal("w2", rows, all, e), "owner")
+    const ok = checkFollowUp(a, "c1", 2, all, e)
+    expect(ok.ok && ok.variant.id).toBe("wa-ar-f2@1")
+    const edited = [v, { ...f, body: ["غيّرنا"] }]
+    const bad = checkFollowUp(a, "c1", 2, edited, e)
+    expect(bad.ok).toBe(false)
+    expect(!bad.ok && bad.why).toMatch(/changed since approval/)
+    expect(checkFollowUp(a, "c1", 2, all, env("https://v/2.mp4")).ok).toBe(false)
+  })
+  it("refuses unapproved waves, strangers, and templates added after the yes", () => {
+    const p = buildProposal("w2", rows, [v], e)
+    const a = approveProposal(p, "owner")
+    expect(checkFollowUp(buildProposal("w2", rows, all, e), "c1", 2, all, e).ok).toBe(false)
+    expect(checkFollowUp(a, "c1", 2, all, e).ok).toBe(false) // f never approved
+    expect(checkFollowUp(null, "c1", 2, all, e).ok).toBe(false)
+    const b = approveProposal(buildProposal("w2", rows, all, e), "owner")
+    expect(checkFollowUp(b, "zz", 2, all, e).ok).toBe(false)
+    expect(checkFollowUp(b, "c1", 3, all, e).ok).toBe(false) // no touch-3 template
+  })
+  it("a follow-up is never drawn as an opener", async () => {
+    const { chooseVariant } = await import("@/lib/funnel/waves")
+    expect(chooseVariant("c1", "whatsapp", all, new Map()).id).toBe("wa-ar@2")
   })
 })

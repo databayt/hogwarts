@@ -81,14 +81,19 @@ function approve() {
   const stale = fresh.variants.filter(
     (v) => p.variants.find((x) => x.id === v.id)?.bodyHash !== v.bodyHash
   )
-  if (stale.length)
+  // Follow-up templates are part of the yes. A proposal drawn before they
+  // existed takes today's; one that lists them must still match.
+  const staleFollow = (p.followUps ?? []).filter(
+    (f) => fresh.followUps?.find((x) => x.id === f.id)?.bodyHash !== f.bodyHash
+  )
+  if (stale.length || staleFollow.length)
     throw new Error(
-      `proposal ${wave} is stale: ${stale.map((v) => v.id).join(", ")} changed since it was drawn — run --propose again`
+      `proposal ${wave} is stale: ${[...stale, ...staleFollow].map((v) => v.id).join(", ")} changed since it was drawn — run --propose again`
     )
-  const out = approveProposal(p, by)
+  const out = approveProposal({ ...p, followUps: p.followUps ?? fresh.followUps }, by)
   saveProposal(out)
   console.log(
-    `${wave} approved by ${by}: ${out.size} recipients, variants ${out.variants.map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ")}\n→ ${proposalFile(wave)}`
+    `${wave} approved by ${by}: ${out.size} recipients, variants ${out.variants.map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ")}, follow-ups ${(out.followUps ?? []).map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ") || "none"}\n→ ${proposalFile(wave)}`
   )
 }
 
@@ -120,7 +125,7 @@ function writeProposal(wave: string, rows: ProposalRow[]) {
   const p = buildProposal(wave, rows, loadVariants(), renderEnv(DECK_URL))
   const f = saveProposal(p)
   console.log(
-    `\nproposal ${wave}: ${p.size} recipients (${p.lane}), variants ${p.variants.map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ")}\n→ ${f}\nApprove: pnpm crm:funnel-next-wave --approve ${wave} --by <login>`
+    `\nproposal ${wave}: ${p.size} recipients (${p.lane}), variants ${p.variants.map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ")}, follow-ups ${(p.followUps ?? []).map((v) => v.id).join(", ") || "none"}\n→ ${f}\nApprove: pnpm crm:funnel-next-wave --approve ${wave} --by <login>`
   )
 }
 

@@ -1,0 +1,267 @@
+/**
+ * The follow-up pass — `tick --followups`, run by loop.sh every 30 minutes.
+ *
+ *   pnpm crm:funnel-tick --followups                  dry: the plan, nothing written
+ *   pnpm crm:funnel-tick --followups --apply          send / draft / park what is due
+ *   pnpm crm:funnel-tick --followups --test=<number>  render due touches "to" one number
+ *   flags: --wave=<id> --lane=<whatsapp|email> --limit=<N> --reply-to=<addr>
+ *
+ * Policy D-20261202-sales-wave-yes. The pass walks every wave whose proposal is
+ * APPROVED (one yes covers recipients + exact bodies, follow-ups included):
+ *
+ *   touch 2   template, sent through the same transports as touch 1 (email via
+ *             Resend; WhatsApp via the workflow card a person sends), gated by
+ *             `checkFollowUp` — a body edited after the yes is refused.
+ *   touch 3+  never sent: a draft file for a person under
+ *             scripts/crm/.data/drafts/<wave>/<companyId>-t<n>.md (gitignored)
+ *             and a `draft` row on Today.
+ *   dormant   after touch 4 + 7 days of silence: ledger `dormant` event and
+ *             Twenty stage DORMANT; the school is proposable again after 90 days.
+ *   replied   any reply — a ledger event, or Twenty already at WARM+ / REPLIED /
+ *             OPTED_OUT (the WhatsApp reply is a person dragging the card) —
+ *             stops that school's clock. A stopped row is never touched.
+ *
+ * Daily cap: --limit, else FUNNEL_DAILY_CAP (default 10 — the week-1 ramp),
+ * counted against every touch the loop queued/sent today, openers included.
+ * FUNNEL_SEND=off refuses --apply.
+ */
+import {
+  nextAction,
+  DORMANT_DAYS,
+  type NextAction,
+} from "@/lib/funnel/followup"
+import { checkFollowUp } from "@/lib/funnel/proposal"
+import {
+  followUpVariant,
+  renderVariant,
+  videoUrlOf,
+  type LedgerRow,
+} from "@/lib/funnel/waves"
+
+import { twentyClient } from "../crm/twenty-rest"
+import { argv, DECK_URL, flag, loadEnv, waLink } from "./lib"
+import { fromFor, sendEmailTouch, workflowIsActive } from "./send"
+import {
+  addEvent,
+  loadAllLedgers,
+  loadMedia,
+  loadProposal,
+  loadVariants,
+  renderEnv,
+  writeDraft,
+} from "./store"
+
+const ANSWERED = new Set(["WARM", "DISCOVERY", "DEMO", "TRIAL", "PILOT", "PAID"])
+const PARKABLE = new Set(["COLD", "PROSPECT", "SHORTLISTED", "CONTACTED"])
+
+interface Co {
+  id: string
+  stage?: string | null
+  outreachStatus?: string | null
+}
+
+export async function runFollowups(): Promise<void> {
+  loadEnv()
+  const APPLY = flag("apply")
+  const TEST_TO = argv("test")
+  const WAVE = argv("wave")
+  const LANE = argv("lane")
+  const REPLY_TO = argv("reply-to", (process.env.FUNNEL_MAILBOX ?? "").trim())
+  const CAP =
+    parseInt(argv("limit", ""), 10) ||
+    parseInt(process.env.FUNNEL_DAILY_CAP ?? "", 10) ||
+    10
+  if (APPLY && (process.env.FUNNEL_SEND ?? "").toLowerCase() === "off")
+    throw new Error("FUNNEL_SEND=off — the kill switch is on; nothing sends.")
+
+  const now = new Date()
+  const today = now.toISOString().slice(0, 10)
+  const variants = loadVariants()
+  const env = renderEnv(DECK_URL)
+  const media = loadMedia()
+  const t = twentyClient()
+  const companies = new Map(
+    ((await t.all("companies")) as unknown as Co[]).map((c) => [c.id, c])
+  )
+
+  const ledgers = loadAllLedgers().filter(
+    (l) => !l.wave.startsWith("e2e") && (!WAVE || l.wave === WAVE)
+  )
+  const sentToday = loadAllLedgers()
+    .flatMap((l) => l.rows)
+    .flatMap((r) => r.events)
+    .filter((e) => e.kind === "touch" && e.at.startsWith(today)).length
+  let room = Math.max(0, CAP - sentToday)
+
+  const tally: Record<string, number> = {}
+  const bump = (k: string) => (tally[k] = (tally[k] ?? 0) + 1)
+  const due: { wave: string; row: LedgerRow; act: NextAction & { kind: "touch" } }[] = []
+  const lanePass = (r: LedgerRow) => !LANE || r.lane === LANE
+  let unapproved = 0
+
+  console.log(
+    `\n═══ Follow-ups ${APPLY ? "(APPLY)" : TEST_TO ? "(TEST)" : "(dry)"} — cap ${CAP}, sent today ${sentToday}, room ${room} ═══`
+  )
+
+  for (const l of ledgers) {
+    const proposal = loadProposal(l.wave)
+    if (!proposal?.approved) {
+      if (l.rows.length) unapproved++
+      continue
+    }
+    for (const row of l.rows) {
+      if (!lanePass(row)) continue
+      const co = companies.get(row.companyId)
+      // Stop on reply: Twenty is the other place a reply shows (a person drags
+      // the WhatsApp card to WARM). Record it so the stop survives.
+      const stage = (co?.stage ?? "").toUpperCase()
+      const status = (co?.outreachStatus ?? "").toUpperCase()
+      const answered =
+        ANSWERED.has(stage) || status === "REPLIED" || status === "OPTED_OUT"
+      if (
+        answered &&
+        !row.events.some((e) => e.kind === "replied" || e.kind === "opted_out")
+      ) {
+        const kind = status === "OPTED_OUT" ? "opted_out" : "replied"
+        if (APPLY && !TEST_TO)
+          addEvent(l.wave, row.companyId, {
+            at: now.toISOString(),
+            kind,
+            note: `twenty ${stage || status}`,
+          })
+        row.events.push({ at: now.toISOString(), kind })
+      }
+      if (stage === "LOST") {
+        bump("stop:lost")
+        continue
+      }
+
+      const act = nextAction(row, now)
+      if (act.kind === "stop") bump(`stop:${act.reason}`)
+      else bump(act.kind === "wait" ? "wait" : `${act.kind}:${act.n}`)
+
+      if (act.kind === "stop" && act.reason === "dormant") {
+        if (row.events.some((e) => e.kind === "dormant")) continue
+        console.log(`  ⏾ DORMANT  [${l.wave}] ${row.companyId}  (${DORMANT_DAYS}d, then proposable again)`)
+        if (!APPLY || TEST_TO) continue
+        addEvent(l.wave, row.companyId, {
+          at: now.toISOString(),
+          kind: "dormant",
+          note: "no reply after 4 touches",
+        })
+        if (PARKABLE.has(stage)) {
+          await t
+            .rest("PATCH", `companies/${row.companyId}`, { stage: "DORMANT" })
+            .catch(() => {})
+          // Best effort: the field may not exist on the live workspace.
+          await t
+            .rest("PATCH", `companies/${row.companyId}`, {
+              nextActionAt: new Date(
+                now.getTime() + DORMANT_DAYS * 86_400_000
+              ).toISOString(),
+            })
+            .catch(() => {})
+        }
+      } else if (act.kind === "touch") due.push({ wave: l.wave, row, act })
+      else if (act.kind === "draft") {
+        console.log(`  ✎ DRAFT ${act.n}  [${l.wave}] ${row.companyId} (${row.lane})`)
+        if (!APPLY || TEST_TO) continue
+        const proposalOk = followUpVariant(variants, row.lane, "ar", 2)
+        const body = proposalOk
+          ? renderVariant(proposalOk, {
+              school: row.name,
+              deck: DECK_URL,
+              video: videoUrlOf(proposalOk, media),
+            }).text
+          : ""
+        const file = writeDraft(
+          l.wave,
+          row.companyId,
+          act.n,
+          `<!-- touch ${act.n} · ${l.wave} · ${row.lane} · NOT SENT: a person rewrites this, sends it, then\n     pnpm exec tsx scripts/funnel/log.ts --company=${row.companyId} --kind=sent --touch=${act.n} --by=<login> -->\n\n${body}`
+        )
+        addEvent(l.wave, row.companyId, {
+          at: now.toISOString(),
+          kind: "draft",
+          touch: act.n,
+        })
+        console.log(`    → ${file}`)
+      }
+    }
+  }
+
+  due.sort((a, b) => a.act.dueAt.localeCompare(b.act.dueAt))
+  console.log(
+    `  plan: ${Object.entries(tally).map(([k, v]) => `${k} ${v}`).join(" · ") || "nothing in an approved wave"}${unapproved ? ` · ${unapproved} unapproved wave(s) skipped` : ""}`
+  )
+  console.log(`  touch-2 due: ${due.length}${due.length > room && APPLY ? ` (cap lets ${room} through)` : ""}`)
+
+  const waOk = APPLY && due.some((d) => d.row.lane === "whatsapp") ? await workflowIsActive(t) : true
+  let sent = 0
+  let refused = 0
+  for (const d of due) {
+    const { row, wave, act } = d
+    const g = checkFollowUp(loadProposal(wave), row.companyId, act.n, variants, env)
+    if (!g.ok) {
+      refused++
+      console.log(`    ✗ REFUSED [${wave}] ${row.companyId} — ${g.why}`)
+      continue
+    }
+    const m = renderVariant(g.variant, {
+      school: row.name,
+      deck: DECK_URL,
+      video: videoUrlOf(g.variant, media),
+    })
+    if (TEST_TO) {
+      console.log(`    → ${TEST_TO} [${wave}] ${g.variant.id} (approved) ${waLink(TEST_TO, m.text).slice(0, 100)}…`)
+      continue
+    }
+    if (!APPLY) {
+      console.log(`    · would send [${wave}] ${row.companyId} ${g.variant.id} (${row.lane}, due ${act.dueAt.slice(0, 10)})`)
+      continue
+    }
+    if (sent >= room) {
+      console.log(`    … cap reached — the rest waits for tomorrow`)
+      break
+    }
+    try {
+      if (row.lane === "email") {
+        if (!REPLY_TO) throw new Error("--reply-to / FUNNEL_MAILBOX missing")
+        const id = await sendEmailTouch(row.to, m.subject ?? "", m.text, fromFor(g.variant.lang), REPLY_TO)
+        await t.rest("PATCH", `companies/${row.companyId}`, {
+          outreachStatus: "SENT",
+          lastOutreachAt: now.toISOString(),
+        })
+        console.log(`    ✓ [${wave}] ${row.companyId} ${g.variant.id} (resend ${id})`)
+      } else {
+        if (!waOk) throw new Error(`workflow "School shortlisted → outreach" has no ACTIVE version`)
+        await t.rest("PATCH", `companies/${row.companyId}`, {
+          stage: "SHORTLISTED",
+          outreachStatus: "NOT_STARTED",
+          outreachMessage: m.text,
+        })
+        console.log(`    ✓ [${wave}] ${row.companyId} ${g.variant.id} (card queued)`)
+      }
+      addEvent(wave, row.companyId, {
+        at: new Date().toISOString(),
+        kind: "touch",
+        touch: act.n,
+      })
+      // Best effort — the live workspace may lack these columns.
+      await t
+        .rest("PATCH", `companies/${row.companyId}`, {
+          lastTouchAt: now.toISOString(),
+          touchNumber: act.n,
+        })
+        .catch(() => {})
+      sent++
+    } catch (e) {
+      console.log(`    ✗ [${wave}] ${row.companyId} ${e instanceof Error ? e.message : e}`)
+    }
+    await new Promise((r) => setTimeout(r, 600))
+  }
+  console.log(
+    `  ${APPLY ? `sent ${sent}` : "nothing sent"}${refused ? ` · ${refused} refused by the wave gate` : ""}\n`
+  )
+  if (refused) process.exitCode = 2
+}

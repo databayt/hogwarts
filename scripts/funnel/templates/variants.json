@@ -30,6 +30,50 @@
       ]
     },
     {
+      "id": "wa-ar@2",
+      "lane": "whatsapp",
+      "lang": "ar",
+      "active": true,
+      "parent": "wa-ar@1",
+      "createdAt": "2026-12-02",
+      "hypothesis": "Baseline + the 2-minute promo before the ask; 1-month trial per D-20261129",
+      "body": [
+        "السلام عليكم ورحمة الله وبركاته",
+        "",
+        "أكتب لكم بخصوص {school}.",
+        "",
+        "معكم فريق داتابيت، مطوّرو منصة «بالقلم» لإدارة المدارس: الحضور والغياب، القبول والتسجيل، الرسوم والفواتير، والتواصل مع أولياء الأمور — كلها في مكان واحد.",
+        "",
+        "دقيقتان تختصران الفكرة:",
+        "{video}",
+        "",
+        "نتيح شهراً كاملاً تجربة مجانية بدون أي التزام، ونجهّز النسخة باسم مدرستكم.",
+        "",
+        "هل نجهّزها لكم؟"
+      ]
+    },
+    {
+      "id": "wa-ar@3",
+      "lane": "whatsapp",
+      "lang": "ar",
+      "active": true,
+      "parent": "wa-ar@1",
+      "createdAt": "2026-12-02",
+      "hypothesis": "Pain-first hook mirroring the video's opening (7:00, the paper attendance register) lifts reply rate over the product-first baseline",
+      "body": [
+        "السلام عليكم ورحمة الله وبركاته",
+        "",
+        "هل يبدأ يوم {school} بدفتر الحضور الورقي؟",
+        "",
+        "في «بالقلم» يُسجَّل الحضور والرسوم والتواصل مع أولياء الأمور من مكان واحد، ويصل الإشعار لولي الأمر في لحظتها.",
+        "",
+        "شاهدوا الفكرة في دقيقتين:",
+        "{video}",
+        "",
+        "شهر كامل مجاناً، بدون التزام. هل نجهّز نسخة تجريبية باسم مدرستكم؟"
+      ]
+    },
+    {
       "id": "email-ar@1",
       "lane": "email",
       "lang": "ar",
@@ -79,50 +123,6 @@
         "A short introduction: {deck}",
         "",
         "If you would rather not hear from us again, just reply \"stop\"."
-      ]
-    },
-    {
-      "id": "wa-ar@2",
-      "lane": "whatsapp",
-      "lang": "ar",
-      "active": true,
-      "parent": "wa-ar@1",
-      "createdAt": "2026-12-02",
-      "hypothesis": "Baseline + the 2-minute promo before the ask; 1-month trial per D-20261129",
-      "body": [
-        "السلام عليكم ورحمة الله وبركاته",
-        "",
-        "أكتب لكم بخصوص {school}.",
-        "",
-        "معكم فريق داتابيت، مطوّرو منصة «بالقلم» لإدارة المدارس: الحضور والغياب، القبول والتسجيل، الرسوم والفواتير، والتواصل مع أولياء الأمور — كلها في مكان واحد.",
-        "",
-        "دقيقتان تختصران الفكرة:",
-        "{video}",
-        "",
-        "نتيح شهراً كاملاً تجربة مجانية بدون أي التزام، ونجهّز النسخة باسم مدرستكم.",
-        "",
-        "هل نجهّزها لكم؟"
-      ]
-    },
-    {
-      "id": "wa-ar@3",
-      "lane": "whatsapp",
-      "lang": "ar",
-      "active": true,
-      "parent": "wa-ar@1",
-      "createdAt": "2026-12-02",
-      "hypothesis": "Pain-first hook mirroring the video's opening (7:00, the paper attendance register) lifts reply rate over the product-first baseline",
-      "body": [
-        "السلام عليكم ورحمة الله وبركاته",
-        "",
-        "هل يبدأ يوم {school} بدفتر الحضور الورقي؟",
-        "",
-        "في «بالقلم» يُسجَّل الحضور والرسوم والتواصل مع أولياء الأمور من مكان واحد، ويصل الإشعار لولي الأمر في لحظتها.",
-        "",
-        "شاهدوا الفكرة في دقيقتين:",
-        "{video}",
-        "",
-        "شهر كامل مجاناً، بدون التزام. هل نجهّز نسخة تجريبية باسم مدرستكم؟"
       ]
     },
     {
@@ -179,6 +179,93 @@
         "A short introduction: {deck}",
         "",
         "If you would rather not hear from us again, just reply \"stop\"."
+      ]
+    },
+    {
+      "id": "wa-ar-f2@1",
+      "lane": "whatsapp",
+      "lang": "ar",
+      "active": true,
+      "parent": "wa-ar@2",
+      "createdAt": "2026-12-02",
+      "touch": 2,
+      "hypothesis": "Touch 2, +3 days: a short reminder that points back at the first message, the same film, and the 1-month trial; one small ask.",
+      "body": [
+        "السلام عليكم ورحمة الله وبركاته",
+        "",
+        "أعود إلى رسالتي السابقة بخصوص {school}، وربما لم تتح لكم فرصة الاطلاع عليها.",
+        "",
+        "الفيديو (دقيقتان) يشرح «بالقلم» كاملة:",
+        "{video}",
+        "",
+        "التجربة شهر كامل مجاناً وبدون التزام، ونجهّز النسخة باسم مدرستكم.",
+        "",
+        "هل أجهّزها لكم؟"
+      ]
+    },
+    {
+      "id": "email-ar-f2@1",
+      "lane": "email",
+      "lang": "ar",
+      "active": true,
+      "parent": "email-ar@2",
+      "createdAt": "2026-12-02",
+      "touch": 2,
+      "hypothesis": "Touch 2, +3 days: same as wa-ar-f2@1 with the deck and the opt-out line.",
+      "subject": "متابعة: «بالقلم» لـ{school} — شهر تجريبي مجاني",
+      "body": [
+        "السلام عليكم ورحمة الله وبركاته",
+        "",
+        "أعود إلى رسالتي السابقة بخصوص {school}، وربما لم تتح لكم فرصة الاطلاع عليها.",
+        "",
+        "الفيديو (دقيقتان) يشرح «بالقلم» كاملة:",
+        "{video}",
+        "",
+        "التجربة شهر كامل مجاناً وبدون التزام، ونجهّز النسخة باسم مدرستكم.",
+        "",
+        "هل أجهّزها لكم؟",
+        "",
+        "العرض التعريفي: {deck}",
+        "",
+        "إن لم ترغبوا بمراسلاتنا مستقبلاً، يكفي الرد بكلمة «إيقاف»."
+      ]
+    },
+    {
+      "id": "wa-ar@4",
+      "lane": "whatsapp",
+      "lang": "ar",
+      "active": false,
+      "parent": "wa-ar@1",
+      "createdAt": "2026-12-02",
+      "hypothesis": "Motivated by the 10 sent / 0 delivered / 0 replied state in 2026-12-02.md: testing a concise value-prop opener with a direct question on a 1-month trial to test engagement on WhatsApp. [Proposed by crm:funnel-learn 2026-12-02 under a reused id; renamed. Its premise (10 sent) was wrong: w1 was queued, not sent.]",
+      "body": [
+        "السلام عليكم ورحمة الله وبركاته",
+        "",
+        "أكتب لكم بخصوص {school}.",
+        "",
+        "معكم فريق داتابيت. طوّرنا منصة «بالقلم» لإدارة المدارس — القبول والتسجيل، الرسوم، التواصل مع أولياء الأمور وموقع المدرسة.",
+        "",
+        "نتيح شهراً كاملاً تجربة مجانية بدون التزام.",
+        "",
+        "هل نجهّز نسخة تجريبية باسم مدرستكم؟"
+      ]
+    },
+    {
+      "id": "wa-ar@5",
+      "lane": "whatsapp",
+      "lang": "ar",
+      "active": false,
+      "parent": "wa-ar@1",
+      "createdAt": "2026-12-02",
+      "hypothesis": "Motivated by the 0 reply rate across 10 sends in 2026-12-02.md: testing a direct question opening about streamlining daily administrative tasks to improve initial engagement. [Proposed by crm:funnel-learn 2026-12-02 under a reused id; renamed. Its premise (10 sent) was wrong: w1 was queued, not sent.]",
+      "body": [
+        "السلام عليكم ورحمة الله وبركاته",
+        "",
+        "هل تواجهون صعوبة في متابعة الحضور والرسوم المدرسية في {school}؟",
+        "",
+        "نحن فريق داتابيت، مطوّرو منصة «بالقلم». نتيح شهراً تجريبياً مجانياً لإدارة المدرسة بالكامل من مكان واحد.",
+        "",
+        "هل ترغبون أن نجهّز لكم نسخة تجريبية؟"
       ]
     }
   ]

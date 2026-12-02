@@ -38,6 +38,12 @@ export interface Variant {
   body: string[]
   /** Overrides the registry's media.video for this variant (testing a film). */
   video?: VideoAsset
+  /**
+   * Which touch this template is for. Absent = 1 (the opener). A follow-up
+   * variant (touch >= 2) is never drawn by `chooseVariant` — it is looked up
+   * by `followUpVariant` for the school's opener's lane + language.
+   */
+  touch?: number
 }
 
 export type EventKind =
@@ -47,11 +53,25 @@ export type EventKind =
   | "replied"
   | "auto_reply"
   | "opted_out"
+  /** The loop queued/sent touch `touch` (its template). */
+  | "touch"
+  /** A person sent touch `touch` by hand (Machine `log --kind=sent`). */
+  | "sent"
+  /** The loop wrote a draft for touch `touch` (3+); a person sends it. */
+  | "draft"
+  /** Four touches, no reply: parked for DORMANT_DAYS. */
+  | "dormant"
+  | "paid"
+  | "note"
 
 export interface LedgerEvent {
   at: string
   kind: EventKind
   note?: string
+  /** Touch number for touch / sent / draft events. */
+  touch?: number
+  /** Login of the person who logged it (Machine `log --by`). */
+  by?: string
 }
 
 export interface LedgerRow {
@@ -172,11 +192,13 @@ export function chooseVariant(
   stats: Map<string, VariantStats>,
   lang: "ar" | "en" = "ar"
 ): Variant {
-  let candidates = variants.filter(
+  // Openers only: a follow-up template is never a first message.
+  const openers = variants.filter((v) => (v.touch ?? 1) === 1)
+  let candidates = openers.filter(
     (v) => v.active && v.lane === lane && v.lang === lang
   )
   if (!candidates.length)
-    candidates = variants.filter((v) => v.active && v.lane === lane)
+    candidates = openers.filter((v) => v.active && v.lane === lane)
   if (!candidates.length)
     throw new Error(`no active variant for lane ${lane} — nothing to send`)
   if (candidates.length === 1) return candidates[0]
@@ -185,6 +207,23 @@ export function chooseVariant(
   const b = bucket(companyId)
   if (b >= CHALLENGER_SHARE * 100) return incumbent
   return challengers[b % challengers.length]
+}
+
+/**
+ * The active follow-up template for touch `touch` in a lane + language
+ * (language falls back to any in the lane). Null when none is registered —
+ * the caller then does nothing rather than improvise a body.
+ */
+export function followUpVariant(
+  variants: Variant[],
+  lane: Lane,
+  lang: "ar" | "en",
+  touch: number
+): Variant | null {
+  const c = variants.filter(
+    (v) => v.active && v.lane === lane && v.touch === touch
+  )
+  return c.find((v) => v.lang === lang) ?? c[0] ?? null
 }
 
 const ARABIC = /[؀-ۿ]/

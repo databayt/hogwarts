@@ -15,9 +15,15 @@
 # Once a day:              crm:funnel-gates     the census kun's funnel-yield diffs
 # Friday ≥17:00, weekly:   learn --propose --post   one claude -p session (Max pool)
 #
-# IT NEVER SENDS TO A SCHOOL. A wave is `crm:funnel-tick … --apply`, typed by
-# a person; `crm:funnel-next-wave` prints the lines. This loop only reads the
-# outcomes back and proposes.
+# Follow-ups:              tick --followups     touch 2 due, touch 3+ drafts, DORMANT sweep.
+#                          DRY unless FUNNEL_AUTOSEND=1 is in the environment
+#                          (launchd plist EnvironmentVariables, or the shell
+#                          that runs --tick). Nothing auto-sends until the owner
+#                          flips it; the cap is FUNNEL_DAILY_CAP (default 10).
+#
+# THE OPENER IS NEVER SENT HERE. A wave's touch 1 is `crm:funnel-tick … --apply`
+# (a person, or the owner's flip); `crm:funnel-next-wave` prints the lines. Only
+# an APPROVED wave's follow-ups can ever go, and only with FUNNEL_AUTOSEND=1.
 set -u
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 STATE="$REPO/scripts/crm/.data/funnel-loop"
@@ -128,6 +134,13 @@ if [ "$HOUR" -ge 7 ] && [ "$HOUR" -le 23 ]; then
 fi
 run delivery pnpm exec tsx scripts/funnel/delivery.ts --apply
 [ -n "$PROD_DB" ] && run sync-chatbot env DATABASE_URL="$PROD_DB" pnpm exec tsx scripts/funnel/sync-chatbot.ts --apply
+
+# Follow-up pass over every approved wave. Dry-run (plan only) by default; it
+# sends touch-2 templates and writes drafts only when the owner sets
+# FUNNEL_AUTOSEND=1. FUNNEL_SEND=off still wins over it.
+FOLLOW_FLAGS=""
+[ "${FUNNEL_AUTOSEND:-0}" = "1" ] && FOLLOW_FLAGS="--apply"
+run followups pnpm exec tsx scripts/funnel/tick.ts --followups $FOLLOW_FLAGS
 
 # Sales metrics: reads ledgers + Twenty, writes sales-metrics.json. 0 tokens.
 run metrics pnpm exec tsx scripts/funnel/metrics.ts

@@ -14,6 +14,7 @@
  * because reporting dev data as production has happened before.
  */
 import { dbHostTag, flag, loadEnv } from "./lib"
+import { addEvent, findWave } from "./store"
 
 loadEnv()
 
@@ -23,6 +24,21 @@ async function main() {
   console.log(`DB: ${dbHostTag(process.env.DATABASE_URL)}`)
   const { applyInbox } = await import("@/lib/funnel/apply-inbox")
   const report = await applyInbox({ dryRun: !APPLY })
+
+  // Stop-on-reply for the lane that has no mailbox: the WARM drag the applier
+  // just accepted is the reply. Stamp it on the wave ledger so the follow-up
+  // clock stops (ids only; the ledger is local and gitignored).
+  if (APPLY)
+    for (const a of report.actions) {
+      if (a.status !== "applied") continue
+      const wave = findWave(a.recordId)
+      if (wave)
+        addEvent(wave, a.recordId, {
+          at: new Date().toISOString(),
+          kind: "replied",
+          note: "stage dragged to WARM",
+        })
+    }
 
   console.log(`\n═══ Inbox applier — ${report.pending} pending ═══\n`)
   for (const a of report.actions)

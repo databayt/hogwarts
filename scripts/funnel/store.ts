@@ -36,9 +36,21 @@ export const WAVES_DIR = join(ROOT, "scripts/crm/.data/waves")
 export const STATE_DIR = join(ROOT, "scripts/crm/.data/funnel-loop")
 
 export function loadVariants(): Variant[] {
-  return (
+  const all = (
     JSON.parse(readFileSync(VARIANTS_FILE, "utf8")) as { variants: Variant[] }
   ).variants
+  // An id names ONE body. If the file carries a duplicate (a learner append
+  // that reused an id), the ACTIVE entry is the one the proposals hashed.
+  const byId = new Map<string, Variant>()
+  for (const v of all) {
+    const old = byId.get(v.id)
+    if (!old || (v.active && !old.active)) byId.set(v.id, v)
+  }
+  if (byId.size !== all.length)
+    console.error(
+      `  ! variants.json has duplicate ids (${all.length - byId.size}) — the active entry wins; fix the file`
+    )
+  return [...byId.values()]
 }
 
 export function loadMedia(): { video?: VideoAsset } {
@@ -124,7 +136,14 @@ export function addEvent(
 ): boolean {
   const l = loadLedger(wave)
   const row = l.rows.find((r) => r.companyId === companyId)
-  if (!row || row.events.some((e) => e.kind === ev.kind)) return false
+  // Once per (kind, touch): a second `replied` is noise, a second touch-2 is a
+  // double send. (`note` may repeat — each is its own entry.)
+  if (
+    !row ||
+    (ev.kind !== "note" &&
+      row.events.some((e) => e.kind === ev.kind && e.touch === ev.touch))
+  )
+    return false
   row.events.push(ev)
   saveLedger(l)
   return true
@@ -138,4 +157,39 @@ export function readState<T>(name: string, fallback: T): T {
 export function writeState(name: string, value: unknown): void {
   mkdirSync(STATE_DIR, { recursive: true })
   writeFileSync(join(STATE_DIR, `${name}.json`), JSON.stringify(value, null, 2))
+}
+
+/** The wave a school is in: the latest ledger holding a row for it, or null. */
+export function findWave(companyId: string): string | null {
+  const hits = loadAllLedgers()
+    .filter((l) => l.rows.some((r) => r.companyId === companyId))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  return hits.length ? hits[hits.length - 1].wave : null
+}
+
+/** Touch-3+ drafts for a person — gitignored with the rest of .data/. */
+export const DRAFTS_DIR = join(ROOT, "scripts/crm/.data/drafts")
+
+export function writeDraft(
+  wave: string,
+  companyId: string,
+  n: number,
+  text: string
+): string {
+  const dir = join(DRAFTS_DIR, wave)
+  mkdirSync(dir, { recursive: true })
+  const f = join(dir, `${companyId}-t${n}.md`)
+  writeFileSync(f, text + "\n")
+  return f
+}
+
+/** The latest wave whose PROPOSAL lists the school (it may have no ledger yet). */
+export function findProposalWave(companyId: string): string | null {
+  if (!existsSync(WAVES_DIR)) return null
+  const hits = readdirSync(WAVES_DIR)
+    .filter((f) => f.endsWith(".proposal.json"))
+    .map((f) => JSON.parse(readFileSync(join(WAVES_DIR, f), "utf8")) as Proposal)
+    .filter((p) => p.rows.some((r) => r.companyId === companyId))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  return hits.length ? hits[hits.length - 1].wave : null
 }

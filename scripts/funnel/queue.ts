@@ -105,3 +105,46 @@ export function buildQueue(rows: Company[]): QueueRow[] {
     return true
   })
 }
+
+/**
+ * The queue of an APPROVED wave: its recipients, whatever Twenty currently
+ * says, as long as nobody has answered. `buildQueue` only sees COLD/PROSPECT +
+ * NOT_STARTED, which is the first-touch draw; a wave drawn earlier (w1: ten
+ * schools flipped to CONTACTED/QUEUED on 2026-10-05, no card ever reached a
+ * person) is still owed its opener, so its rows stay eligible while their
+ * Twenty state is "before a reply" and their ledger shows no opener yet.
+ * `done` = company ids whose touch 1 the ledger already holds.
+ */
+const OPEN_STAGES = new Set(["COLD", "PROSPECT", "SHORTLISTED", "CONTACTED"])
+const OPEN_OUTREACH = new Set(["NOT_STARTED", "QUEUED"])
+
+export function buildApprovedQueue(
+  rows: Company[],
+  recipients: Set<string>,
+  done: Set<string>
+): QueueRow[] {
+  const q: QueueRow[] = []
+  for (const c of rows) {
+    if (!recipients.has(c.id) || done.has(c.id)) continue
+    const stage = (c.stage ?? "").toUpperCase()
+    const outreach = (c.outreachStatus ?? "NOT_STARTED").toUpperCase()
+    if (!OPEN_STAGES.has(stage) || !OPEN_OUTREACH.has(outreach)) continue
+    const e164 = toE164(c.schoolPhone, c.country)
+    const mobile = e164 && isMobile(e164) ? e164 : null
+    const email = emailOf(c.principalContact)
+    if (!mobile && !email) continue
+    if (isJunkName(c.name ?? "")) continue
+    const rail = railOf(c.country, e164)
+    const tier = (c.tier ?? "C").toUpperCase()
+    q.push({
+      id: c.id,
+      name: c.name ?? "(unnamed)",
+      tier,
+      seg: `${rail}-${tier}`,
+      lane: mobile ? "whatsapp" : "email",
+      to: mobile ?? email!,
+      lang: langFor(c.name ?? "", rail),
+    })
+  }
+  return q
+}

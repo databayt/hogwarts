@@ -58,6 +58,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
+import { stopReason } from "@/lib/funnel/followup"
 import { checkApproval } from "@/lib/funnel/proposal"
 import {
   chooseVariant,
@@ -69,10 +70,24 @@ import {
 
 import { twentyClient, type TwentyClient } from "../crm/twenty-rest"
 import { argv, DECK_URL, emailOf, flag, loadEnv, waLink } from "./lib"
-import { buildQueue, globToRe, type Company, type QueueRow } from "./queue"
+import { runFollowups } from "./followups"
+import {
+  buildApprovedQueue,
+  buildQueue,
+  globToRe,
+  type Company,
+  type QueueRow,
+} from "./queue"
+import {
+  fromFor as fromForBase,
+  sendEmailTouch,
+  WORKFLOW_NAME,
+  workflowIsActive,
+} from "./send"
 import {
   appendRows,
   loadAllLedgers,
+  loadLedger,
   loadMedia,
   loadProposal,
   loadVariants,
@@ -98,64 +113,10 @@ const TEST_TO = argv("test")
 // (the inbox inbox.ts reads). databayt.org carries Resend DKIM, so the From
 // stays aligned under its strict DMARC. `--from=` still overrides both.
 const FROM_FLAG = argv("from")
-const fromFor = (lang: "ar" | "en") =>
-  FROM_FLAG ||
-  (lang === "en"
-    ? "Osman Abdout · Balqalam <contact@databayt.org>"
-    : "عثمان عبدوت · بالقلم <contact@databayt.org>")
-const WORKFLOW_NAME = "School shortlisted → outreach"
-
-async function workflowIsActive(t: TwentyClient): Promise<boolean> {
-  try {
-    const wfRes = await t.rest<{
-      data?: { workflows?: Array<{ id: string; name: string }> }
-    }>("GET", "workflows?limit=50")
-    const wf = (wfRes?.data?.workflows ?? []).find(
-      (w) => w.name === WORKFLOW_NAME
-    )
-    if (!wf) return false
-    const vRes = await t.rest<{
-      data?: { workflowVersions?: Array<{ status: string }> }
-    }>("GET", `workflowVersions?limit=20&filter=workflowId[eq]:${wf.id}`)
-    return (vRes?.data?.workflowVersions ?? []).some(
-      (v) => v.status === "ACTIVE"
-    )
-  } catch {
-    return false
-  }
-}
-
-async function sendEmailTouch(
-  to: string,
-  subject: string,
-  text: string,
-  from: string
-): Promise<string> {
-  const key = (process.env.RESEND_API_KEY ?? "").trim()
-  if (!key) throw new Error("RESEND_API_KEY missing")
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${key}`,
-    },
-    body: JSON.stringify({
-      from,
-      to,
-      reply_to: REPLY_TO,
-      subject,
-      text,
-    }),
-  })
-  const json = (await res.json().catch(() => ({}))) as {
-    id?: string
-    message?: string
-  }
-  if (!res.ok) throw new Error(`Resend ${res.status}: ${json.message ?? ""}`)
-  return json.id ?? "?"
-}
+const fromFor = (lang: "ar" | "en") => fromForBase(lang, FROM_FLAG)
 
 async function main() {
+  if (flag("followups")) return runFollowups()
   if (APPLY && (process.env.FUNNEL_SEND ?? "").toLowerCase() === "off")
     throw new Error("FUNNEL_SEND=off — the kill switch is on; nothing sends.")
   if ((APPLY || TEST_TO) && !LIMIT)
@@ -182,13 +143,6 @@ async function main() {
 
   const segRe = SEGMENT ? globToRe(SEGMENT) : null
   if (segRe) queue = queue.filter((r) => segRe.test(r.seg))
-  if (ONLY_ID) {
-    queue = queue.filter((r) => r.id === ONLY_ID)
-    if (!queue.length)
-      throw new Error(
-        `--id=${ONLY_ID} is not in the queue (needs stage COLD/PROSPECT, outreachStatus NOT_STARTED, and a mobile or email in the segment).`
-      )
-  }
   const variants = loadVariants()
   const stats = variantStats(loadAllLedgers())
   const media = loadMedia()
@@ -200,6 +154,34 @@ async function main() {
   if (proposal) {
     const ids = new Set(proposal.rows.map((x) => x.companyId))
     queue = queue.filter((r) => ids.has(r.id))
+    if (proposal.approved) {
+      // An approved wave's schools are owed their opener even when Twenty has
+      // moved them past COLD (w1: CONTACTED/QUEUED, no card ever sent). A row
+      // is "done" once the ledger holds its touch 1 or an answer.
+      const done = new Set(
+        loadLedger(WAVE)
+          .rows.filter(
+            (r) =>
+              r.status === "sent" ||
+              stopReason(r) !== null ||
+              r.events.some((e) => e.kind === "touch" && e.touch === 1)
+          )
+          .map((r) => r.companyId)
+      )
+      const owed = buildApprovedQueue(rows, ids, done)
+      const have = new Set(queue.map((r) => r.id))
+      queue = [...queue, ...owed.filter((r) => !have.has(r.id))].filter(
+        (r) => !done.has(r.id)
+      )
+      if (segRe) queue = queue.filter((r) => segRe.test(r.seg))
+    }
+  }
+  if (ONLY_ID) {
+    queue = queue.filter((r) => r.id === ONLY_ID)
+    if (!queue.length)
+      throw new Error(
+        `--id=${ONLY_ID} is not in the queue (needs stage COLD/PROSPECT + NOT_STARTED, or to be a recipient of an approved --wave not yet touched; and a mobile or email in the segment).`
+      )
   }
   const gate = (r: QueueRow) => checkApproval(proposal, r.id, variants, env)
   const pick = (r: QueueRow) => {
@@ -342,7 +324,8 @@ async function main() {
           r.to,
           m.subject ?? "",
           m.text,
-          fromFor(m.v.lang)
+          fromFor(m.v.lang),
+          REPLY_TO
         )
         await t.rest("PATCH", `companies/${r.id}`, {
           stage: "CONTACTED",
@@ -398,7 +381,8 @@ function ledgerRow(
     variant,
     at: new Date().toISOString(),
     status,
-    events: [],
+    // The opener is touch 1: the follow-up clock starts here.
+    events: [{ at: new Date().toISOString(), kind: "touch", touch: 1 }],
   }
 }
 

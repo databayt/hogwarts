@@ -4,6 +4,8 @@
  *   pnpm crm:funnel-today     → ~/.claude/state/sales/today.json
  *
  *   reply    a school answered a wave message and nobody has moved it on
+ *   draft    touch 3+ is written for a person — never auto-sent (the file is
+ *            scripts/crm/.data/drafts/<wave>/<companyId>-t<n>.md)
  *   stall    reached, silent past the stall clock (from sales-metrics.json)
  *   warm     past CONTACTED in Twenty but in NO wave ledger — warm schools are
  *            worked by people, never messaged by the loop
@@ -12,6 +14,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
+
+import { stopReason } from "@/lib/funnel/followup"
 
 import { twentyClient } from "../crm/twenty-rest"
 import { loadEnv } from "./lib"
@@ -26,7 +30,7 @@ interface Company {
 const WARM_PLUS = ["WARM", "DISCOVERY", "DEMO", "TRIAL", "PILOT", "PAID"]
 
 interface Row {
-  kind: "reply" | "stall" | "payment" | "warm"
+  kind: "reply" | "draft" | "stall" | "payment" | "warm"
   companyId: string
   stage: string
   why_en: string
@@ -61,6 +65,27 @@ async function main() {
           why_ar: "ردّت على الرسالة الأولى — أجيبوها وحدّثوا المرحلة",
           priority: 1,
         })
+    }
+
+  // Drafts waiting for a person: written, not yet sent, the school silent.
+  for (const l of real)
+    for (const r of l.rows) {
+      if (stopReason(r)) continue
+      const drafts = r.events.filter((e) => e.kind === "draft").map((e) => e.touch ?? 0)
+      if (!drafts.length) continue
+      const n = Math.max(...drafts)
+      const sent = r.events.some(
+        (e) => (e.kind === "touch" || e.kind === "sent") && (e.touch ?? 1) >= n
+      )
+      if (sent) continue
+      push({
+        kind: "draft",
+        companyId: r.companyId,
+        stage: `touch ${n}`,
+        why_en: `Touch ${n} is drafted for you (${l.wave}) — edit, send, then log it`,
+        why_ar: `التواصل رقم ${n} مكتوب لكم (${l.wave}) — عدّلوه وأرسلوه ثم سجّلوه`,
+        priority: 2,
+      })
     }
 
   const metricsFile = join(process.cwd(), "scripts/crm/.data/sales-metrics.json")

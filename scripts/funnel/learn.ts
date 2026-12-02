@@ -49,7 +49,8 @@ function group(
 ): [string, VariantStats][] {
   const m = new Map<string, VariantStats>()
   for (const r of rows) {
-    if (r.status === "failed") continue
+    // Only a message that left counts: a queued row is a plan, not a send.
+    if (r.status !== "sent") continue
     const k = keyOf(r)
     const s = m.get(k) ?? blank()
     s.sent++
@@ -128,7 +129,7 @@ function main() {
   )
   const variants = loadVariants()
   const langOf = (id: string) => variants.find((v) => v.id === id)?.lang ?? "?"
-  const live = rows.filter((r) => r.status !== "failed")
+  const live = rows.filter((r) => r.status === "sent")
   const byLane = group(rows, (r) => r.lane)
   const laneSends = new Map(byLane.map(([k, s]) => [k, s.sent]))
 
@@ -193,12 +194,26 @@ function main() {
       `\n--propose skipped: no lane has ${MIN_SAMPLE} sends yet (${[...laneSends.entries()].map(([k, n]) => `${k} ${n}`).join(", ") || "none"}). A proposal from less is a guess.`
     )
   if (PROPOSE && ready.length) {
+    // The next free id per lane-lang prefix, named in the prompt: on 2026-12-02 a
+    // run copied the prompt's example (wa-ar@2) and shadowed the live opener.
+    const nextIds = [...new Set(variants.map((v) => v.id.split("@")[0]))]
+      .map((p) => {
+        const n = Math.max(
+          0,
+          ...variants
+            .filter((v) => v.id.split("@")[0] === p)
+            .map((v) => Number(v.id.split("@")[1]) || 0)
+        )
+        return `${p}@${n + 1}`
+      })
+      .join(", ")
+    const before = readFileSync(VARIANTS_FILE, "utf8")
     const prompt = `You improve the opening message a school-software company (Databayt, product «بالقلم» Balqalam) sends to schools. Read:
 - ${out} (outcomes by variant, lane, segment, language, wave, and every reply verbatim)
 - ${VARIANTS_FILE} (every variant, its hypothesis, which are active)
 
 Propose AT MOST 2 new variants, only for lanes with ${MIN_SAMPLE}+ sends (${ready.map(([k]) => k).join(", ")}), each aimed at one specific finding in the report. Rules:
-1. Append each to the "variants" array of ${VARIANTS_FILE} with "active": false, "parent": <the variant it changes>, "createdAt": "${date}", a NEW id (<lane-prefix>-<lang>@<n+1>, e.g. wa-ar@2), and "hypothesis": one sentence naming the number that motivates it and what should improve. Never edit or delete an existing entry.
+1. Append each to the "variants" array of ${VARIANTS_FILE} with "active": false, "parent": <the variant it changes>, "createdAt": "${date}", a NEW id — the next free ids are: ${nextIds} (take the next free number after these for a second variant in the same prefix; NEVER reuse an existing id), and "hypothesis": one sentence naming the number that motivates it and what should improve. Never edit or delete an existing entry.
 2. Keep the {school} placeholder; email variants keep {deck}, a subject, and the one-word opt-out line (Arabic «إيقاف» / English "stop") — it is a legal courtesy, not copy to optimise away.
 3. Truth only: the product does admissions and enrolment, fees/invoices/payroll, parent communication, attendance, grades, and a school website; the offer is a free ONE-month trial with no commitment (D-20261129; 24 SAR/student/year, 6,000 SAR yearly minimum). Never invent a feature, price, customer, number, deadline or scarcity. Arabic is written natively, not translated.
 4. One ask per message, and a small one. No sales theatre.
@@ -225,6 +240,25 @@ If the numbers do not support a change, write nothing to the registry and say so
         env: { ...process.env, KUN_JOB: process.env.KUN_JOB ?? "funnel:learn" },
       }
     )
+    // Guard: a proposal may only ADD inactive entries with new ids. Anything
+    // else (a reused id, an edited or activated entry) is rolled back whole.
+    try {
+      const after = JSON.parse(readFileSync(VARIANTS_FILE, "utf8")) as {
+        variants: { id: string; active: boolean }[]
+      }
+      const old = JSON.parse(before) as { variants: { id: string }[] }
+      const ids = after.variants.map((v) => v.id)
+      const dup = ids.some((id, i) => ids.indexOf(id) !== i)
+      const added = after.variants.slice(old.variants.length)
+      const kept = JSON.stringify(after.variants.slice(0, old.variants.length)) === JSON.stringify(old.variants)
+      if (dup || !kept || added.some((v) => v.active)) {
+        writeFileSync(VARIANTS_FILE, before)
+        console.log("\nproposal REJECTED and rolled back: it reused an id, changed an existing entry, or activated one")
+      }
+    } catch {
+      writeFileSync(VARIANTS_FILE, before)
+      console.log("\nproposal REJECTED and rolled back: variants.json no longer parses")
+    }
     console.log(
       res.status === 0
         ? "\nproposals written (inactive) — see the report and `pnpm crm:funnel-variant`"

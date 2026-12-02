@@ -12,7 +12,7 @@
  */
 import { createHash } from "node:crypto"
 
-import type { Lane, Variant, VideoAsset } from "./waves"
+import { followUpVariant, type Lane, type Variant, type VideoAsset } from "./waves"
 
 export interface ProposalRow {
   companyId: string
@@ -27,6 +27,12 @@ export interface Proposal {
   lane: Lane | "mixed"
   size: number
   variants: { id: string; bodyHash: string }[]
+  /**
+   * The follow-up templates this wave may send (touch 2), hashed like the
+   * openers. Absent on proposals drawn before follow-ups existed: the
+   * approval then covers no follow-up and every touch-2 is refused.
+   */
+  followUps?: { id: string; touch: number; bodyHash: string }[]
   rows: ProposalRow[]
   approved: null | {
     by: string
@@ -57,6 +63,28 @@ export function laneOf(rows: { lane: Lane }[]): Proposal["lane"] {
   return lanes.size === 1 ? [...lanes][0] : "mixed"
 }
 
+/** Touches the wave approval covers beyond the opener (templates only). */
+export const FOLLOWUP_TOUCHES = [2]
+
+/** Every active follow-up template for the lanes the rows use. */
+export function followUpsFor(
+  rows: ProposalRow[],
+  variants: Variant[],
+  env: RenderEnv
+): NonNullable<Proposal["followUps"]> {
+  const lanes = new Set(rows.map((r) => r.lane))
+  const out = new Map<string, { id: string; touch: number; bodyHash: string }>()
+  for (const v of variants)
+    if (
+      v.active &&
+      lanes.has(v.lane) &&
+      v.touch !== undefined &&
+      FOLLOWUP_TOUCHES.includes(v.touch)
+    )
+      out.set(v.id, { id: v.id, touch: v.touch, bodyHash: bodyHash(v, env) })
+  return [...out.values()].sort((a, b) => a.id.localeCompare(b.id))
+}
+
 export function buildProposal(
   wave: string,
   rows: ProposalRow[],
@@ -75,6 +103,7 @@ export function buildProposal(
       if (!v) throw new Error(`variant "${id}" is not in the registry`)
       return { id, bodyHash: bodyHash(v, env) }
     }),
+    followUps: followUpsFor(rows, variants, env),
     rows,
     approved: null,
   }
@@ -90,7 +119,9 @@ export function approveProposal(
     approved: {
       by,
       at: now.toISOString(),
-      bodyHashes: Object.fromEntries(p.variants.map((v) => [v.id, v.bodyHash])),
+      bodyHashes: Object.fromEntries(
+        [...p.variants, ...(p.followUps ?? [])].map((v) => [v.id, v.bodyHash])
+      ),
     },
   }
 }
@@ -122,4 +153,40 @@ export function checkApproval(
       why: `variant ${row.variantId} changed since approval (text, film or deck link) — re-propose and re-approve`,
     }
   return { ok: true, variantId: row.variantId }
+}
+
+/**
+ * May this recipient get the follow-up for `touch` right now? The template is
+ * the one registered for the opener's lane + language; it must be in the
+ * approval's hashes (so one added after the yes is "never approved") and its
+ * rendered body must still hash the same.
+ */
+export function checkFollowUp(
+  p: Proposal | null,
+  companyId: string,
+  touch: number,
+  variants: Variant[],
+  env: RenderEnv
+):
+  | { ok: true; variant: Variant }
+  | { ok: false; why: string } {
+  if (!p) return { ok: false, why: "no proposal file for this wave" }
+  if (!p.approved)
+    return { ok: false, why: `wave ${p.wave} has no approval (approved: null)` }
+  const row = p.rows.find((r) => r.companyId === companyId)
+  if (!row)
+    return { ok: false, why: `not in the approved recipient list of ${p.wave}` }
+  const opener = variants.find((x) => x.id === row.variantId)
+  const v = followUpVariant(variants, row.lane, opener?.lang ?? "ar", touch)
+  if (!v)
+    return { ok: false, why: `no active touch-${touch} template for ${row.lane}` }
+  const approved = p.approved.bodyHashes[v.id]
+  if (!approved)
+    return { ok: false, why: `follow-up ${v.id} was never approved with ${p.wave}` }
+  if (approved !== bodyHash(v, env))
+    return {
+      ok: false,
+      why: `follow-up ${v.id} changed since approval (text, film or deck link) — re-propose and re-approve`,
+    }
+  return { ok: true, variant: v }
 }
