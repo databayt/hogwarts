@@ -239,7 +239,12 @@ export function QuickAttendanceContent({ locale }: { locale: Locale }) {
             ) ?? null
         )
       } else {
-        toast.error(q.saveFailed ?? "Failed to save attendance")
+        // Say why when the server said why (not their section, no students,
+        // a database error) — the bare "save failed" hid the cause from the
+        // teacher and from us (hogwarts#541).
+        const reason = typeof res.error === "string" ? res.error.trim() : ""
+        const failed = q.saveFailed ?? "Failed to save attendance"
+        toast.error(reason ? `${failed} (${reason.slice(0, 200)})` : failed)
       }
     })
   }

@@ -321,8 +321,12 @@ export async function markAttendance(
           // existing-record lookup above intentionally finds deleted rows (the
           // unique constraint still reserves their key), so without this a
           // re-mark would update a row that stays hidden from every stat read.
+          // `method: "MANUAL"`: a teacher's mark over a live-class (VIRTUAL)
+          // day row is a manual mark — the row must say so, or the register
+          // and the live roll-up keep treating it as auto attendance.
           data: {
             status,
+            method: "MANUAL",
             markedBy: session?.user?.id,
             markedAt: now,
             deletedAt: null,
