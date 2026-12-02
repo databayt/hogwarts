@@ -18,10 +18,12 @@ import {
 } from "node:fs"
 import { join } from "node:path"
 
+import type { Proposal, RenderEnv } from "@/lib/funnel/proposal"
 import type {
   LedgerEvent,
   LedgerRow,
   Variant,
+  VideoAsset,
   WaveLedger,
 } from "@/lib/funnel/waves"
 
@@ -37,6 +39,35 @@ export function loadVariants(): Variant[] {
   return (
     JSON.parse(readFileSync(VARIANTS_FILE, "utf8")) as { variants: Variant[] }
   ).variants
+}
+
+export function loadMedia(): { video?: VideoAsset } {
+  return (
+    (JSON.parse(readFileSync(VARIANTS_FILE, "utf8")) as {
+      media?: { video?: VideoAsset }
+    }).media ?? {}
+  )
+}
+
+/** What a rendered body depends on besides the school's name. */
+export function renderEnv(deck: string): RenderEnv {
+  return { media: loadMedia(), deck }
+}
+
+export function proposalFile(wave: string): string {
+  return waveFile(wave).replace(/\.json$/, ".proposal.json")
+}
+
+export function loadProposal(wave: string): Proposal | null {
+  const f = proposalFile(wave)
+  return existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as Proposal) : null
+}
+
+export function saveProposal(p: Proposal): string {
+  mkdirSync(WAVES_DIR, { recursive: true })
+  const f = proposalFile(p.wave)
+  writeFileSync(f, JSON.stringify(p, null, 2) + "\n")
+  return f
 }
 
 export function saveVariants(variants: Variant[]): void {
@@ -73,7 +104,7 @@ export function saveLedger(l: WaveLedger): string {
 export function loadAllLedgers(): WaveLedger[] {
   if (!existsSync(WAVES_DIR)) return []
   return readdirSync(WAVES_DIR)
-    .filter((f) => f.endsWith(".json"))
+    .filter((f) => f.endsWith(".json") && !f.endsWith(".proposal.json"))
     .map((f) => JSON.parse(readFileSync(join(WAVES_DIR, f), "utf8")))
 }
 

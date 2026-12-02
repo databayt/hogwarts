@@ -16,7 +16,7 @@
  * this repo is public.
  */
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import {
@@ -87,6 +87,37 @@ function medianHoursToReply(rows: LedgerRow[]): string {
   return hs.length ? `${Math.round(hs[Math.floor(hs.length / 2)])}h` : "—"
 }
 
+/** The funnel's weakest step, from `pnpm crm:funnel-metrics` — ids and numbers only. */
+function diagnosis(): string[] {
+  const f = join(process.cwd(), "scripts/crm/.data/sales-metrics.json")
+  if (!existsSync(f))
+    return ["_No sales-metrics.json yet — run `pnpm crm:funnel-metrics`._"]
+  const m = JSON.parse(readFileSync(f, "utf8")) as {
+    asOf: string
+    cash: { pipelineSAR: number; probSource: string }
+    bottlenecks: {
+      stage: string
+      conv: { rate: number; lo: number; hi: number; n: number }
+      prior: number
+      score: number
+      lever_en: string
+      action: string
+    }[]
+  }
+  const b = m.bottlenecks.filter((x) => x.score > 0)
+  if (!b.length)
+    return [`_Metrics as of ${m.asOf}: no step is below its prior (or nothing has been sent)._`]
+  const pct = (x: number) => `${Math.round(x * 100)}%`
+  return [
+    `Metrics as of ${m.asOf} · pipeline ${m.cash.pipelineSAR} SAR (${m.cash.probSource} probabilities).`,
+    "",
+    ...b.slice(0, 3).map(
+      (x, i) =>
+        `${i + 1}. **→ ${x.stage}**: ${pct(x.conv.rate)} of ${x.conv.n} (95% ${pct(x.conv.lo)}–${pct(x.conv.hi)}) vs prior ${pct(x.prior)} — ${x.lever_en}. Do: \`${x.action}\``
+    ),
+  ]
+}
+
 function main() {
   const date = new Date().toISOString().slice(0, 10)
   const ledgers: WaveLedger[] = loadAllLedgers().filter(
@@ -142,6 +173,9 @@ function main() {
       group(rows, (r) => (r as LedgerRow & { wave: string }).wave)
     ),
     "",
+    "### Bottleneck diagnosis",
+    ...diagnosis(),
+    "",
     "### Replies, verbatim",
     ...(replies.length ? replies : ["(none yet)"]),
   ].join("\n")
@@ -166,7 +200,7 @@ function main() {
 Propose AT MOST 2 new variants, only for lanes with ${MIN_SAMPLE}+ sends (${ready.map(([k]) => k).join(", ")}), each aimed at one specific finding in the report. Rules:
 1. Append each to the "variants" array of ${VARIANTS_FILE} with "active": false, "parent": <the variant it changes>, "createdAt": "${date}", a NEW id (<lane-prefix>-<lang>@<n+1>, e.g. wa-ar@2), and "hypothesis": one sentence naming the number that motivates it and what should improve. Never edit or delete an existing entry.
 2. Keep the {school} placeholder; email variants keep {deck}, a subject, and the one-word opt-out line (Arabic «إيقاف» / English "stop") — it is a legal courtesy, not copy to optimise away.
-3. Truth only: the product does admissions and enrolment, fees/invoices/payroll, parent communication, attendance, grades, and a school website; the offer is a free 3-month trial with no fees and no commitment. Never invent a feature, price, customer, number, deadline or scarcity. Arabic is written natively, not translated.
+3. Truth only: the product does admissions and enrolment, fees/invoices/payroll, parent communication, attendance, grades, and a school website; the offer is a free ONE-month trial with no commitment (D-20261129; 24 SAR/student/year, 6,000 SAR yearly minimum). Never invent a feature, price, customer, number, deadline or scarcity. Arabic is written natively, not translated.
 4. One ask per message, and a small one. No sales theatre.
 5. Then append a "## Proposals" section to ${out}: each new id, what it changes, why (cite the numbers), and "adopt with: pnpm crm:funnel-variant activate <id>".
 If the numbers do not support a change, write nothing to the registry and say so in the Proposals section.`

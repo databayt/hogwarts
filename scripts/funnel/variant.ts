@@ -10,10 +10,15 @@
  * human's act. Nothing is deleted — a retired variant's sends stay
  * attributable in the ledgers.
  */
-import { renderVariant, replyRate, variantStats } from "@/lib/funnel/waves"
+import {
+  renderVariant,
+  replyRate,
+  variantStats,
+  videoUrlOf,
+} from "@/lib/funnel/waves"
 
 import { DECK_URL } from "./lib"
-import { loadAllLedgers, loadVariants, saveVariants } from "./store"
+import { loadAllLedgers, loadMedia, loadVariants, saveVariants } from "./store"
 
 const [cmd = "list", id] = process.argv
   .slice(2)
@@ -41,7 +46,11 @@ if (cmd === "list") {
   console.log("")
 } else if (cmd === "show") {
   const v = find(id)
-  const r = renderVariant(v, { school: "‹اسم المدرسة›", deck: DECK_URL })
+  const r = renderVariant(v, {
+    school: "‹اسم المدرسة›",
+    deck: DECK_URL,
+    video: videoUrlOf(v, loadMedia()),
+  })
   console.log(
     `\n${v.id}  (${v.lane}, ${v.lang}, ${v.active ? "active" : "inactive"})`
   )

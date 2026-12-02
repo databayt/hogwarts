@@ -58,17 +58,26 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
+import { checkApproval } from "@/lib/funnel/proposal"
 import {
   chooseVariant,
   renderVariant,
   variantStats,
+  videoUrlOf,
   type LedgerRow,
 } from "@/lib/funnel/waves"
 
 import { twentyClient, type TwentyClient } from "../crm/twenty-rest"
-import { argv, DECK_URL, emailOf, flag, loadEnv } from "./lib"
+import { argv, DECK_URL, emailOf, flag, loadEnv, waLink } from "./lib"
 import { buildQueue, globToRe, type Company, type QueueRow } from "./queue"
-import { appendRows, loadAllLedgers, loadVariants } from "./store"
+import {
+  appendRows,
+  loadAllLedgers,
+  loadMedia,
+  loadProposal,
+  loadVariants,
+  renderEnv,
+} from "./store"
 
 loadEnv()
 
@@ -80,6 +89,9 @@ const LIMIT = parseInt(argv("limit", "0"), 10) || 0
 const REPLY_TO = argv("reply-to", (process.env.FUNNEL_MAILBOX ?? "").trim())
 const WAVE = argv("wave")
 const ONLY_ID = argv("id")
+// TEST: every message is rendered "to" this one number and NOTHING is written —
+// no Twenty PATCH, no ledger, no Resend. A dry run you can read as the school.
+const TEST_TO = argv("test")
 // A cold email that asks a question must not come from `noreply@` — the
 // address contradicts the ask, and a person's name out-replies a team name.
 // The display name follows the variant's language; replies go to REPLY_TO
@@ -146,19 +158,19 @@ async function sendEmailTouch(
 async function main() {
   if (APPLY && (process.env.FUNNEL_SEND ?? "").toLowerCase() === "off")
     throw new Error("FUNNEL_SEND=off — the kill switch is on; nothing sends.")
-  if (APPLY && !LIMIT)
+  if ((APPLY || TEST_TO) && !LIMIT)
     throw new Error(
       "--apply needs --limit=<N>. The ramp is 10/day week 1 → 20 → 30; an unbounded send is how a number or a domain gets burned."
     )
-  if (APPLY && !LANE)
+  if ((APPLY || TEST_TO) && !LANE)
     throw new Error(
       "--apply needs --lane=whatsapp|email — one lane per deliberate act."
     )
-  if (APPLY && !WAVE)
+  if ((APPLY || TEST_TO) && !WAVE)
     throw new Error(
       "--apply needs --wave=<id> (w1, w2, …). A send outside a wave is a send nobody can learn from."
     )
-  if (APPLY && !SEGMENT)
+  if ((APPLY || TEST_TO) && !SEGMENT)
     throw new Error(
       "--apply needs --segment (e.g. --segment=sd-A or --segment=gulf-*). An unsegmented blast erases the reason this lane exists."
     )
@@ -179,9 +191,35 @@ async function main() {
   }
   const variants = loadVariants()
   const stats = variantStats(loadAllLedgers())
+  const media = loadMedia()
+  const env = renderEnv(DECK_URL)
+  // THE WAVE GATE. A wave's recipients and exact bodies are approved once
+  // (`next-wave --approve`); with a proposal on disk the roll sends to ITS
+  // recipients with ITS variants, never a fresh draw.
+  const proposal = WAVE ? loadProposal(WAVE) : null
+  if (proposal) {
+    const ids = new Set(proposal.rows.map((x) => x.companyId))
+    queue = queue.filter((r) => ids.has(r.id))
+  }
+  const gate = (r: QueueRow) => checkApproval(proposal, r.id, variants, env)
   const pick = (r: QueueRow) => {
-    const v = chooseVariant(r.id, r.lane, variants, stats, r.lang)
-    return { v, ...renderVariant(v, { school: r.name, deck: DECK_URL }) }
+    const fixed = proposal?.rows.find((x) => x.companyId === r.id)?.variantId
+    const v =
+      variants.find((x) => x.id === fixed) ??
+      chooseVariant(r.id, r.lane, variants, stats, r.lang)
+    return {
+      v,
+      ...renderVariant(v, {
+        school: r.name,
+        deck: DECK_URL,
+        video: videoUrlOf(v, media),
+      }),
+    }
+  }
+  let refused = 0
+  const refuse = (r: QueueRow, why: string) => {
+    refused++
+    console.log(`    ✗ REFUSED [${r.seg}] ${r.name.slice(0, 48)} — ${why}`)
   }
   const laneQueue = (lane: string) => queue.filter((r) => r.lane === lane)
 
@@ -198,13 +236,31 @@ async function main() {
       .join(" · ")}\n`
   )
 
+  if (TEST_TO) {
+    const batch = laneQueue(LANE).slice(0, LIMIT)
+    if (!batch.length)
+      throw new Error(`nothing in the ${LANE} lane for segment ${SEGMENT}.`)
+    console.log(
+      `  TEST MODE — ${batch.length} message(s) rendered to ${TEST_TO}; nothing is sent or written.`
+    )
+    for (const r of batch) {
+      const m = pick(r)
+      const g = gate(r)
+      console.log(
+        `    → ${TEST_TO}  [${r.seg}] ${m.v.id}  (${g.ok ? "approved" : `unapproved: ${g.why}`})`
+      )
+      console.log(`      ${waLink(TEST_TO, m.text).slice(0, 120)}…`)
+    }
+    return
+  }
+
   if (!APPLY) {
     for (const lane of ["whatsapp", "email"] as const) {
       const batch = laneQueue(lane).slice(0, LIMIT || 10)
       console.log(`  ${lane} — next ${batch.length} (dry):`)
       for (const r of batch)
         console.log(
-          `    [${r.seg}] ${r.name.slice(0, 48)} → ${r.to}  (${pick(r).v.id})`
+          `    [${r.seg}] ${r.name.slice(0, 48)} → ${r.to}  (${pick(r).v.id}${WAVE ? (() => { const g = gate(r); return g.ok ? ", approved" : `, would REFUSE: ${g.why}` })() : ""})`
         )
       console.log("")
     }
@@ -224,6 +280,7 @@ async function main() {
       `nothing in the ${LANE} lane for segment ${SEGMENT} — nothing sent.`
     )
 
+
   if (LANE === "whatsapp") {
     if (!(await workflowIsActive(t)))
       throw new Error(
@@ -235,6 +292,11 @@ async function main() {
     const done: string[] = []
     const rows: LedgerRow[] = []
     for (const r of batch) {
+      const g = gate(r)
+      if (!g.ok) {
+        refuse(r, g.why)
+        continue
+      }
       const m = pick(r)
       // `r.to` IS the verified E.164 mobile in this lane — write it back so the
       // card's wa.me link is built from a dialable number, not the raw import.
@@ -269,6 +331,11 @@ async function main() {
     const done: string[] = []
     const rows: LedgerRow[] = []
     for (const r of batch) {
+      const g = gate(r)
+      if (!g.ok) {
+        refuse(r, g.why)
+        continue
+      }
       const m = pick(r)
       try {
         const id = await sendEmailTouch(
@@ -305,6 +372,12 @@ async function main() {
     console.log(`  ledger → ${appendRows(WAVE, rows)}`)
   } else {
     throw new Error(`unknown --lane=${LANE}`)
+  }
+  if (refused) {
+    console.log(
+      `\n  ${refused} row(s) REFUSED by the wave gate — see above. Approve with: pnpm crm:funnel-next-wave --approve ${WAVE} --by=<login>`
+    )
+    process.exitCode = 2
   }
   console.log(
     `\n  Re-measure: pnpm crm:funnel-gates  (the yield ledger diffs the artifact)\n`
@@ -357,7 +430,7 @@ function receipt(lane: string, batch: QueueRow[], done: string[]) {
 }
 
 main().then(
-  () => process.exit(0),
+  () => process.exit(process.exitCode ?? 0),
   (e) => {
     console.error(String(e instanceof Error ? e.message : e))
     process.exit(1)

@@ -11,6 +11,7 @@
 # Every tick (0 tokens):   inbox --apply        hotmail replies → WARM / opt-out
 #                          delivery --apply     Resend delivered / bounced
 #                          sync-chatbot --apply prod chatbot leads → Twenty WARM
+#                          metrics              sales-metrics.json (funnel, stalls, pipeline)
 # Once a day:              crm:funnel-gates     the census kun's funnel-yield diffs
 # Friday ≥17:00, weekly:   learn --propose --post   one claude -p session (Max pool)
 #
@@ -127,6 +128,9 @@ if [ "$HOUR" -ge 7 ] && [ "$HOUR" -le 23 ]; then
 fi
 run delivery pnpm exec tsx scripts/funnel/delivery.ts --apply
 [ -n "$PROD_DB" ] && run sync-chatbot env DATABASE_URL="$PROD_DB" pnpm exec tsx scripts/funnel/sync-chatbot.ts --apply
+
+# Sales metrics: reads ledgers + Twenty, writes sales-metrics.json. 0 tokens.
+run metrics pnpm exec tsx scripts/funnel/metrics.ts
 
 if ! done_stamp gates "$TODAY" && [ "$HOUR" -ge 6 ]; then
   run gates env DATABASE_URL="$PROD_DB" pnpm exec tsx scripts/funnel/gates.ts && stamp gates "$TODAY"

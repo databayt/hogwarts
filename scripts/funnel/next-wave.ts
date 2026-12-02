@@ -12,21 +12,120 @@
  * that has a queue. The variant split (~80/20 incumbent/challenger) happens
  * inside tick per school; this plan only decides WHO.
  *
+ * THE WAVE GATE (one human yes per wave):
+ *   --propose               write scripts/crm/.data/waves/<wN+1>.proposal.json
+ *                           (ids + body hashes only; "approved": null)
+ *   --propose --wave=w1     the same for an existing queued ledger
+ *   --approve <wave> --by <login>
+ *                           stamp the proposal; tick --apply refuses every row
+ *                           of a wave without it, or whose variant text / film
+ *                           changed since
+ *
  * Sending to a real school is Abdout's typed act: this prints the exact
  * `crm:funnel-tick … --apply` lines for him to run, and nothing else.
  */
-import type { LedgerRow, WaveLedger } from "@/lib/funnel/waves"
+import {
+  approveProposal,
+  buildProposal,
+  type ProposalRow,
+} from "@/lib/funnel/proposal"
+import {
+  chooseVariant,
+  langFor,
+  variantStats,
+  type LedgerRow,
+  type WaveLedger,
+} from "@/lib/funnel/waves"
 
 import { twentyClient } from "../crm/twenty-rest"
-import { argv, loadEnv } from "./lib"
-import { buildQueue, type Company } from "./queue"
-import { loadAllLedgers } from "./store"
+import { argv, DECK_URL, flag, loadEnv } from "./lib"
+import { buildQueue, type Company, type QueueRow } from "./queue"
+import {
+  loadAllLedgers,
+  loadLedger,
+  loadProposal,
+  loadVariants,
+  proposalFile,
+  renderEnv,
+  saveProposal,
+} from "./store"
 
 loadEnv()
 
 const RAMP = [10, 20, 30]
 
+const PROPOSE = flag("propose")
+
+/** `--name value` or `--name=value` — the Machine app uses the first form. */
+function opt(name: string): string {
+  const args = process.argv.slice(2)
+  const i = args.findIndex((x) => x === `--${name}` || x.startsWith(`--${name}=`))
+  if (i < 0) return ""
+  if (args[i].includes("=")) return args[i].split("=").slice(1).join("=")
+  const nxt = args[i + 1]
+  return nxt && !nxt.startsWith("--") ? nxt : ""
+}
+
+function approve() {
+  const wave = opt("approve")
+  const by = opt("by")
+  if (!wave || !by)
+    throw new Error("usage: next-wave.ts --approve <wave> --by <login>")
+  const p = loadProposal(wave)
+  if (!p) throw new Error(`no proposal for ${wave} — run --propose first`)
+  // The owner approves what the proposal showed. If the copy, film or deck
+  // link moved since it was drawn, refuse: re-propose, review, then approve.
+  const fresh = buildProposal(wave, p.rows, loadVariants(), renderEnv(DECK_URL))
+  const stale = fresh.variants.filter(
+    (v) => p.variants.find((x) => x.id === v.id)?.bodyHash !== v.bodyHash
+  )
+  if (stale.length)
+    throw new Error(
+      `proposal ${wave} is stale: ${stale.map((v) => v.id).join(", ")} changed since it was drawn — run --propose again`
+    )
+  const out = approveProposal(p, by)
+  saveProposal(out)
+  console.log(
+    `${wave} approved by ${by}: ${out.size} recipients, variants ${out.variants.map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ")}\n→ ${proposalFile(wave)}`
+  )
+}
+
+/** Propose an EXISTING queued ledger (e.g. w1): same recipients, today's active variants. */
+async function proposeExisting(wave: string) {
+  const l = loadLedger(wave)
+  if (!l.rows.length) throw new Error(`ledger ${wave} is empty or missing`)
+  const sent = l.rows.filter((r) => r.status === "sent").length
+  if (sent)
+    throw new Error(`${wave} already has ${sent} sent row(s) — propose a new wave`)
+  const variants = loadVariants()
+  const stats = variantStats(loadAllLedgers())
+  const rows: ProposalRow[] = l.rows.map((r) => ({
+    companyId: r.companyId,
+    lane: r.lane,
+    segment: r.seg,
+    variantId: chooseVariant(
+      r.companyId,
+      r.lane,
+      variants,
+      stats,
+      langFor(r.name, r.seg.split("-")[0])
+    ).id,
+  }))
+  writeProposal(wave, rows)
+}
+
+function writeProposal(wave: string, rows: ProposalRow[]) {
+  const p = buildProposal(wave, rows, loadVariants(), renderEnv(DECK_URL))
+  const f = saveProposal(p)
+  console.log(
+    `\nproposal ${wave}: ${p.size} recipients (${p.lane}), variants ${p.variants.map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ")}\n→ ${f}\nApprove: pnpm crm:funnel-next-wave --approve ${wave} --by <login>`
+  )
+}
+
 async function main() {
+  if (process.argv.some((x) => x === "--approve" || x.startsWith("--approve=")))
+    return approve()
+  if (PROPOSE && opt("wave")) return proposeExisting(opt("wave"))
   const ledgers: WaveLedger[] = loadAllLedgers().filter((l) =>
     /^w\d+$/.test(l.wave)
   )
@@ -63,6 +162,7 @@ async function main() {
   const t = twentyClient()
   const queue = buildQueue((await t.all("companies")) as unknown as Company[])
 
+  const picked: QueueRow[] = []
   console.log(`\n═══ Next wave: ${next} — ${size} per lane ═══\n`)
   for (const lane of ["email", "whatsapp"] as const) {
     const q = queue.filter((r) => r.lane === lane)
@@ -102,11 +202,29 @@ async function main() {
       )
     }
     console.log("")
+    if (PROPOSE)
+      for (const a of alloc.filter((x) => x.n > 0))
+        picked.push(
+          ...q.filter((r) => r.seg === a.seg).slice(0, a.n)
+        )
     for (const a of alloc.filter((x) => x.n > 0))
       console.log(
         `    pnpm crm:funnel-tick --lane=${lane} --segment=${a.seg} --limit=${a.n} --wave=${next} --apply`
       )
     console.log("")
+  }
+  if (PROPOSE) {
+    const variants = loadVariants()
+    const stats = variantStats(loadAllLedgers())
+    writeProposal(
+      next,
+      picked.map((r) => ({
+        companyId: r.id,
+        lane: r.lane,
+        segment: r.seg,
+        variantId: chooseVariant(r.id, r.lane, variants, stats, r.lang).id,
+      }))
+    )
   }
   console.log(
     "Dry-run any line first by dropping --apply. The WhatsApp lane posts cards to #hogwarts-funnel; a person sends each one and marks SENT."

@@ -17,6 +17,13 @@
 
 export type Lane = "whatsapp" | "email"
 
+export interface VideoAsset {
+  id: string
+  url: string
+  poster?: string
+  seconds?: number
+}
+
 export interface Variant {
   id: string
   lane: Lane
@@ -27,8 +34,10 @@ export interface Variant {
   hypothesis?: string
   /** Email only. May contain {school}. */
   subject?: string
-  /** One array entry per line. Placeholders: {school}, {deck}. */
+  /** One array entry per line. Placeholders: {school}, {deck}, {video}. */
   body: string[]
+  /** Overrides the registry's media.video for this variant (testing a film). */
+  video?: VideoAsset
 }
 
 export type EventKind =
@@ -76,12 +85,21 @@ export interface VariantStats {
 export const MIN_SAMPLE = 10
 export const CHALLENGER_SHARE = 0.2
 
+/** The film a variant carries: its own override, else the registry default. */
+export function videoUrlOf(v: Variant, media?: { video?: VideoAsset }): string {
+  return v.video?.url ?? media?.video?.url ?? ""
+}
+
 export function renderVariant(
   v: Variant,
-  ctx: { school: string; deck: string }
+  ctx: { school: string; deck: string; video?: string }
 ): { subject?: string; text: string } {
+  const video = ctx.video ?? v.video?.url ?? ""
   const fill = (s: string) =>
-    s.replaceAll("{school}", ctx.school).replaceAll("{deck}", ctx.deck)
+    s
+      .replaceAll("{school}", ctx.school)
+      .replaceAll("{deck}", ctx.deck)
+      .replaceAll("{video}", video)
   return {
     subject: v.subject ? fill(v.subject) : undefined,
     text: v.body.map(fill).join("\n"),

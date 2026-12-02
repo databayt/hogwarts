@@ -12,8 +12,13 @@
  * it manually — values are TRIMMED because Vercel-pulled env files carry
  * stray trailing newlines (that bug already broke kun's report-issue lane).
  */
+import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+
+import { renderVariant, videoUrlOf } from "@/lib/funnel/waves"
+
+import { loadMedia, loadVariants } from "./store"
 
 export const argv = (n: string, d = ""): string => {
   const h = process.argv.find((a) => a.startsWith(`--${n}=`))
@@ -36,6 +41,38 @@ export function loadEnv(root = process.cwd()): void {
     )
       val = val.slice(1, -1).trim()
     if (!(key in process.env)) process.env[key] = val
+  }
+  loadTwentyDefaults()
+}
+
+/**
+ * #526: neither .env carries TWENTY_API_URL / TWENTY_API_KEY, so every funnel
+ * script died at `twentyClient()` ("needs TWENTY_API_URL + TWENTY_API_KEY").
+ * The URL defaults to the production CRM; the key comes from the macOS
+ * Keychain (service databayt-twenty, account hogwarts — the same item
+ * loop.sh reads). An explicit env value always wins. Never printed.
+ */
+function loadTwentyDefaults(): void {
+  if (!process.env.TWENTY_API_URL)
+    process.env.TWENTY_API_URL = "https://crm-api.databayt.org"
+  if (!process.env.TWENTY_API_KEY && process.platform === "darwin") {
+    try {
+      const key = execFileSync(
+        "security",
+        [
+          "find-generic-password",
+          "-s",
+          "databayt-twenty",
+          "-a",
+          "hogwarts",
+          "-w",
+        ],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }
+      ).trim()
+      if (key) process.env.TWENTY_API_KEY = key
+    } catch {
+      /* locked or absent — twentyClient() will say so */
+    }
   }
 }
 
@@ -123,19 +160,15 @@ export function railOf(
  *     and respond badly to sales theatre.
  */
 export function openingMessage(schoolName: string): string {
-  return [
-    "السلام عليكم ورحمة الله وبركاته",
-    "",
-    `أكتب لكم بخصوص ${schoolName}.`,
-    "",
-    "معكم فريق داتابيت. طوّرنا منصة «بالقلم» لإدارة المدارس — القبول والتسجيل، الرسوم والفواتير والرواتب، التواصل مع أولياء الأمور، وموقع إلكتروني خاص بالمدرسة.",
-    "",
-    "أرفقنا لكم تعريفاً مختصراً.",
-    "",
-    "نتيح ثلاثة أشهر تجربة مجانية كاملة، بدون رسوم وبدون التزام.",
-    "",
-    "هل ترغبون أن نجهّز نسخة تجريبية باسم مدرستكم لتجربتها؟",
-  ].join("\n")
+  // One source of truth: the active incumbent in the variant registry (wa-ar@2
+  // today), so the wave-one sheet, tick and the approval hash can never drift.
+  const v = loadVariants().find((x) => x.id === "wa-ar@2")
+  if (!v) throw new Error("variant wa-ar@2 is missing from variants.json")
+  return renderVariant(v, {
+    school: schoolName,
+    deck: DECK_URL,
+    video: videoUrlOf(v, loadMedia()),
+  }).text
 }
 
 export function waLink(e164: string, text: string): string {
