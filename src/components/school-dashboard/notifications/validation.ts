@@ -78,6 +78,7 @@ export const notificationTypeSchema = z.enum([
   "content_review",
   "content_approved",
   "content_rejected",
+  "podcast_episode",
 ])
 
 export const notificationPrioritySchema = z.enum([

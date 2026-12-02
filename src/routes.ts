@@ -447,6 +447,31 @@ export const roleRoutes: Record<string, Role[]> = {
   "/announcements/archived/*": STAFF_ANNOUNCEMENT_ROLES,
   "/announcements/settings/*": STAFF_ANNOUNCEMENT_ROLES,
   "/announcements/config/*": STAFF_ANNOUNCEMENT_ROLES,
+  // The school radio: every school role listens; only the staff who may write
+  // for the whole school manage shows and episodes (MANAGE_ROLES in
+  // school-dashboard/podcast/permissions.ts).
+  "/podcast": [
+    "ADMIN",
+    "TEACHER",
+    "STAFF",
+    "ACCOUNTANT",
+    "STUDENT",
+    "GUARDIAN",
+    "USER",
+    "DEVELOPER",
+  ],
+  "/podcast/*": [
+    "ADMIN",
+    "TEACHER",
+    "STAFF",
+    "ACCOUNTANT",
+    "STUDENT",
+    "GUARDIAN",
+    "USER",
+    "DEVELOPER",
+  ],
+  "/podcast/manage": ["ADMIN", "STAFF", "DEVELOPER"],
+  "/podcast/manage/*": ["ADMIN", "STAFF", "DEVELOPER"],
   "/messaging": ["ADMIN", "TEACHER", "STAFF", "ACCOUNTANT", "DEVELOPER"],
   "/messaging/*": ["ADMIN", "TEACHER", "STAFF", "ACCOUNTANT", "DEVELOPER"],
   "/whatsapp": ["ADMIN", "DEVELOPER"],

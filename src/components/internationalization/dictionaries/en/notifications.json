@@ -139,7 +139,8 @@
     "live_class_makeup_cancelled": "Make-up class cancelled",
     "content_review": "Pending platform review",
     "content_approved": "Content approved",
-    "content_rejected": "Content needs changes"
+    "content_rejected": "Content needs changes",
+    "podcast_episode": "New radio episode"
   },
   "priorities": {
     "low": "Low priority",

@@ -51,6 +51,10 @@
         "label": "Announcements",
         "description": "School news for staff, students and parents"
       },
+      "podcast": {
+        "label": "Radio",
+        "description": "The school radio: shows and episodes to listen to"
+      },
       "finance": {
         "label": "Finance",
         "description": "Fees, invoices and payments"

@@ -57,6 +57,7 @@ const ALL_NOTIFICATION_TYPES = [
   "content_review",
   "content_approved",
   "content_rejected",
+  "podcast_episode",
 ] as const
 
 // All 4 NotificationPriority enum values

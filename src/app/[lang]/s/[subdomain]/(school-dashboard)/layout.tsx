@@ -30,6 +30,7 @@ import { SchoolProvider } from "@/components/school-dashboard/context/school-con
 import { AndroidAppGateMount } from "@/components/school-dashboard/live/android-app-gate-mount"
 import { schoolAndroidApp } from "@/components/school-dashboard/live/android-app"
 import { MustChangePasswordGate } from "@/components/school-dashboard/must-change-password-gate"
+import { PodcastPlayerProvider } from "@/components/school-dashboard/podcast/player/provider"
 import PlatformHeader from "@/components/template/platform-header/content"
 import {
   platformNav,
@@ -243,7 +244,7 @@ export default async function PlatformLayout({
                       <AndroidAppGateMount subdomain={subdomain} lang={lang} />
                     </Suspense>
                     <OfflineWarmup urls={warmUrls} />
-                    {children}
+                    <PodcastPlayerProvider>{children}</PodcastPlayerProvider>
                     <ReportIssueFooter />
                   </div>
                 </div>

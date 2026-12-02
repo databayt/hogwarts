@@ -17,6 +17,7 @@ import {
   ListChecks,
   Megaphone,
   MessageSquare,
+  Radio,
   Shield,
   TriangleAlert,
   UserCheck,
@@ -181,6 +182,10 @@ export const NOTIFICATION_TYPE_CONFIG: Record<
     icon: TriangleAlert,
     requiresAction: true,
   },
+  podcast_episode: {
+    icon: Radio,
+    requiresAction: false,
+  },
 }
 
 // Priority configurations
@@ -333,6 +338,7 @@ export const NOTIFICATION_EXPIRATION: Record<NotificationType, number | null> =
     content_review: 90,
     content_approved: 90,
     content_rejected: 90,
+    podcast_episode: 30,
   }
 
 // Pagination and limits

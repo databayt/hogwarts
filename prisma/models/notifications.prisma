@@ -39,6 +39,7 @@ enum NotificationType {
   content_review // School submitted content awaiting platform review
   content_approved // Platform approved a school's content submission
   content_rejected // Platform rejected a school's content submission
+  podcast_episode // A new episode of a followed podcast show
 }
 
 // Notification priority levels

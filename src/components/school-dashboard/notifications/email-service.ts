@@ -122,6 +122,7 @@ function generateNotificationEmailHtml(
       content_review: "محتوى بانتظار المراجعة",
       content_approved: "تمت الموافقة على المحتوى",
       content_rejected: "المحتوى يحتاج تعديلاً",
+      podcast_episode: "حلقة جديدة من الإذاعة",
     },
     en: {
       message: "New Message",
@@ -161,6 +162,7 @@ function generateNotificationEmailHtml(
       content_review: "Pending Platform Review",
       content_approved: "Content Approved",
       content_rejected: "Content Needs Changes",
+      podcast_episode: "New Radio Episode",
     },
   }
   const typeLabel =

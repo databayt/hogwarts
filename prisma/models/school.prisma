@@ -181,6 +181,10 @@ model School {
   announcementConfig        AnnouncementConfig?
   announcementReads         AnnouncementRead[]
   announcementNotifications AnnouncementNotification[]
+  podcastShows              PodcastShow[]
+  podcastEpisodes           PodcastEpisode[]
+  podcastFollows            PodcastFollow[]
+  podcastProgress           PodcastProgress[]
   domainRequests            DomainRequest[]
   importBatches             ImportBatch[]
   subscriptions             Subscription[]

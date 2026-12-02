@@ -41,6 +41,7 @@ import liveClasses from "../dictionaries/en/live-classes.json"
 import assignments from "../dictionaries/en/assignments.json"
 import exams from "../dictionaries/en/exams.json"
 import parentPortal from "../dictionaries/en/parentPortal.json"
+import podcast from "../dictionaries/en/podcast.json"
 
 export const dictionary = {
   ...general,
@@ -77,4 +78,5 @@ export const dictionary = {
   assignments,
   exams,
   parentPortal,
+  podcast,
 } as unknown as Dictionary

@@ -1,0 +1,123 @@
+// Podcast — the school radio. Admins publish shows and upload episodes
+// (audio or video); every member of the school listens, on the web and
+// through /api/mobile/podcast/*.
+
+enum PodcastMediaType {
+  AUDIO
+  VIDEO
+}
+
+enum PodcastEpisodeStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model PodcastShow {
+  id       String @id @default(cuid())
+  schoolId String
+
+  title       String
+  author      String
+  description String? @db.Text
+
+  // Cover: an https URL (seed / external) or a storage key under
+  // `podcast/<schoolId>/cover/` that the read mapper signs.
+  coverUrl    String?
+  // The tint of the show header, hex. Computed from the cover on upload,
+  // darkened so white text passes contrast; the admin can edit it.
+  accentColor String  @default("#6b4a2f")
+  category    String?
+  cadence     String? // "Updated weekly" — free text in the school's language
+
+  published Boolean @default(true)
+  order     Int     @default(0)
+
+  createdById String?
+  createdBy   User?   @relation("PodcastShowCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  school    School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  episodes  PodcastEpisode[]
+  followers PodcastFollow[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([schoolId, published, order])
+  @@index([createdById])
+  @@map("podcast_shows")
+}
+
+model PodcastEpisode {
+  id       String @id @default(cuid())
+  schoolId String
+  showId   String
+
+  title       String
+  description String? @db.Text
+
+  // Playable source. `mediaKey` is the object key in the upload bucket (the
+  // bucket refuses anonymous reads — the mapper signs it at read time);
+  // `mediaUrl` is the plain URL, played as-is when there is no key (seeds,
+  // external hosts).
+  mediaUrl    String
+  mediaKey    String?
+  mediaType   PodcastMediaType @default(AUDIO)
+  durationSec Int              @default(0)
+  coverUrl    String?
+  sizeBytes   BigInt?
+
+  status      PodcastEpisodeStatus @default(DRAFT)
+  publishedAt DateTime?
+
+  createdById String?
+  createdBy   User?   @relation("PodcastEpisodeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  school   School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  show     PodcastShow       @relation(fields: [showId], references: [id], onDelete: Cascade)
+  progress PodcastProgress[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([schoolId, showId, publishedAt])
+  @@index([schoolId, status, publishedAt])
+  @@index([createdById])
+  @@map("podcast_episodes")
+}
+
+model PodcastFollow {
+  id       String @id @default(cuid())
+  schoolId String
+  userId   String
+  showId   String
+
+  school School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user   User        @relation("PodcastFollows", fields: [userId], references: [id], onDelete: Cascade)
+  show   PodcastShow @relation(fields: [showId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, showId])
+  @@index([schoolId, showId])
+  @@index([schoolId, userId])
+  @@map("podcast_follows")
+}
+
+model PodcastProgress {
+  id          String  @id @default(cuid())
+  schoolId    String
+  userId      String
+  episodeId   String
+  positionSec Int     @default(0)
+  completed   Boolean @default(false)
+
+  school  School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user    User           @relation("PodcastProgress", fields: [userId], references: [id], onDelete: Cascade)
+  episode PodcastEpisode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, episodeId])
+  @@index([schoolId, userId, updatedAt])
+  @@map("podcast_progress")
+}

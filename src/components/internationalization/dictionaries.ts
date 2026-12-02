@@ -233,3 +233,6 @@ export const getDictionary = cache(async (locale: Locale) => {
 
 // Main dictionary type (used throughout the app)
 export type Dictionary = Awaited<ReturnType<typeof getDictionary>>
+
+/** Podcast (school radio) pages - school-dashboard core + podcast */
+export const getPodcastDictionary = makeRouteDictionary("podcast", ["podcast"])

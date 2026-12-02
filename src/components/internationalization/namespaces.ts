@@ -189,6 +189,10 @@ export const featureDictionaries = {
     ar: () =>
       import("./dictionaries/ar/parentPortal.json").then((m) => m.default),
   },
+  podcast: {
+    en: () => import("./dictionaries/en/podcast.json").then((m) => m.default),
+    ar: () => import("./dictionaries/ar/podcast.json").then((m) => m.default),
+  },
 } as const
 
 export type FeatureNamespace = keyof typeof featureDictionaries

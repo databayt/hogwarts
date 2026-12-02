@@ -107,6 +107,10 @@ model User {
   announcementReads         AnnouncementRead[]         @relation("AnnouncementReads")
   announcementNotifications AnnouncementNotification[] @relation("AnnouncementNotifications")
   announcementTemplates     AnnouncementTemplate[]     @relation("TemplateCreator")
+  podcastShowsCreated       PodcastShow[]              @relation("PodcastShowCreator")
+  podcastEpisodesCreated    PodcastEpisode[]           @relation("PodcastEpisodeCreator")
+  podcastFollows            PodcastFollow[]            @relation("PodcastFollows")
+  podcastProgress           PodcastProgress[]          @relation("PodcastProgress")
 
   // Notification relations
   notifications             Notification[]             @relation("UserNotifications")
