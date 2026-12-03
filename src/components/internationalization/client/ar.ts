@@ -42,6 +42,7 @@ import assignments from "../dictionaries/ar/assignments.json"
 import exams from "../dictionaries/ar/exams.json"
 import parentPortal from "../dictionaries/ar/parentPortal.json"
 import podcast from "../dictionaries/ar/podcast.json"
+import magazine from "../dictionaries/ar/magazine.json"
 
 export const dictionary = {
   ...general,
@@ -79,4 +80,5 @@ export const dictionary = {
   exams,
   parentPortal,
   podcast,
+  magazine,
 } as unknown as Dictionary

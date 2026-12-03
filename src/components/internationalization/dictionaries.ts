@@ -236,3 +236,8 @@ export type Dictionary = Awaited<ReturnType<typeof getDictionary>>
 
 /** Podcast (school radio) pages - school-dashboard core + podcast */
 export const getPodcastDictionary = makeRouteDictionary("podcast", ["podcast"])
+
+/** Magazine (school digital magazine) pages - school-dashboard core + magazine */
+export const getMagazineDictionary = makeRouteDictionary("magazine", [
+  "magazine",
+])

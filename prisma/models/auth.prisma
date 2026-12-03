@@ -111,6 +111,8 @@ model User {
   podcastEpisodesCreated    PodcastEpisode[]           @relation("PodcastEpisodeCreator")
   podcastFollows            PodcastFollow[]            @relation("PodcastFollows")
   podcastProgress           PodcastProgress[]          @relation("PodcastProgress")
+  magazineIssuesCreated     MagazineIssue[]            @relation("MagazineIssueCreator")
+  magazineReads             MagazineRead[]             @relation("MagazineReads")
 
   // Notification relations
   notifications             Notification[]             @relation("UserNotifications")

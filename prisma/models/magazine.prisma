@@ -1,0 +1,100 @@
+// Magazine — the school's weekly digital magazine. Admins publish an ISSUE as a
+// sequence of designed pages (images, or one PDF rendered to images); every
+// member of the school reads it, on the web and through /api/mobile/magazine/*.
+
+enum MagazineIssueStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum MagazinePageKind {
+  PAGE
+  GAME
+}
+
+model MagazineIssue {
+  id       String @id @default(cuid())
+  schoolId String
+
+  // The issue number, unique per school (issue 12 of this school).
+  number       Int
+  title        String
+  editorLetter String? @db.Text
+
+  // Cover: a storage key under `magazine/<schoolId>/<issueId>/` that the read
+  // mapper signs, or an https URL (seed / external). With neither, the first
+  // page's image is the cover.
+  coverKey    String?
+  coverUrl    String?
+  // The tint of the issue header, hex.
+  accentColor String  @default("#6b4a2f")
+  // The original PDF the pages were rendered from, if the issue came from one.
+  pdfKey      String?
+
+  status      MagazineIssueStatus @default(DRAFT)
+  publishedAt DateTime?
+
+  createdById String?
+  createdBy   User?   @relation("MagazineIssueCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  school School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  pages  MagazinePage[]
+  reads  MagazineRead[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([schoolId, number])
+  @@index([schoolId, status, publishedAt])
+  @@index([createdById])
+  @@map("magazine_issues")
+}
+
+model MagazinePage {
+  id       String @id @default(cuid())
+  schoolId String
+  issueId  String
+
+  // 0-based position in the issue; kept contiguous by the write path.
+  order Int
+
+  // The page image: a storage key (signed at read time) or a plain URL.
+  imageKey String?
+  imageUrl String?
+  width    Int?
+  height   Int?
+
+  // The chip on the page card («الغلاف», «الطبيعة», «ركن المعلم»).
+  section String?
+  title   String?
+  summary String? @db.Text
+  kind    MagazinePageKind @default(PAGE)
+
+  school School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  issue  MagazineIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@index([issueId, order])
+  @@index([schoolId])
+  @@map("magazine_pages")
+}
+
+model MagazineRead {
+  id       String @id @default(cuid())
+  schoolId String
+  userId   String
+  issueId  String
+
+  // 0-based index of the last page the member had open.
+  lastPage Int @default(0)
+
+  school School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user   User          @relation("MagazineReads", fields: [userId], references: [id], onDelete: Cascade)
+  issue  MagazineIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, issueId])
+  @@index([schoolId, userId])
+  @@map("magazine_reads")
+}

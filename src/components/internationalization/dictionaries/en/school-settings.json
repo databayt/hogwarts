@@ -55,6 +55,10 @@
         "label": "Radio",
         "description": "The school radio: shows and episodes to listen to"
       },
+      "magazine": {
+        "label": "Magazine",
+        "description": "The school's weekly digital magazine, read in the app"
+      },
       "finance": {
         "label": "Finance",
         "description": "Fees, invoices and payments"

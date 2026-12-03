@@ -193,6 +193,10 @@ export const featureDictionaries = {
     en: () => import("./dictionaries/en/podcast.json").then((m) => m.default),
     ar: () => import("./dictionaries/ar/podcast.json").then((m) => m.default),
   },
+  magazine: {
+    en: () => import("./dictionaries/en/magazine.json").then((m) => m.default),
+    ar: () => import("./dictionaries/ar/magazine.json").then((m) => m.default),
+  },
 } as const
 
 export type FeatureNamespace = keyof typeof featureDictionaries

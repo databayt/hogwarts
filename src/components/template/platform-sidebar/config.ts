@@ -79,6 +79,14 @@ export const platformNav: PlatformNavItem[] = [
     className: "h-4.5 w-4.5",
   },
   {
+    key: "magazine",
+    title: "Magazine",
+    href: "/magazine",
+    icon: "newspaper",
+    roles: ALL_ROLES,
+    className: "h-4.5 w-4.5",
+  },
+  {
     key: "finance",
     title: "Finance",
     href: "/finance",

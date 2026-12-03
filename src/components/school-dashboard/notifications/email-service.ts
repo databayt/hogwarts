@@ -123,6 +123,7 @@ function generateNotificationEmailHtml(
       content_approved: "تمت الموافقة على المحتوى",
       content_rejected: "المحتوى يحتاج تعديلاً",
       podcast_episode: "حلقة جديدة من الإذاعة",
+      magazine_issue: "عدد جديد من المجلة",
     },
     en: {
       message: "New Message",
@@ -163,6 +164,7 @@ function generateNotificationEmailHtml(
       content_approved: "Content Approved",
       content_rejected: "Content Needs Changes",
       podcast_episode: "New Radio Episode",
+      magazine_issue: "New Magazine Issue",
     },
   }
   const typeLabel =

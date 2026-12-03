@@ -1,0 +1,122 @@
+{
+  "title": "Magazine",
+  "shelf": {
+    "title": "Magazine",
+    "latest": "Latest issue",
+    "archive": "Archive",
+    "read": "Read the issue",
+    "continue": "Continue reading",
+    "new": "New",
+    "unread": "Not opened yet",
+    "issueNumber": "Issue {number}",
+    "empty": "No issues yet. When your school publishes one, it appears here.",
+    "manage": "Manage magazine"
+  },
+  "issue": {
+    "back": "Magazine",
+    "explore": "Explore the issue",
+    "viewPage": "View page",
+    "pageLabel": "Page {n}",
+    "game": "Game",
+    "stats": {
+      "pages": "Fun pages",
+      "games": "Brain games",
+      "sections": "Sections"
+    },
+    "letter": "Editor's letter",
+    "howTo": {
+      "title": "How do I use the magazine?",
+      "steps": [
+        "Swipe or use the arrow keys to turn the pages.",
+        "Double-tap, pinch or scroll to zoom in on a page.",
+        "Save the issue as a PDF, print it, or share it with friends."
+      ]
+    },
+    "share": "Share",
+    "print": "Print",
+    "downloadPdf": "Download PDF",
+    "linkCopied": "Link copied"
+  },
+  "reader": {
+    "close": "Close",
+    "prev": "Previous page",
+    "next": "Next page",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "thumbnails": "Pages",
+    "pageOf": "{n} / {total}",
+    "noImage": "This page has no image"
+  },
+  "manage": {
+    "title": "Manage magazine",
+    "newIssue": "New issue",
+    "editIssue": "Edit issue",
+    "view": "Open magazine",
+    "empty": "No issues yet",
+    "columns": {
+      "number": "Issue",
+      "title": "Title",
+      "status": "Status",
+      "pages": "Pages",
+      "published": "Published",
+      "actions": "Actions"
+    },
+    "status": { "DRAFT": "Draft", "PUBLISHED": "Published" },
+    "actions": {
+      "edit": "Edit",
+      "delete": "Delete",
+      "publish": "Publish",
+      "unpublish": "Move to draft",
+      "open": "Open",
+      "confirmDelete": "Delete this issue and all its pages permanently?",
+      "confirmPublish": "Publish this issue and notify every member of the school?"
+    },
+    "form": {
+      "number": "Issue number",
+      "title": "Title",
+      "editorLetter": "Editor's letter",
+      "accentColor": "Accent colour",
+      "addImages": "Add images",
+      "addPdf": "Upload a PDF",
+      "sourceHint": "Images (JPG, PNG or WebP, up to 10 MB each), or one PDF that is split into one image per page.",
+      "pages": "Pages",
+      "noPages": "No pages yet. Add images or a PDF.",
+      "section": "Section",
+      "pageTitle": "Page title",
+      "summary": "Summary",
+      "isGame": "Game",
+      "cover": "Cover",
+      "useAsCover": "Use as cover",
+      "isCover": "Cover",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove",
+      "originalPdf": "Original PDF saved",
+      "removePdf": "Remove PDF",
+      "rendering": "Rendering page {done} of {total}",
+      "uploading": "Uploading {done} of {total}",
+      "publishNow": "Publish now and notify every member",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Saved",
+      "published": "Published",
+      "deleted": "Deleted",
+      "required": "This field is required",
+      "badType": "This file type is not allowed",
+      "tooBig": "This file is too large",
+      "tooMany": "An issue can have up to {max} pages",
+      "needPages": "Add at least one page to publish",
+      "numberTaken": "Another issue already has this number",
+      "uploadFailed": "The upload failed. Try again.",
+      "pdfFailed": "This PDF could not be read",
+      "busy": "Wait for the upload to finish"
+    },
+    "errors": {
+      "FORBIDDEN": "You do not have permission to do this",
+      "NOT_FOUND": "Not found",
+      "VALIDATION_ERROR": "Check the form and try again",
+      "QUOTA_EXCEEDED": "Storage is full",
+      "UNKNOWN": "Something went wrong. Try again."
+    }
+  }
+}

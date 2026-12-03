@@ -186,6 +186,10 @@ export const NOTIFICATION_TYPE_CONFIG: Record<
     icon: Radio,
     requiresAction: false,
   },
+  magazine_issue: {
+    icon: BookOpen,
+    requiresAction: false,
+  },
 }
 
 // Priority configurations
@@ -339,6 +343,7 @@ export const NOTIFICATION_EXPIRATION: Record<NotificationType, number | null> =
     content_approved: 90,
     content_rejected: 90,
     podcast_episode: 30,
+    magazine_issue: 30,
   }
 
 // Pagination and limits

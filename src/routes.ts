@@ -472,6 +472,31 @@ export const roleRoutes: Record<string, Role[]> = {
   ],
   "/podcast/manage": ["ADMIN", "STAFF", "DEVELOPER"],
   "/podcast/manage/*": ["ADMIN", "STAFF", "DEVELOPER"],
+  // The school magazine: every school role reads; only the staff who may write
+  // for the whole school manage issues (MANAGE_ROLES in
+  // school-dashboard/magazine/permissions.ts).
+  "/magazine": [
+    "ADMIN",
+    "TEACHER",
+    "STAFF",
+    "ACCOUNTANT",
+    "STUDENT",
+    "GUARDIAN",
+    "USER",
+    "DEVELOPER",
+  ],
+  "/magazine/*": [
+    "ADMIN",
+    "TEACHER",
+    "STAFF",
+    "ACCOUNTANT",
+    "STUDENT",
+    "GUARDIAN",
+    "USER",
+    "DEVELOPER",
+  ],
+  "/magazine/manage": ["ADMIN", "STAFF", "DEVELOPER"],
+  "/magazine/manage/*": ["ADMIN", "STAFF", "DEVELOPER"],
   "/messaging": ["ADMIN", "TEACHER", "STAFF", "ACCOUNTANT", "DEVELOPER"],
   "/messaging/*": ["ADMIN", "TEACHER", "STAFF", "ACCOUNTANT", "DEVELOPER"],
   "/whatsapp": ["ADMIN", "DEVELOPER"],

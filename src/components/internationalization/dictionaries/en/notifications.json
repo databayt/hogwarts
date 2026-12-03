@@ -140,7 +140,8 @@
     "content_review": "Pending platform review",
     "content_approved": "Content approved",
     "content_rejected": "Content needs changes",
-    "podcast_episode": "New radio episode"
+    "podcast_episode": "New radio episode",
+    "magazine_issue": "New magazine issue"
   },
   "priorities": {
     "low": "Low priority",
