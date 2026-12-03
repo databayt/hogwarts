@@ -293,16 +293,16 @@ export default async function PaymentDetailPage({ params }: Props) {
               {/\.(png|jpe?g|webp|gif|heic)(\?|$)/i.test(
                 payment.depositSlipUrl
               ) ? (
-                // eslint-disable-next-line @next/next/no-img-element -- user upload on the CDN, arbitrary dimensions
+                // eslint-disable-next-line @next/next/no-img-element -- signed private upload, arbitrary dimensions
                 <img
-                  src={payment.depositSlipUrl}
+                  src={`/api/payment/${payment.id}/proof`}
                   alt={d?.proof ?? "Proof of payment"}
                   className="max-h-[32rem] w-auto max-w-full rounded-md border"
                 />
               ) : null}
               <Button variant="outline" size="sm" asChild>
                 <a
-                  href={payment.depositSlipUrl}
+                  href={`/api/payment/${payment.id}/proof`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
