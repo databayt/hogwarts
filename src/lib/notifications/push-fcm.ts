@@ -35,6 +35,8 @@ import { resolveActionUrl } from "@/lib/dispatch-notification"
 import { FCM_DEVICE_ENTITY_TYPES } from "./fcm-device"
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token"
+/** FCM v1 `android.ttl` ceiling: 4 weeks. */
+export const FCM_MAX_TTL_SECONDS = 28 * 24 * 60 * 60
 const FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 /** The worker never looks further back than this (the table is 255k+ rows). */
 export const PUSH_LOOKBACK_MS = 48 * 60 * 60 * 1000
@@ -90,10 +92,7 @@ export function isFcmConfigured(): boolean {
 // ── OAuth2 access token ─────────────────────────────────────────────
 
 function normalisePrivateKey(raw: string): string {
-  return raw
-    .trim()
-    .replace(/^"|"$/g, "")
-    .replace(/\\n/g, "\n")
+  return raw.trim().replace(/^"|"$/g, "").replace(/\\n/g, "\n")
 }
 
 function b64url(input: string | Buffer): string {
@@ -197,8 +196,13 @@ export function buildFcmMessage(token: string, n: FcmNotificationInput) {
   const body = n.body.length > 240 ? `${n.body.slice(0, 239)}…` : n.body
 
   // A class alert is worthless once the class is over: FCM drops it at expiry.
+  // FCM refuses a TTL over 4 weeks (400 INVALID_ARGUMENT), which a fee or
+  // assignment notification expiring in 30 days hit: clamp to the maximum.
   const ttlSeconds = n.expiresAt
-    ? Math.max(60, Math.floor((n.expiresAt.getTime() - Date.now()) / 1000))
+    ? Math.min(
+        FCM_MAX_TTL_SECONDS,
+        Math.max(60, Math.floor((n.expiresAt.getTime() - Date.now()) / 1000))
+      )
     : 60 * 60 * 24
 
   return {
@@ -291,7 +295,10 @@ export async function sendFcmMessage(
 /** Retire a token FCM reported gone. Rows stay (audit); `active` goes false. */
 export async function deactivateFcmToken(token: string): Promise<void> {
   await db.notificationSubscription.updateMany({
-    where: { entityType: { in: [...FCM_DEVICE_ENTITY_TYPES] }, entityId: token },
+    where: {
+      entityType: { in: [...FCM_DEVICE_ENTITY_TYPES] },
+      entityId: token,
+    },
     data: { active: false },
   })
 }

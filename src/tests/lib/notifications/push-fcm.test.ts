@@ -124,14 +124,16 @@ describe("push-fcm", () => {
     })
     const claims = JSON.parse(Buffer.from(c, "base64url").toString())
     expect(claims.iss).toBe("svc@proj-1.iam.gserviceaccount.com")
-    expect(claims.scope).toBe("https://www.googleapis.com/auth/firebase.messaging")
+    expect(claims.scope).toBe(
+      "https://www.googleapis.com/auth/firebase.messaging"
+    )
     expect(claims.aud).toBe("https://oauth2.googleapis.com/token")
     expect(claims.exp - claims.iat).toBe(3600)
     expect(sig.length).toBeGreaterThan(100)
     // Both runs sent with the same bearer.
-    expect(
-      new Set(fcmCalls().map((c) => c[1].headers.Authorization))
-    ).toEqual(new Set(["Bearer ya29.x"]))
+    expect(new Set(fcmCalls().map((c) => c[1].headers.Authorization))).toEqual(
+      new Set(["Bearer ya29.x"])
+    )
   })
 
   it("refreshes the token once it is within five minutes of expiry", async () => {
@@ -195,7 +197,13 @@ describe("push-fcm", () => {
       title: "T",
       body: "B",
       deepLink: "https://x/y",
-      metadata: { deep_link: "evil", url: "/rel", gcm_x: "1", nope: null, o: { a: 1 } },
+      metadata: {
+        deep_link: "evil",
+        url: "/rel",
+        gcm_x: "1",
+        nope: null,
+        o: { a: 1 },
+      },
     })
     expect(message.data.deep_link).toBe("https://x/y")
     expect(message.data).not.toHaveProperty("url")
@@ -204,18 +212,35 @@ describe("push-fcm", () => {
     expect(message.data.o).toBe('{"a":1}')
   })
 
+  it("clamps the TTL to FCM's 4-week ceiling (a 30-day fee reminder was refused)", () => {
+    const base = {
+      notificationId: "n1",
+      type: "fee_due",
+      title: "T",
+      body: "B",
+    }
+    const in30d = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+    const far = buildFcmMessage("t", { ...base, expiresAt: in30d }).message
+    expect(far.android.ttl).toBe(`${28 * 24 * 60 * 60}s`)
+    const in2h = new Date(Date.now() + 2 * 60 * 60 * 1000)
+    const near = buildFcmMessage("t", { ...base, expiresAt: in2h }).message
+    expect(Number(near.android.ttl.replace("s", ""))).toBeLessThanOrEqual(7200)
+  })
+
   it("deactivates a token FCM reports as UNREGISTERED and still delivers to the other device", async () => {
-    fetchMock.mockImplementation(async (url: string, init: { body: string }) => {
-      if (String(url).includes("oauth2")) return tokenOk()
-      return JSON.parse(init.body).message.token === "tok-phone"
-        ? json(404, {
-            error: {
-              status: "NOT_FOUND",
-              details: [{ errorCode: "UNREGISTERED" }],
-            },
-          })
-        : json(200, {})
-    })
+    fetchMock.mockImplementation(
+      async (url: string, init: { body: string }) => {
+        if (String(url).includes("oauth2")) return tokenOk()
+        return JSON.parse(init.body).message.token === "tok-phone"
+          ? json(404, {
+              error: {
+                status: "NOT_FOUND",
+                details: [{ errorCode: "UNREGISTERED" }],
+              },
+            })
+          : json(200, {})
+      }
+    )
 
     const res = await processPendingPushNotifications(10)
 
@@ -236,7 +261,8 @@ describe("push-fcm", () => {
         : json(400, {
             error: {
               status: "INVALID_ARGUMENT",
-              message: "The registration token is not a valid FCM registration token",
+              message:
+                "The registration token is not a valid FCM registration token",
             },
           })
     )
@@ -309,7 +335,9 @@ describe("push-fcm", () => {
   })
 
   it("does nothing, and queries no notifications, when nobody has a device", async () => {
-    vi.mocked(db.notificationSubscription.findMany).mockResolvedValue([] as never)
+    vi.mocked(db.notificationSubscription.findMany).mockResolvedValue(
+      [] as never
+    )
     const res = await processPendingPushNotifications(10)
     expect(res.processed).toBe(0)
     expect(db.notification.findMany).not.toHaveBeenCalled()
