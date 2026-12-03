@@ -271,7 +271,7 @@ async function processSchool(
           days: FEE_DUE_WINDOW_DAYS,
         }),
         priority: "high",
-        channels: ["in_app", "email"],
+        channels: ["in_app", "email", "push"],
         lang,
         metadata: {
           feeAssignmentId: assignment.id,
@@ -346,7 +346,7 @@ async function processSchool(
         days: daysUntilDue,
       }),
       priority: "high",
-      channels: ["in_app", "email"],
+      channels: ["in_app", "email", "push"],
       lang,
       metadata: {
         invoiceId: invoice.id,

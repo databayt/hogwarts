@@ -171,7 +171,7 @@ async function notifyOverdue(
       title: copy.feeOverdueNoticeTitle,
       body: interp(copy.feeOverdueNoticeBody, { amount, feeName }),
       priority: "urgent",
-      channels: ["in_app", "email", "whatsapp"],
+      channels: ["in_app", "email", "push", "whatsapp"],
       lang,
       metadata: {
         feeAssignmentId: assignment.id,
