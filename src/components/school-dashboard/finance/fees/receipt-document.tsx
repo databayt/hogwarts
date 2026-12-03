@@ -13,6 +13,7 @@
  */
 import {
   Document,
+  Font,
   Image,
   Page,
   StyleSheet,
@@ -20,10 +21,23 @@ import {
   View,
 } from "@react-pdf/renderer"
 
+// Helvetica has no Arabic glyphs: an Arabic receipt came out as mojibake.
+// Rubik covers Arabic and Latin. Only the regular file is a full TTF that
+// still resolves (the pinned bold URL is a 404), so bold uses it too.
+const RUBIK_TTF =
+  "https://fonts.gstatic.com/s/rubik/v28/iJWZBXyIfDnIV5PNhY1KTN7Z-Yh-B4i1UE80V4bVkA.ttf"
+Font.register({
+  family: "ReceiptRubik",
+  fonts: [
+    { src: RUBIK_TTF, fontWeight: "normal" },
+    { src: RUBIK_TTF, fontWeight: "bold" },
+  ],
+})
+
 const styles = StyleSheet.create({
   page: {
     padding: 40,
-    fontFamily: "Helvetica",
+    fontFamily: "ReceiptRubik",
     fontSize: 11,
   },
   header: {
@@ -164,18 +178,44 @@ export interface ReceiptData {
   signatureLabel?: string
 }
 
+/** Right-to-left overrides: rows mirror, labels sit on the right. */
+const rtlStyles = StyleSheet.create({
+  header: { flexDirection: "row-reverse" },
+  headerText: { alignItems: "flex-end" },
+  row: { flexDirection: "row-reverse" },
+  label: { textAlign: "right" },
+  value: { textAlign: "left" },
+  sectionTitle: { textAlign: "right" },
+  amountRow: { flexDirection: "row-reverse" },
+  signatureBlock: { alignItems: "flex-start" },
+})
+
 export function ReceiptDocument({
   data,
   t,
+  rtl = false,
 }: {
   data: ReceiptData
   t: Record<string, string>
+  rtl?: boolean
 }) {
+  const s = rtl
+    ? {
+        header: [styles.header, rtlStyles.header],
+        headerText: [styles.headerText, rtlStyles.headerText],
+        row: [styles.row, rtlStyles.row],
+        label: [styles.label, rtlStyles.label],
+        value: [styles.value, rtlStyles.value],
+        sectionTitle: [styles.sectionTitle, rtlStyles.sectionTitle],
+        amountRow: [styles.amountRow, rtlStyles.amountRow],
+        signatureBlock: [styles.signatureBlock, rtlStyles.signatureBlock],
+      }
+    : styles
   return (
     <Document>
       <Page size="A4" style={styles.page}>
-        <View style={styles.header}>
-          <View style={styles.headerText}>
+        <View style={s.header}>
+          <View style={s.headerText}>
             <Text style={styles.title}>
               {t.paymentReceipt || "Payment Receipt"}
             </Text>
@@ -190,68 +230,71 @@ export function ReceiptDocument({
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
+          <Text style={s.sectionTitle}>
             {t.paymentDetails || "Payment Details"}
           </Text>
-          <View style={styles.row}>
-            <Text style={styles.label}>
+          <View style={s.row}>
+            <Text style={s.label}>
               {t.paymentNumber || "Payment Number"}
             </Text>
-            <Text style={styles.value}>{data.paymentNumber}</Text>
+            <Text style={s.value}>{data.paymentNumber}</Text>
           </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>
+          <View style={s.row}>
+            <Text style={s.label}>
               {t.receiptNumber || "Receipt Number"}
             </Text>
-            <Text style={styles.value}>{data.receiptNumber}</Text>
+            <Text style={s.value}>{data.receiptNumber}</Text>
           </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>{t.date || "Date"}</Text>
-            <Text style={styles.value}>{data.paymentDate}</Text>
+          <View style={s.row}>
+            <Text style={s.label}>{t.date || "Date"}</Text>
+            <Text style={s.value}>{data.paymentDate}</Text>
           </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>{t.method || "Method"}</Text>
-            <Text style={styles.value}>
-              {data.paymentMethod.replace(/_/g, " ")}
+          <View style={s.row}>
+            <Text style={s.label}>{t.method || "Method"}</Text>
+            <Text style={s.value}>
+              {t[`method_${data.paymentMethod}`] ||
+                data.paymentMethod.replace(/_/g, " ")}
             </Text>
           </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>{t.status || "Status"}</Text>
-            <Text style={styles.statusBadge}>{data.status}</Text>
+          <View style={s.row}>
+            <Text style={s.label}>{t.status || "Status"}</Text>
+            <Text style={styles.statusBadge}>
+              {t[`status_${data.status}`] || data.status}
+            </Text>
           </View>
           {data.transactionId && (
-            <View style={styles.row}>
-              <Text style={styles.label}>
+            <View style={s.row}>
+              <Text style={s.label}>
                 {t.transactionId || "Transaction ID"}
               </Text>
-              <Text style={styles.value}>{data.transactionId}</Text>
+              <Text style={s.value}>{data.transactionId}</Text>
             </View>
           )}
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
+          <Text style={s.sectionTitle}>
             {t.studentInformation || "Student Information"}
           </Text>
-          <View style={styles.row}>
-            <Text style={styles.label}>{t.student || "Student"}</Text>
-            <Text style={styles.value}>{data.studentName}</Text>
+          <View style={s.row}>
+            <Text style={s.label}>{t.student || "Student"}</Text>
+            <Text style={s.value}>{data.studentName}</Text>
           </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>
+          <View style={s.row}>
+            <Text style={s.label}>
               {t.feeStructure || "Fee Structure"}
             </Text>
-            <Text style={styles.value}>{data.feeStructureName}</Text>
+            <Text style={s.value}>{data.feeStructureName}</Text>
           </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>
+          <View style={s.row}>
+            <Text style={s.label}>
               {t.academicYear || "Academic Year"}
             </Text>
-            <Text style={styles.value}>{data.academicYear}</Text>
+            <Text style={s.value}>{data.academicYear}</Text>
           </View>
         </View>
 
-        <View style={styles.amountRow}>
+        <View style={s.amountRow}>
           <Text style={styles.amountLabel}>
             {t.amountPaid || "Amount Paid"}
           </Text>
@@ -259,7 +302,7 @@ export function ReceiptDocument({
         </View>
 
         {data.schoolSignatureUrl ? (
-          <View style={styles.signatureBlock}>
+          <View style={s.signatureBlock}>
             {/* eslint-disable-next-line jsx-a11y/alt-text */}
             <Image
               src={data.schoolSignatureUrl}

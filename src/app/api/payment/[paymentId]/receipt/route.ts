@@ -179,12 +179,21 @@ export async function GET(_req: Request, ctx: RouteContext) {
       footerSigned: "تم التحقق من قبل قسم المالية في المدرسة.",
       generating: "جارٍ الإنشاء...",
       downloadReceipt: "تحميل الإيصال",
+      status_SUCCESS: "مدفوعة",
+      status_REFUNDED: "مستردة",
+      method_bankak: "بنكك",
+      method_cashi: "كاشي",
+      method_BANK_TRANSFER: "تحويل بنكي",
+      method_CASH: "نقداً",
+      method_CARD: "بطاقة",
+      method_CREDIT_CARD: "بطاقة ائتمان",
     },
   }
   const t = RECEIPT_LABELS[lang] ?? RECEIPT_LABELS.en
 
   const buffer = await renderToBuffer(
     ReceiptDocument({
+      rtl: lang === "ar",
       data: {
         paymentNumber: payment.paymentNumber,
         receiptNumber: payment.receiptNumber,
