@@ -7,6 +7,7 @@ import { auth } from "@/auth"
 
 import { db } from "@/lib/db"
 import { isInvitationExpired } from "@/lib/invitation-utils"
+import { tenantOriginForRoot } from "@/lib/root-domain"
 import { schoolNameMetadata, tenantHostMetadata } from "@/lib/tenant-metadata"
 import { type Locale } from "@/components/internationalization/config"
 import { getDictionary } from "@/components/internationalization/dictionaries"
@@ -104,7 +105,8 @@ export default async function AcceptInvitePage({
         </p>
         {isApproved && request.school.domain && (
           <Link
-            href={`https://${request.school.domain}.databayt.org`}
+            // The school's host on the live root; the old root 404s.
+            href={tenantOriginForRoot(request.school.domain)}
             className="mt-4 inline-block underline"
           >
             {t.goToSchool.replace("{school}", request.school.name)}
