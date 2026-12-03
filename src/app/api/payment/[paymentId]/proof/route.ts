@@ -20,6 +20,7 @@ import { auth } from "@/auth"
 
 import { ACTION_ERRORS } from "@/lib/action-errors"
 import { db } from "@/lib/db"
+import { proofKeyFromUrl } from "@/lib/payment/proof-key"
 import { getSignedReadUrl } from "@/lib/s3"
 import { getTenantContext } from "@/lib/tenant-context"
 import { checkCurrentUserPermission } from "@/components/school-dashboard/finance/lib/permissions"
@@ -28,16 +29,6 @@ const PROOF_TTL_SECONDS = 300
 
 function jsonError(error: string, status: number) {
   return NextResponse.json({ success: false, error }, { status })
-}
-
-/** The object key behind a stored proof URL (CDN- or S3-shaped). */
-export function proofKeyFromUrl(url: string): string | null {
-  try {
-    const key = decodeURIComponent(new URL(url).pathname.replace(/^\/+/, ""))
-    return key.startsWith("payment-proof/") ? key : null
-  } catch {
-    return null
-  }
 }
 
 export async function GET(

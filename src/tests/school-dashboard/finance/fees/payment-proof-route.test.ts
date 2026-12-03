@@ -13,7 +13,8 @@ import { db } from "@/lib/db"
 import { getSignedReadUrl } from "@/lib/s3"
 import { getTenantContext } from "@/lib/tenant-context"
 import { checkCurrentUserPermission } from "@/components/school-dashboard/finance/lib/permissions"
-import { GET, proofKeyFromUrl } from "@/app/api/payment/[paymentId]/proof/route"
+import { proofKeyFromUrl } from "@/lib/payment/proof-key"
+import { GET } from "@/app/api/payment/[paymentId]/proof/route"
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }))
 vi.mock("@/lib/tenant-context", () => ({ getTenantContext: vi.fn() }))

@@ -245,7 +245,8 @@ describe("fee-due cron — FeeAssignment reminders", () => {
     await GET(makeRequest("secret") as any)
     const arCall = mockDispatch.mock.calls.at(-1)?.[0]
     expect(arCall?.title).toBe("تذكير: رسوم مستحقة قريباً")
-    expect(arCall?.body).toContain("1000")
+    // The instalment due, in the school's currency (USD when unset).
+    expect(arCall?.body).toContain("1,000.00")
     expect(arCall?.body).toContain("Tuition")
     expect(arCall?.body).not.toMatch(/\{(amount|feeName|days)\}/)
 
@@ -253,13 +254,14 @@ describe("fee-due cron — FeeAssignment reminders", () => {
     mockDispatch.mockClear()
     mockDb.school.findUnique.mockResolvedValue({
       preferredLanguage: "en",
+      currency: "SDG",
     } as any)
     await GET(makeRequest("secret") as any)
     const enCall = mockDispatch.mock.calls.at(-1)?.[0]
     expect(enCall?.title).toBe("Reminder: Fee Due Soon")
-    expect(enCall?.body).toBe(
-      'Fee payment of 1000 for "Tuition" is due within 7 days.'
-    )
+    // The days actually left, not a fixed 7; the amount in SDG.
+    expect(enCall?.body).toMatch(/^Fee payment of .*1,000.* for "Tuition" is due within 3 days\.$/)
+    expect(enCall?.body).not.toContain("$")
   })
 
   it("does NOT dispatch for assignment not due within 7 days", async () => {

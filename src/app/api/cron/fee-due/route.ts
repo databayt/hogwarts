@@ -35,6 +35,8 @@ import {
   dispatchNotificationsToAudience,
 } from "@/lib/dispatch-notification"
 import { displayName } from "@/lib/name-utils"
+import { daysUntil, dueSoonEntry } from "@/lib/fee-reminder"
+import { formatCurrency } from "@/lib/payment/currency"
 import { schoolNameDisplay } from "@/lib/school-name-format"
 import {
   getFinanceNotificationCopy,
@@ -83,12 +85,17 @@ async function getSchoolLang(
   if (cache.has(schoolId)) return cache.get(schoolId)!
   const school = await db.school.findUnique({
     where: { id: schoolId },
-    select: { preferredLanguage: true },
+    select: { preferredLanguage: true, currency: true },
   })
   const lang = school?.preferredLanguage ?? "ar"
   cache.set(schoolId, lang)
+  schoolCurrencyCache.set(schoolId, school?.currency ?? "USD")
   return lang
 }
+
+/** Filled by getSchoolLang: the currency a school's reminders quote. */
+const schoolCurrencyCache = new Map<string, string>()
+
 
 /**
  * Resolve student + guardian userIds for a given studentId.
@@ -229,17 +236,13 @@ async function processSchool(
   const remindedAssignmentIds = new Set<string>()
 
   for (const assignment of feeAssignments) {
-    // Find any schedule entry whose dueDate falls in [now, windowEnd].
-    const schedule = assignment.feeStructure.paymentSchedule
-    if (!Array.isArray(schedule)) continue
-    const hasDueSoon = (schedule as Array<{ dueDate?: string }>).some(
-      (entry) => {
-        if (!entry?.dueDate) return false
-        const d = new Date(entry.dueDate)
-        return d >= now && d <= windowEnd
-      }
+    // The instalment due in [now, windowEnd], if any.
+    const due = dueSoonEntry(
+      assignment.feeStructure.paymentSchedule,
+      now,
+      windowEnd
     )
-    if (!hasDueSoon) continue
+    if (!due) continue
 
     // Idempotency check.
     if (
@@ -256,7 +259,15 @@ async function processSchool(
     remindedAssignmentIds.add(assignment.id)
 
     const recipientIds = await getRecipientIds(assignment.studentId)
-    const amount = assignment.finalAmount.toString()
+    // Quote the instalment that is due, in the school's currency, and the
+    // days actually left — not the whole fee and a fixed "7 days".
+    // Western digits, as the app shows money (750,000.00 ج.س.).
+    const amount = formatCurrency(
+      due.amount ?? Number(assignment.finalAmount),
+      schoolCurrencyCache.get(schoolId) ?? "USD",
+      lang === "ar" ? "ar-u-nu-latn" : "en-US"
+    )
+    const days = daysUntil(due.dueDate, now)
     const feeName = assignment.feeStructure.name
 
     for (const userId of recipientIds) {
@@ -268,7 +279,7 @@ async function processSchool(
         body: interp(copy.feeDueSoonBody, {
           amount,
           feeName,
-          days: FEE_DUE_WINDOW_DAYS,
+          days,
         }),
         priority: "high",
         channels: ["in_app", "email", "push"],
