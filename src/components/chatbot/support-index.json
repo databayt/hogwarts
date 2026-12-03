@@ -1694,6 +1694,99 @@
     ]
   },
   {
+    "slug": "radio",
+    "roles": [
+      "admin",
+      "teacher",
+      "student",
+      "parent"
+    ],
+    "title": {
+      "ar": "الإذاعة",
+      "en": "Radio"
+    },
+    "summary": {
+      "ar": "استمع لإذاعة المدرسة وارفع حلقات جديدة",
+      "en": "Listen to the school radio and upload new episodes"
+    },
+    "answer": {
+      "ar": "1. افتح **الإذاعة** من القائمة.\n2. في **الرئيسية**: «التالي» يكمل آخر حلقة بدأتها، ثم **البرامج** و**حلقات جديدة**.\n3. اضغط برنامجًا ثم **+** لمتابعته. تصلك إشعارات عند نشر حلقة جديدة منه.\n4. المشغّل الصغير أسفل الشاشة يبقى أثناء تنقلك. اضغطه لفتح المشغّل الكامل: رجوع ١٥ ثانية، تقديم ٣٠ ثانية، والسرعة.\n5. **المكتبة**: البرامج التي تتابعها والحلقات التي لم تكملها.\n\n**لإدارة الإذاعة (المدير والموظفون):**\n\n1. الإذاعة ← **إدارة الإذاعة** ← **برنامج جديد**: العنوان، المقدّم، الوصف، والغلاف.\n2. **حلقة جديدة**: اختر البرنامج، اكتب العنوان، وارفع ملف الصوت أو الفيديو.\n3. انشر الحلقة؛ يصل إشعار لكل من يتابع البرنامج.\n\nحل المشكلات:\n\n- **لا أرى «الإذاعة» في القائمة** — الإذاعة غير مفعّلة لمدرستك. فعّلها من إعدادات المدرسة ← الوحدات.\n- **لم يصلني إشعار بالحلقة** — تابِع البرنامج (+) واسمح بالإشعارات عند السؤال.\n- **«تعذّر تحميل هذه الحلقة»** — أعد فتح الحلقة؛ رابط التشغيل يتجدد تلقائيًا.\n- **«أنشئ برنامجًا أولًا»** — لا يمكن رفع حلقة قبل إنشاء برنامج.",
+      "en": "1. Open **Radio** from the menu.\n2. On **Home**, \"Up Next\" resumes your last episode, followed by **Shows** and **New Episodes**.\n3. Open a show and press **+** to follow it. You get a notification when it publishes.\n4. The mini-player stays at the bottom while you move around. Tap it for the full player: back 15 s, forward 30 s, speed.\n5. **Library** holds the shows you follow and the episodes you haven't finished.\n\n**Running the radio (admins and staff):**\n\n1. Radio → **Manage radio** → **New show**: title, host, description, cover.\n2. **New episode**: pick the show, add a title, upload the audio or video file.\n3. Publish it; everyone following the show is notified.\n\nTroubleshooting:\n\n- **No \"Radio\" in the menu** — the module is off for your school. Turn it on in School settings → Modules.\n- **No notification for a new episode** — follow the show (+) and allow notifications when asked.\n- **\"This episode could not be loaded\"** — reopen it; the playback link renews itself.\n- **\"Create a show first\"** — an episode needs a show."
+    },
+    "keywords": [
+      "الاذاعة",
+      "الإذاعة",
+      "اذاعة المدرسة",
+      "بودكاست",
+      "حلقة جديدة",
+      "ارفع حلقة",
+      "برنامج اذاعي",
+      "متابعة برنامج",
+      "FM",
+      "استماع",
+      "تشغيل الحلقة",
+      "radio",
+      "school radio",
+      "podcast",
+      "new episode",
+      "upload episode",
+      "follow show",
+      "listen",
+      "play episode"
+    ],
+    "guide": "/docs/support/radio",
+    "routes": [
+      "/podcast",
+      "/podcast/manage"
+    ]
+  },
+  {
+    "slug": "magazine",
+    "roles": [
+      "admin",
+      "teacher",
+      "student",
+      "parent"
+    ],
+    "title": {
+      "ar": "المجلة",
+      "en": "Magazine"
+    },
+    "summary": {
+      "ar": "اقرأ مجلة المدرسة وانشر عددًا جديدًا",
+      "en": "Read the school magazine and publish a new issue"
+    },
+    "answer": {
+      "ar": "1. افتح **المجلة** من القائمة. أحدث عدد في الأعلى، والأعداد السابقة تحته.\n2. اضغط **اقرأ العدد**: صفحات العدد، الأقسام، و**رسالة العدد**.\n3. **عرض الصفحة** يفتح القارئ: اسحب لتقليب الصفحات، واضغط مرتين أو بإصبعين للتكبير (مفيد في «جد الاختلافات»).\n4. القارئ يتذكر الصفحة التي وقفت عندها — الزر يصبح **تابع القراءة**.\n5. **مشاركة** و**طباعة** و**تحميل PDF** (إن رُفع ملف PDF) أسفل صفحة العدد.\n\n**لنشر عدد جديد (المدير والموظفون):**\n\n1. المجلة ← **إدارة المجلة** ← **عدد جديد**.\n2. **رقم العدد** يُقترح تلقائيًا. اكتب **العنوان** و**رسالة العدد**.\n3. **إضافة صور** لصور الصفحات، أو **رفع ملف PDF** واحد — يُقسَّم إلى صفحة لكل صورة تلقائيًا.\n4. لكل صفحة: **القسم** (مثل الطبيعة، ركن المعلم)، **عنوان الصفحة**، **الملخص**، وفعّل **لعبة** لصفحات الألعاب. رتّب الصفحات بالأسهم، واختر **الغلاف**.\n5. فعّل **انشر الآن وأشعر جميع الأفراد** ثم **حفظ**. يصل إشعار لكل الطلاب وأولياء الأمور والمعلمين.\n\nحل المشكلات:\n\n- **لا أرى «المجلة» في القائمة** — المجلة غير مفعّلة لمدرستك. فعّلها من إعدادات المدرسة ← الوحدات.\n- **«يوجد عدد آخر بهذا الرقم»** — لكل عدد رقم مختلف؛ غيّر الرقم.\n- **«نوع الملف غير مسموح»** — الصور JPG أو PNG أو WebP حتى 10 ميغابايت لكل صورة.\n- **ملف PDF كبير جدًا أو بطيء** — انتظر رسالة «جارٍ تحويل الصفحة» حتى تنتهي قبل الحفظ، أو ارفع الصفحات صورًا.\n- **نشرت العدد بالخطأ** — من الإجراءات اختر **إرجاع إلى مسودة**. (إعادة النشر ترسل الإشعار مرة أخرى.)",
+      "en": "1. Open **Magazine** from the menu. The newest issue is on top, older ones below.\n2. **Read the issue** shows its pages, sections and the editor's letter.\n3. **View page** opens the reader: swipe to turn pages; double-tap or pinch to zoom (handy for spot-the-difference).\n4. The reader remembers where you stopped — the button becomes **Continue reading**.\n5. **Share**, **Print** and **Download PDF** (when a PDF was uploaded) sit under the issue.\n\n**Publishing an issue (admins and staff):**\n\n1. Magazine → **Manage magazine** → **New issue**.\n2. The **issue number** is suggested. Add a **title** and the **editor's letter**.\n3. **Add images** for the pages, or **Upload PDF** — it is split into one page per image automatically.\n4. For each page: **section**, **page title**, **summary**, and turn on **Game** for game pages. Reorder with the arrows and pick the **cover**.\n5. Turn on **Publish now and notify every member**, then **Save**. Students, parents and staff are notified.\n\nTroubleshooting:\n\n- **No \"Magazine\" in the menu** — the module is off for your school. Turn it on in School settings → Modules.\n- **\"Another issue already has this number\"** — each issue needs its own number.\n- **\"This file type is not allowed\"** — pages are JPG, PNG or WebP, up to 10 MB each.\n- **Large PDF is slow** — wait for \"Rendering page … of …\" to finish before saving, or upload the pages as images.\n- **Published by mistake** — choose **Move to draft** in the actions. (Publishing again notifies everyone again.)"
+    },
+    "keywords": [
+      "المجلة",
+      "مجلة المدرسة",
+      "مجلة الابداع",
+      "عدد جديد",
+      "ارفع العدد",
+      "ارفع المجلة",
+      "PDF المجلة",
+      "جد الاختلافات",
+      "تكبير الصفحة",
+      "نشرة",
+      "magazine",
+      "school magazine",
+      "new issue",
+      "upload issue",
+      "magazine pdf",
+      "spot the difference",
+      "zoom page",
+      "newsletter"
+    ],
+    "guide": "/docs/support/magazine",
+    "routes": [
+      "/magazine",
+      "/magazine/manage"
+    ]
+  },
+  {
     "slug": "class-supervisor",
     "roles": [
       "teacher",

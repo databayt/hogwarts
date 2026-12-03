@@ -242,6 +242,40 @@
     }
   },
   {
+    "slug": "radio",
+    "routes": [
+      "/podcast",
+      "/podcast/manage"
+    ],
+    "roles": [
+      "admin",
+      "teacher",
+      "student",
+      "parent"
+    ],
+    "title": {
+      "ar": "الإذاعة",
+      "en": "Radio"
+    }
+  },
+  {
+    "slug": "magazine",
+    "routes": [
+      "/magazine",
+      "/magazine/manage"
+    ],
+    "roles": [
+      "admin",
+      "teacher",
+      "student",
+      "parent"
+    ],
+    "title": {
+      "ar": "المجلة",
+      "en": "Magazine"
+    }
+  },
+  {
     "slug": "class-supervisor",
     "routes": [
       "/school/analysis"
