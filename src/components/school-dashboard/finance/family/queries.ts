@@ -133,7 +133,12 @@ export async function loadFamilyMoney({
     }),
     getSchoolPaymentSettings(schoolId),
     db.feeAssignment.findMany({
-      where: { schoolId, studentId: { in: studentIds } },
+      // A cancelled fee is no longer owed: it must not add to the family's total.
+      where: {
+        schoolId,
+        studentId: { in: studentIds },
+        status: { not: "CANCELLED" },
+      },
       include: {
         feeStructure: {
           select: { name: true, installments: true, paymentSchedule: true },
