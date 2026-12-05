@@ -312,3 +312,26 @@ export type {
   BillingPreferences,
   Discount,
 }
+
+/** One contract invoice as the school sees it (bank transfer / Bankak lane). */
+export interface TransferInvoice {
+  id: string
+  number: string | null
+  status: string
+  overdue: boolean
+  instalment: number | null
+  instalments: number | null
+  /** Minor units. */
+  amountDue: number
+  amountPaid: number
+  currency: string
+  dueAt: string | null
+  pdfUrl: string | null
+  receipts: Array<{
+    id: string
+    status: string
+    number: string | null
+    pdfUrl: string | null
+    amount: number
+  }>
+}

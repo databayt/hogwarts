@@ -324,7 +324,7 @@
         "hobby": {
           "description": "Get started for free",
           "features": [
-            "Up to 100 students",
+            "One free month to start",
             "Up to 10 teachers",
             "Core features",
             "Basic analytics",
@@ -424,6 +424,35 @@
         "remove": "Remove",
         "downloadInvoice": "Download invoice"
       }
+    },
+    "transfer": {
+      "title": "Contract invoices",
+      "description": "Instalments of your Balqalam subscription, paid by bank transfer. Upload the transfer proof under each open invoice.",
+      "empty": "No contract invoices yet",
+      "number": "Invoice",
+      "instalmentOf": "Instalment {n} of {of}",
+      "amount": "Amount",
+      "dueOn": "Due {date}",
+      "status": "Status",
+      "statuses": {
+        "open": "Awaiting payment",
+        "paid": "Paid",
+        "void": "Void",
+        "overdue": "Overdue"
+      },
+      "downloadInvoice": "Invoice PDF",
+      "downloadReceipt": "Receipt PDF",
+      "uploadProof": "Upload transfer proof",
+      "proofAmount": "Amount transferred",
+      "proofHint": "A photo or PDF of the transfer",
+      "submit": "Send proof",
+      "sent": "Proof sent — we will confirm the payment shortly",
+      "pendingProof": "Proof received, awaiting confirmation",
+      "rejectedProof": "Proof rejected — upload a new one",
+      "failed": "Could not send the proof",
+      "uploadFirst": "Upload the file first",
+      "receipts": "Receipts",
+      "cancel": "Cancel"
     }
   },
   "membership": {

@@ -13,8 +13,10 @@ import {
   getPaymentMethods,
   getSubscriptionDetails,
   getSubscriptionTiers,
+  getTransferInvoices,
 } from "./actions"
 import { BillingDashboard } from "./billing-dashboard"
+import { TransferInvoices } from "./transfer-invoices"
 
 interface BillingContentProps {
   dictionary: Awaited<ReturnType<typeof getDictionary>>
@@ -32,6 +34,7 @@ export default async function BillingContent({
     invoicesResult,
     paymentMethodsResult,
     preferencesResult,
+    transferResult,
   ] = await Promise.all([
     getSubscriptionDetails().catch(() => ({
       success: false as const,
@@ -57,6 +60,10 @@ export default async function BillingContent({
       success: false as const,
       error: "Failed",
     })),
+    getTransferInvoices().catch(() => ({
+      success: false as const,
+      error: "Failed",
+    })),
   ])
 
   const subscription = subscriptionResult.success
@@ -69,6 +76,7 @@ export default async function BillingContent({
     ? paymentMethodsResult.data
     : []
   const preferences = preferencesResult.success ? preferencesResult.data : null
+  const transferInvoices = transferResult.success ? transferResult.data : []
 
   return (
     <Suspense
@@ -78,6 +86,15 @@ export default async function BillingContent({
         </div>
       }
     >
+      {transferInvoices.length > 0 && (
+        <div className="mb-6">
+          <TransferInvoices
+            invoices={transferInvoices}
+            t={dictionary.schoolConsole.billing.transfer}
+            lang={lang}
+          />
+        </div>
+      )}
       <BillingDashboard
         subscription={
           subscription ? JSON.parse(JSON.stringify(subscription)) : null

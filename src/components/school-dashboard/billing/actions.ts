@@ -106,6 +106,7 @@ import { redirect } from "next/navigation"
 import { auth } from "@/auth"
 
 import { ACTION_ERRORS, actionError } from "@/lib/action-errors"
+import { canManageBilling } from "@/lib/billing/access"
 import { db } from "@/lib/db"
 import { refreshPage } from "@/lib/refresh-page"
 import { getTenantContext } from "@/lib/tenant-context"
@@ -119,6 +120,7 @@ import type {
   InvoiceWithDetails,
   PaymentMethodWithUser,
   SubscriptionWithTier,
+  TransferInvoice,
 } from "./types"
 import {
   addPaymentMethodSchema,
@@ -139,11 +141,7 @@ import {
 // methods, edit billing preferences). Read-only billing views are open to any
 // authenticated tenant user; mutations are admin/finance only. Without this
 // gate any TEACHER/STUDENT resolvable to the school could cancel the plan.
-const BILLING_MANAGER_ROLES = ["ADMIN", "ACCOUNTANT", "DEVELOPER"]
-
-function canManageBilling(role?: string | null): boolean {
-  return typeof role === "string" && BILLING_MANAGER_ROLES.includes(role)
-}
+// (the role list lives in @/lib/billing/access so the PDF routes share it)
 
 // ========== SUBSCRIPTION ACTIONS ==========
 
@@ -630,7 +628,9 @@ export async function getInvoices(
       ? invoiceFilterSchema.parse(filters)
       : invoiceFilterSchema.parse({})
 
-    const where: any = { schoolId }
+    // The Stripe-shaped history only: the manual-transfer lane (which also
+    // keeps unissued drafts the school must never see) has its own section.
+    const where: any = { schoolId, method: "stripe" }
 
     // Apply filters
     if (validated.status && validated.status.length > 0) {
@@ -1142,5 +1142,148 @@ export async function openCustomerPortal(userStripeId: string) {
     }
   } catch (error) {
     throw new Error("Failed to generate user stripe session")
+  }
+}
+
+// ========== TRANSFER-LANE INVOICES (#565) ==========
+
+/**
+ * The school's contract invoices (bank transfer / Bankak lane). Drafts the
+ * operator has not issued yet are never shown. Admin/finance only.
+ */
+export async function getTransferInvoices(): Promise<
+  BillingActionResult<TransferInvoice[]>
+> {
+  try {
+    const session = await auth()
+    const { schoolId } = await getTenantContext()
+    if (!session?.user || !schoolId) {
+      return actionError(ACTION_ERRORS.UNAUTHORIZED)
+    }
+    if (!canManageBilling(session.user.role)) {
+      return actionError(ACTION_ERRORS.UNAUTHORIZED)
+    }
+
+    const rows = await db.invoice.findMany({
+      where: { schoolId, method: { not: "stripe" }, status: { not: "draft" } },
+      orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
+      include: {
+        receipts: {
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            status: true,
+            number: true,
+            pdfUrl: true,
+            amount: true,
+          },
+        },
+      },
+    })
+
+    const now = Date.now()
+    return {
+      success: true,
+      data: rows.map((i) => ({
+        id: i.id,
+        number: i.number,
+        status: i.status,
+        overdue: i.status === "open" && !!i.dueAt && i.dueAt.getTime() < now,
+        instalment: i.instalment,
+        instalments: i.instalments,
+        amountDue: i.amountDue,
+        amountPaid: i.amountPaid,
+        currency: i.currency,
+        dueAt: i.dueAt ? i.dueAt.toISOString() : null,
+        pdfUrl: i.number ? i.pdfUrl : null,
+        receipts: i.receipts.map((r) => ({
+          id: r.id,
+          status: r.status,
+          number: r.number,
+          pdfUrl: r.status === "approved" ? r.pdfUrl : null,
+          amount: r.amount,
+        })),
+      })),
+    }
+  } catch (error) {
+    console.error("Error fetching transfer invoices:", error)
+    return actionError(ACTION_ERRORS.SAVE_FAILED)
+  }
+}
+
+/**
+ * The school uploads the transfer proof for one of its open contract invoices.
+ * Lands as a pending Receipt — the operator confirms the money and only then
+ * does it become an official receipt. Scoped to the caller's own school.
+ */
+export async function submitTransferProof(input: {
+  invoiceId: string
+  /** Minor units. */
+  amount: number
+  fileName: string
+  fileUrl: string
+}): Promise<BillingActionResult<{ receiptId: string }>> {
+  try {
+    const session = await auth()
+    const { schoolId } = await getTenantContext()
+    if (!session?.user || !schoolId) {
+      return actionError(ACTION_ERRORS.UNAUTHORIZED)
+    }
+    if (!canManageBilling(session.user.role)) {
+      return actionError(ACTION_ERRORS.UNAUTHORIZED)
+    }
+
+    if (
+      !input?.invoiceId ||
+      !Number.isInteger(input.amount) ||
+      input.amount <= 0 ||
+      !/^https?:\/\//.test(input.fileUrl ?? "") ||
+      !input.fileName
+    ) {
+      return actionError(ACTION_ERRORS.VALIDATION_ERROR)
+    }
+
+    const invoice = await db.invoice.findFirst({
+      where: {
+        id: input.invoiceId,
+        schoolId,
+        method: { not: "stripe" },
+        status: "open",
+      },
+      select: {
+        id: true,
+        amountDue: true,
+        amountPaid: true,
+        currency: true,
+        receipts: { where: { status: "pending" }, select: { id: true } },
+      },
+    })
+    if (!invoice) return actionError(ACTION_ERRORS.NOT_FOUND)
+    // One proof in review at a time; a duplicate upload is just noise.
+    if (invoice.receipts.length > 0) {
+      return actionError(ACTION_ERRORS.VALIDATION_ERROR)
+    }
+    if (input.amount > invoice.amountDue - invoice.amountPaid) {
+      return actionError(ACTION_ERRORS.VALIDATION_ERROR)
+    }
+
+    const receipt = await db.receipt.create({
+      data: {
+        schoolId,
+        invoiceId: invoice.id,
+        amount: input.amount,
+        currency: invoice.currency,
+        fileName: input.fileName,
+        fileUrl: input.fileUrl,
+        status: "pending",
+      },
+      select: { id: true },
+    })
+
+    refreshPage("/billing")
+    return { success: true, data: { receiptId: receipt.id } }
+  } catch (error) {
+    console.error("Error submitting transfer proof:", error)
+    return actionError(ACTION_ERRORS.SAVE_FAILED)
   }
 }

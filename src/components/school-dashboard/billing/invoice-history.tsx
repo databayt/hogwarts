@@ -73,7 +73,9 @@ export function InvoiceHistory({
                       <div>
                         <p className="font-medium">
                           {fill(b.invoiceNo, {
-                            number: invoice.stripeInvoiceId.slice(-8),
+                            number: (invoice.number ?? invoice.stripeInvoiceId ?? invoice.id).slice(
+                              -8
+                            ),
                           })}
                         </p>
                         <p className="text-muted-foreground text-sm">
