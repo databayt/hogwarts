@@ -1,0 +1,3062 @@
+[
+ {
+  "kind": "action",
+  "route": "/announcements/new",
+  "label_ar": "إعلان جديد",
+  "label_en": "New Announcement"
+ },
+ {
+  "kind": "action",
+  "route": "/classrooms/create",
+  "label_ar": "",
+  "label_en": "New Class"
+ },
+ {
+  "kind": "action",
+  "route": "/exams/new",
+  "label_ar": "",
+  "label_en": "New Exam"
+ },
+ {
+  "kind": "action",
+  "route": "/students/new",
+  "label_ar": "",
+  "label_en": "New Student"
+ },
+ {
+  "kind": "action",
+  "route": "/subjects/new",
+  "label_ar": "",
+  "label_en": "New Subject"
+ },
+ {
+  "kind": "action",
+  "route": "/teachers/new",
+  "label_ar": "",
+  "label_en": "New Teacher"
+ },
+ {
+  "kind": "label",
+  "route": "/admission",
+  "label_ar": "القبول",
+  "label_en": "Admission"
+ },
+ {
+  "kind": "label",
+  "route": "/announcements",
+  "label_ar": "الإعلانات",
+  "label_en": "Announcements"
+ },
+ {
+  "kind": "label",
+  "route": "/assignments",
+  "label_ar": "الواجبات",
+  "label_en": "Assignments"
+ },
+ {
+  "kind": "label",
+  "route": "/attendance",
+  "label_ar": "الحضور",
+  "label_en": "Attendance"
+ },
+ {
+  "kind": "label",
+  "route": "/attendance/reports",
+  "label_ar": "التقارير",
+  "label_en": "Reports"
+ },
+ {
+  "kind": "label",
+  "route": "/billing",
+  "label_ar": "الفواتير",
+  "label_en": "Billing"
+ },
+ {
+  "kind": "label",
+  "route": "/charts",
+  "label_ar": "الرسوم البيانية",
+  "label_en": "Charts"
+ },
+ {
+  "kind": "label",
+  "route": "/classrooms",
+  "label_ar": "الفصول",
+  "label_en": "Classrooms"
+ },
+ {
+  "kind": "label",
+  "route": "/compliance",
+  "label_ar": "الامتثال التنظيمي",
+  "label_en": "Compliance"
+ },
+ {
+  "kind": "label",
+  "route": "/dashboard",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview"
+ },
+ {
+  "kind": "label",
+  "route": "/events",
+  "label_ar": "الأحداث",
+  "label_en": "Events"
+ },
+ {
+  "kind": "label",
+  "route": "/exams",
+  "label_ar": "الامتحانات",
+  "label_en": "Exams"
+ },
+ {
+  "kind": "label",
+  "route": "/finance",
+  "label_ar": "المالية",
+  "label_en": "Finance"
+ },
+ {
+  "kind": "label",
+  "route": "/grades",
+  "label_ar": "الدرجات",
+  "label_en": "Grades"
+ },
+ {
+  "kind": "label",
+  "route": "/invoice",
+  "label_ar": "الفواتير",
+  "label_en": "Invoices"
+ },
+ {
+  "kind": "label",
+  "route": "/lab/admin",
+  "label_ar": "الإدارة",
+  "label_en": "Admin"
+ },
+ {
+  "kind": "label",
+  "route": "/lab/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "label",
+  "route": "/library",
+  "label_ar": "المكتبة",
+  "label_en": "Library"
+ },
+ {
+  "kind": "label",
+  "route": "/live",
+  "label_ar": "مباشر",
+  "label_en": "Live"
+ },
+ {
+  "kind": "label",
+  "route": "/lumos",
+  "label_ar": "لوموس",
+  "label_en": "Lumos"
+ },
+ {
+  "kind": "label",
+  "route": "/magazine",
+  "label_ar": "المجلة",
+  "label_en": "Magazine"
+ },
+ {
+  "kind": "label",
+  "route": "/parent",
+  "label_ar": "بوابة ولي الأمر",
+  "label_en": "Parent portal"
+ },
+ {
+  "kind": "label",
+  "route": "/parents",
+  "label_ar": "أولياء الأمور",
+  "label_en": "Parents"
+ },
+ {
+  "kind": "label",
+  "route": "/podcast",
+  "label_ar": "الإذاعة",
+  "label_en": "Radio"
+ },
+ {
+  "kind": "label",
+  "route": "/profile",
+  "label_ar": "الملف",
+  "label_en": "Profile"
+ },
+ {
+  "kind": "label",
+  "route": "/sales",
+  "label_ar": "المبيعات",
+  "label_en": "Sales"
+ },
+ {
+  "kind": "label",
+  "route": "/school",
+  "label_ar": "المدرسة",
+  "label_en": "School"
+ },
+ {
+  "kind": "label",
+  "route": "/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "label",
+  "route": "/stats",
+  "label_ar": "الإحصائيات",
+  "label_en": "Stats"
+ },
+ {
+  "kind": "label",
+  "route": "/students",
+  "label_ar": "الطلاب",
+  "label_en": "Students"
+ },
+ {
+  "kind": "label",
+  "route": "/subjects",
+  "label_ar": "المواد",
+  "label_en": "Subjects"
+ },
+ {
+  "kind": "label",
+  "route": "/teachers",
+  "label_ar": "المعلمين",
+  "label_en": "Teachers"
+ },
+ {
+  "kind": "label",
+  "route": "/timetable",
+  "label_ar": "الجدول",
+  "label_en": "Timetable"
+ },
+ {
+  "kind": "label",
+  "route": "/transportation",
+  "label_ar": "النقل",
+  "label_en": "Transportation"
+ },
+ {
+  "kind": "label",
+  "route": "/transportation/fees",
+  "label_ar": "رسوم النقل",
+  "label_en": "Transport fees"
+ },
+ {
+  "kind": "label",
+  "route": "/transportation/me",
+  "label_ar": "نقل",
+  "label_en": "My transportation"
+ },
+ {
+  "kind": "label",
+  "route": "/transportation/trips",
+  "label_ar": "الرحلات",
+  "label_en": "Trips"
+ },
+ {
+  "kind": "page",
+  "route": "/",
+  "label_ar": "الرئيسية",
+  "label_en": "Home"
+ },
+ {
+  "kind": "page",
+  "route": "/about",
+  "label_ar": "نبذة",
+  "label_en": "About"
+ },
+ {
+  "kind": "page",
+  "route": "/academic",
+  "label_ar": "أكاديمي",
+  "label_en": "Academic"
+ },
+ {
+  "kind": "page",
+  "route": "/accept-invite",
+  "label_ar": "",
+  "label_en": "Accept invite"
+ },
+ {
+  "kind": "page",
+  "route": "/access-denied",
+  "label_ar": "تم رفض الوصول",
+  "label_en": "Access denied"
+ },
+ {
+  "kind": "page",
+  "route": "/admission",
+  "label_ar": "القبول",
+  "label_en": "Admission"
+ },
+ {
+  "kind": "page",
+  "route": "/admission/applications",
+  "label_ar": "الطلبات",
+  "label_en": "Applications"
+ },
+ {
+  "kind": "page",
+  "route": "/admission/applications/:id",
+  "label_ar": "الطلبات",
+  "label_en": "Applications"
+ },
+ {
+  "kind": "page",
+  "route": "/admission/enrollment",
+  "label_ar": "التسجيل",
+  "label_en": "Enrollment"
+ },
+ {
+  "kind": "page",
+  "route": "/admission/leads",
+  "label_ar": "العملاء المحتملون",
+  "label_en": "Leads"
+ },
+ {
+  "kind": "page",
+  "route": "/admission/merit",
+  "label_ar": "الجدارة",
+  "label_en": "Merit"
+ },
+ {
+  "kind": "page",
+  "route": "/admission/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/admissions",
+  "label_ar": "القبول",
+  "label_en": "Admissions"
+ },
+ {
+  "kind": "page",
+  "route": "/announcements",
+  "label_ar": "الإعلانات",
+  "label_en": "Announcements"
+ },
+ {
+  "kind": "page",
+  "route": "/announcements/:id",
+  "label_ar": "الإعلانات",
+  "label_en": "Announcements"
+ },
+ {
+  "kind": "page",
+  "route": "/announcements/add/:id/content",
+  "label_ar": "المحتوى",
+  "label_en": "Content"
+ },
+ {
+  "kind": "page",
+  "route": "/announcements/add/:id/targeting",
+  "label_ar": "الاستهداف",
+  "label_en": "Targeting"
+ },
+ {
+  "kind": "page",
+  "route": "/announcements/archived",
+  "label_ar": "المؤرشف",
+  "label_en": "Archived"
+ },
+ {
+  "kind": "page",
+  "route": "/announcements/config",
+  "label_ar": "الإعدادات",
+  "label_en": "Config"
+ },
+ {
+  "kind": "page",
+  "route": "/announcements/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/announcements/templates",
+  "label_ar": "القوالب",
+  "label_en": "Templates"
+ },
+ {
+  "kind": "page",
+  "route": "/application",
+  "label_ar": "طلب التحاق",
+  "label_en": "Application"
+ },
+ {
+  "kind": "page",
+  "route": "/application/:id",
+  "label_ar": "طلب التحاق",
+  "label_en": "Application"
+ },
+ {
+  "kind": "page",
+  "route": "/application/:id/academic",
+  "label_ar": "أكاديمي",
+  "label_en": "Academic"
+ },
+ {
+  "kind": "page",
+  "route": "/application/:id/attachments",
+  "label_ar": "المرفقات",
+  "label_en": "Attachments"
+ },
+ {
+  "kind": "page",
+  "route": "/application/:id/fees",
+  "label_ar": "الرسوم",
+  "label_en": "Fees"
+ },
+ {
+  "kind": "page",
+  "route": "/application/:id/location",
+  "label_ar": "الموقع الجغرافي",
+  "label_en": "Location"
+ },
+ {
+  "kind": "page",
+  "route": "/application/:id/offer",
+  "label_ar": "القبول",
+  "label_en": "Offer"
+ },
+ {
+  "kind": "page",
+  "route": "/application/:id/personal",
+  "label_ar": "شخصي",
+  "label_en": "Personal"
+ },
+ {
+  "kind": "page",
+  "route": "/application/continue",
+  "label_ar": "متابعة",
+  "label_en": "Continue"
+ },
+ {
+  "kind": "page",
+  "route": "/application/overview",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview"
+ },
+ {
+  "kind": "page",
+  "route": "/application/status",
+  "label_ar": "الحالة",
+  "label_en": "Status"
+ },
+ {
+  "kind": "page",
+  "route": "/assignments",
+  "label_ar": "الواجبات",
+  "label_en": "Assignments"
+ },
+ {
+  "kind": "page",
+  "route": "/assignments/:id",
+  "label_ar": "الواجبات",
+  "label_en": "Assignments"
+ },
+ {
+  "kind": "page",
+  "route": "/assignments/add/:id/details",
+  "label_ar": "التفاصيل",
+  "label_en": "Details"
+ },
+ {
+  "kind": "page",
+  "route": "/assignments/add/:id/information",
+  "label_ar": "المعلومات",
+  "label_en": "Information"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance",
+  "label_ar": "الحضور",
+  "label_en": "Attendance"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/ai",
+  "label_ar": "",
+  "label_en": "Ai"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/analysis",
+  "label_ar": "التحليل",
+  "label_en": "Analysis"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/analytics",
+  "label_ar": "لوحة التحليلات",
+  "label_en": "Analytics Dashboard"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/barcode",
+  "label_ar": "الباركود",
+  "label_en": "Barcode"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/bulk",
+  "label_ar": "استيراد جماعي",
+  "label_en": "Bulk import"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/bulk-upload",
+  "label_ar": "رفع جماعي",
+  "label_en": "Bulk upload"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/early-warning",
+  "label_ar": "الإنذار المبكر",
+  "label_en": "Early warning"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/excuses",
+  "label_ar": "الأعذار",
+  "label_en": "Excuses"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/gamification",
+  "label_ar": "التحفيز",
+  "label_en": "Gamification"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/geo",
+  "label_ar": "",
+  "label_en": "Geo"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/hall-pass",
+  "label_ar": "تصريح الخروج",
+  "label_en": "Hall pass"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/intentions",
+  "label_ar": "النوايا",
+  "label_en": "Intentions"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/interventions",
+  "label_ar": "التدخلات",
+  "label_en": "Interventions"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/interventions/tiers",
+  "label_ar": "المستويات",
+  "label_en": "Tiers"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/kiosk",
+  "label_ar": "الكشك",
+  "label_en": "Kiosk"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/letters",
+  "label_ar": "الخطابات",
+  "label_en": "Letters"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/manual",
+  "label_ar": "يدوي",
+  "label_en": "Manual"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/qr-code",
+  "label_ar": "",
+  "label_en": "Qr code"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/recent",
+  "label_ar": "الأخيرة",
+  "label_en": "Recent"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/records",
+  "label_ar": "السجلات",
+  "label_en": "Records"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/reports",
+  "label_ar": "التقارير",
+  "label_en": "Reports"
+ },
+ {
+  "kind": "page",
+  "route": "/attendance/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/billing",
+  "label_ar": "الفوترة",
+  "label_en": "Billing"
+ },
+ {
+  "kind": "page",
+  "route": "/billing/checkout",
+  "label_ar": "الدفع",
+  "label_en": "Checkout"
+ },
+ {
+  "kind": "page",
+  "route": "/cards",
+  "label_ar": "البطاقات",
+  "label_en": "Cards"
+ },
+ {
+  "kind": "page",
+  "route": "/certificate/:shareToken",
+  "label_ar": "شهادة",
+  "label_en": "Certificate"
+ },
+ {
+  "kind": "page",
+  "route": "/charts",
+  "label_ar": "الرسوم البيانية",
+  "label_en": "Charts"
+ },
+ {
+  "kind": "page",
+  "route": "/classrooms",
+  "label_ar": "الفصول الدراسية",
+  "label_en": "Classrooms"
+ },
+ {
+  "kind": "page",
+  "route": "/classrooms/:id",
+  "label_ar": "الفصول الدراسية",
+  "label_en": "Classrooms"
+ },
+ {
+  "kind": "page",
+  "route": "/classrooms/configure",
+  "label_ar": "تهيئة",
+  "label_en": "Configure"
+ },
+ {
+  "kind": "page",
+  "route": "/classrooms/create",
+  "label_ar": "إنشاء",
+  "label_en": "Create"
+ },
+ {
+  "kind": "page",
+  "route": "/community",
+  "label_ar": "مجتمعي",
+  "label_en": "Community"
+ },
+ {
+  "kind": "page",
+  "route": "/community/:slug",
+  "label_ar": "مجتمعي",
+  "label_en": "Community"
+ },
+ {
+  "kind": "page",
+  "route": "/community/:slug/chapters",
+  "label_ar": "الفصول",
+  "label_en": "Chapters"
+ },
+ {
+  "kind": "page",
+  "route": "/community/:slug/materials",
+  "label_ar": "المواد التعليمية",
+  "label_en": "Materials"
+ },
+ {
+  "kind": "page",
+  "route": "/community/:slug/qbank",
+  "label_ar": "بنك الأسئلة",
+  "label_en": "Qbank"
+ },
+ {
+  "kind": "page",
+  "route": "/compliance",
+  "label_ar": "الامتثال التنظيمي",
+  "label_en": "Compliance"
+ },
+ {
+  "kind": "page",
+  "route": "/conference/:rest*",
+  "label_ar": "المؤتمر",
+  "label_en": "Conference"
+ },
+ {
+  "kind": "page",
+  "route": "/dashboard",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview"
+ },
+ {
+  "kind": "page",
+  "route": "/dashboard/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/delete-account",
+  "label_ar": "",
+  "label_en": "Delete account"
+ },
+ {
+  "kind": "page",
+  "route": "/docs/:slug*",
+  "label_ar": "المستندات",
+  "label_en": "Docs"
+ },
+ {
+  "kind": "page",
+  "route": "/error",
+  "label_ar": "خطأ",
+  "label_en": "Error"
+ },
+ {
+  "kind": "page",
+  "route": "/events",
+  "label_ar": "الفعاليات",
+  "label_en": "Events"
+ },
+ {
+  "kind": "page",
+  "route": "/events/:id",
+  "label_ar": "الفعاليات",
+  "label_en": "Events"
+ },
+ {
+  "kind": "page",
+  "route": "/events/add/:id/information",
+  "label_ar": "المعلومات",
+  "label_en": "Information"
+ },
+ {
+  "kind": "page",
+  "route": "/events/add/:id/schedule",
+  "label_ar": "الجدول",
+  "label_en": "Schedule"
+ },
+ {
+  "kind": "page",
+  "route": "/events/add/:id/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/events/attendance",
+  "label_ar": "الحضور",
+  "label_en": "Attendance"
+ },
+ {
+  "kind": "page",
+  "route": "/events/calendar",
+  "label_ar": "التقويم",
+  "label_en": "Calendar"
+ },
+ {
+  "kind": "page",
+  "route": "/events/categories",
+  "label_ar": "فئة",
+  "label_en": "Categories"
+ },
+ {
+  "kind": "page",
+  "route": "/events/create",
+  "label_ar": "إنشاء",
+  "label_en": "Create"
+ },
+ {
+  "kind": "page",
+  "route": "/events/recurring",
+  "label_ar": "المتكرر",
+  "label_en": "Recurring"
+ },
+ {
+  "kind": "page",
+  "route": "/events/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/exams",
+  "label_ar": "إدارة الامتحانات",
+  "label_en": "Examination Management"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/:id",
+  "label_ar": "إدارة الامتحانات",
+  "label_en": "Examination Management"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/:id/edit",
+  "label_ar": "تعديل",
+  "label_en": "Edit"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/:id/take",
+  "label_ar": "أداء",
+  "label_en": "Take"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/certificates",
+  "label_ar": "الشهادات",
+  "label_en": "Certificates"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/certificates/configs",
+  "label_ar": "الإعدادات",
+  "label_en": "Configs"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/certificates/configs/:id",
+  "label_ar": "الإعدادات",
+  "label_en": "Configs"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/certificates/configs/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/certificates/verify/:code",
+  "label_ar": "التحقق",
+  "label_en": "Verify"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/generate",
+  "label_ar": "إنشاء",
+  "label_en": "Generate"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/generate/add",
+  "label_ar": "إضافة",
+  "label_en": "Add"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/generate/add/:id/exam",
+  "label_ar": "الاختبار",
+  "label_en": "Exam"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/generate/add/:id/paper-config",
+  "label_ar": "إعدادات الورقة",
+  "label_en": "Paper config"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/generate/add/:id/preview",
+  "label_ar": "معاينة",
+  "label_en": "Preview"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/generate/add/:id/questions",
+  "label_ar": "الأسئلة",
+  "label_en": "Questions"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/generate/add/:id/template",
+  "label_ar": "القالب",
+  "label_en": "Template"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/generate/catalog",
+  "label_ar": "الكتالوج",
+  "label_en": "Catalog"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/generate/contributions",
+  "label_ar": "المساهمات",
+  "label_en": "Contributions"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/generate/templates",
+  "label_ar": "القوالب",
+  "label_en": "Templates"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/generate/templates/:id",
+  "label_ar": "القوالب",
+  "label_en": "Templates"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/generate/versions",
+  "label_ar": "الإصدارات",
+  "label_en": "Versions"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/manage",
+  "label_ar": "إدارة",
+  "label_en": "Manage"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/manage/add/:id/information",
+  "label_ar": "المعلومات",
+  "label_en": "Information"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/manage/add/:id/schedule",
+  "label_ar": "الجدول",
+  "label_en": "Schedule"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/manage/add/:id/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/mark",
+  "label_ar": "الرصد",
+  "label_en": "Mark"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/mark/bulk/:id",
+  "label_ar": "استيراد جماعي",
+  "label_en": "Bulk import"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/mark/grade/:id",
+  "label_ar": "التقدير",
+  "label_en": "Grade"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/mark/pending",
+  "label_ar": "قيد الانتظار",
+  "label_en": "Pending"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/mark/questions",
+  "label_ar": "الأسئلة",
+  "label_en": "Questions"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/mock",
+  "label_ar": "تجريبي",
+  "label_en": "Mock"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/mock/:id/take",
+  "label_ar": "أداء",
+  "label_en": "Take"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/paper/:generatedExamId",
+  "label_ar": "الورقة",
+  "label_en": "Paper"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/paper/:generatedExamId/preview",
+  "label_ar": "معاينة",
+  "label_en": "Preview"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/progress",
+  "label_ar": "التقدم",
+  "label_en": "Progress"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/qbank",
+  "label_ar": "بنك الأسئلة",
+  "label_en": "Qbank"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/qbank/:id",
+  "label_ar": "بنك الأسئلة",
+  "label_en": "Qbank"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/qbank/add/:id/answers",
+  "label_ar": "الإجابات",
+  "label_en": "Answers"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/qbank/add/:id/question",
+  "label_ar": "السؤال",
+  "label_en": "Question"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/qbank/ai-generate",
+  "label_ar": "",
+  "label_en": "Ai generate"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/qbank/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/quick",
+  "label_ar": "سريع",
+  "label_en": "Quick"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/quick/:id",
+  "label_ar": "سريع",
+  "label_en": "Quick"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/quick/:id/take",
+  "label_ar": "أداء",
+  "label_en": "Take"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/quick/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/quiz",
+  "label_ar": "الاختبار القصير",
+  "label_en": "Quiz"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/report-cards",
+  "label_ar": "الشهادات",
+  "label_en": "Report cards"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/result",
+  "label_ar": "النتيجة",
+  "label_en": "Result"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/result/:id",
+  "label_ar": "النتيجة",
+  "label_en": "Result"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/result/:id/analytics",
+  "label_ar": "لوحة التحليلات",
+  "label_en": "Analytics Dashboard"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/result/:id/pdf/batch",
+  "label_ar": "دفعة",
+  "label_en": "Batch"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/result/analytics",
+  "label_ar": "لوحة التحليلات",
+  "label_en": "Analytics Dashboard"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/result/recent",
+  "label_ar": "الأخيرة",
+  "label_en": "Recent"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/templates",
+  "label_ar": "القوالب",
+  "label_en": "Templates"
+ },
+ {
+  "kind": "page",
+  "route": "/exams/upcoming",
+  "label_ar": "القادمة",
+  "label_en": "Upcoming"
+ },
+ {
+  "kind": "page",
+  "route": "/features",
+  "label_ar": "المميزات",
+  "label_en": "Features"
+ },
+ {
+  "kind": "page",
+  "route": "/features/:id",
+  "label_ar": "المميزات",
+  "label_en": "Features"
+ },
+ {
+  "kind": "page",
+  "route": "/finance",
+  "label_ar": "المالية",
+  "label_en": "Finance"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/accounts",
+  "label_ar": "الحسابات",
+  "label_en": "Accounts"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/accounts/chart",
+  "label_ar": "المخطط",
+  "label_en": "Chart"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/accounts/chart/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/accounts/journal",
+  "label_ar": "دفتر اليومية",
+  "label_en": "Journal"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/accounts/journal/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/accounts/ledger",
+  "label_ar": "دفتر الأستاذ",
+  "label_en": "Ledger"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/accounts/reconciliation",
+  "label_ar": "التسوية",
+  "label_en": "Reconciliation"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/banking",
+  "label_ar": "البنوك",
+  "label_en": "Banking"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/banking/my-banks",
+  "label_ar": "بنوك أسئلتي",
+  "label_en": "My banks"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/banking/payment-methods",
+  "label_ar": "طرق الدفع",
+  "label_en": "Payment methods"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/banking/payment-transfer",
+  "label_ar": "تحويل الدفع",
+  "label_en": "Payment transfer"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/banking/reconciliation",
+  "label_ar": "التسوية",
+  "label_en": "Reconciliation"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/banking/transaction-history",
+  "label_ar": "سجل المعاملات",
+  "label_en": "Transaction history"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/budget",
+  "label_ar": "الميزانية",
+  "label_en": "Budget"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/budget/:id",
+  "label_ar": "الميزانية",
+  "label_en": "Budget"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/budget/all",
+  "label_ar": "الكل",
+  "label_en": "All"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/budget/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/dashboard",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/expenses",
+  "label_ar": "المصروفات",
+  "label_en": "Expenses"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/expenses/:id",
+  "label_ar": "المصروفات",
+  "label_en": "Expenses"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/expenses/all",
+  "label_ar": "الكل",
+  "label_en": "All"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/expenses/categories",
+  "label_ar": "فئة",
+  "label_en": "Categories"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/expenses/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees",
+  "label_ar": "الرسوم",
+  "label_en": "Fees"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/assignments",
+  "label_ar": "الواجبات",
+  "label_en": "Assignments"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/assignments/:id",
+  "label_ar": "الواجبات",
+  "label_en": "Assignments"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/assignments/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/fines",
+  "label_ar": "الغرامات",
+  "label_en": "Fines"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/fines/:id",
+  "label_ar": "الغرامات",
+  "label_en": "Fines"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/fines/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/my",
+  "label_ar": "",
+  "label_en": "My"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/payments",
+  "label_ar": "المدفوعات",
+  "label_en": "Payments"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/payments/:id",
+  "label_ar": "المدفوعات",
+  "label_en": "Payments"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/payments/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/reports",
+  "label_ar": "التقارير",
+  "label_en": "Reports"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/scholarships",
+  "label_ar": "المنح الدراسية",
+  "label_en": "Scholarships"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/scholarships/:id",
+  "label_ar": "المنح الدراسية",
+  "label_en": "Scholarships"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/scholarships/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/structures",
+  "label_ar": "",
+  "label_en": "Structures"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/structures/:id",
+  "label_ar": "",
+  "label_en": "Structures"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/fees/structures/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/invoice",
+  "label_ar": "فاتورة",
+  "label_en": "Invoice"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/invoice/add/:id/details",
+  "label_ar": "التفاصيل",
+  "label_en": "Details"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/invoice/add/:id/items",
+  "label_ar": "العناصر",
+  "label_en": "Items"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/invoice/analysis",
+  "label_ar": "التحليل",
+  "label_en": "Analysis"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/invoice/invoice/create",
+  "label_ar": "إنشاء",
+  "label_en": "Create"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/invoice/invoice/edit/:invoiceId",
+  "label_ar": "تعديل",
+  "label_en": "Edit"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/invoice/invoice/view/:id",
+  "label_ar": "عرض",
+  "label_en": "View"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/invoice/list",
+  "label_ar": "القائمة",
+  "label_en": "List"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/invoice/onboarding",
+  "label_ar": "إعداد المدرسة",
+  "label_en": "School Setup"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/invoice/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/payroll",
+  "label_ar": "الرواتب",
+  "label_en": "Payroll"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/payroll/my",
+  "label_ar": "",
+  "label_en": "My"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/payroll/runs",
+  "label_ar": "التشغيلات",
+  "label_en": "Runs"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/payroll/runs/:id",
+  "label_ar": "التشغيلات",
+  "label_en": "Runs"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/payroll/runs/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/payroll/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/payroll/slips/:id",
+  "label_ar": "القسائم",
+  "label_en": "Slips"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/permissions",
+  "label_ar": "الصلاحيات",
+  "label_en": "Permissions"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/receipt",
+  "label_ar": "الإيصال",
+  "label_en": "Receipt"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/receipt/:id",
+  "label_ar": "الإيصال",
+  "label_en": "Receipt"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/receipt/manage-plan",
+  "label_ar": "إدارة الخطة",
+  "label_en": "Manage plan"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/reports",
+  "label_ar": "التقارير",
+  "label_en": "Reports"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/reports/all",
+  "label_ar": "الكل",
+  "label_en": "All"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/reports/balance-sheet",
+  "label_ar": "الميزانية العمومية",
+  "label_en": "Balance sheet"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/reports/profit-loss",
+  "label_ar": "الأرباح والخسائر",
+  "label_en": "Profit loss"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/reports/trial-balance",
+  "label_ar": "ميزان المراجعة",
+  "label_en": "Trial balance"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/salary",
+  "label_ar": "الراتب",
+  "label_en": "Salary"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/salary/structures",
+  "label_ar": "",
+  "label_en": "Structures"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/salary/structures/:id",
+  "label_ar": "",
+  "label_en": "Structures"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/salary/structures/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/timesheet",
+  "label_ar": "جدول الدوام",
+  "label_en": "Timesheet"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/timesheet/entries",
+  "label_ar": "القيود",
+  "label_en": "Entries"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/timesheet/entries/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/timesheet/periods",
+  "label_ar": "الحصص",
+  "label_en": "Periods"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/wallet",
+  "label_ar": "المحفظة",
+  "label_en": "Wallet"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/wallet/:id",
+  "label_ar": "المحفظة",
+  "label_en": "Wallet"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/wallet/all",
+  "label_ar": "الكل",
+  "label_en": "All"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/wallet/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/finance/wallet/transactions",
+  "label_ar": "المعاملات",
+  "label_en": "Transactions"
+ },
+ {
+  "kind": "page",
+  "route": "/grades",
+  "label_ar": "الدرجات",
+  "label_en": "Grades"
+ },
+ {
+  "kind": "page",
+  "route": "/grades/:id",
+  "label_ar": "الدرجات",
+  "label_en": "Grades"
+ },
+ {
+  "kind": "page",
+  "route": "/grades/add/:id/scoring",
+  "label_ar": "الدرجة",
+  "label_en": "Scoring"
+ },
+ {
+  "kind": "page",
+  "route": "/grades/add/:id/selection",
+  "label_ar": "الاختيار",
+  "label_en": "Selection"
+ },
+ {
+  "kind": "page",
+  "route": "/grades/book",
+  "label_ar": "كتاب",
+  "label_en": "Book"
+ },
+ {
+  "kind": "page",
+  "route": "/grades/certificates",
+  "label_ar": "الشهادات",
+  "label_en": "Certificates"
+ },
+ {
+  "kind": "page",
+  "route": "/grades/promotion",
+  "label_ar": "الترفيع",
+  "label_en": "Promotion"
+ },
+ {
+  "kind": "page",
+  "route": "/grades/reports",
+  "label_ar": "التقارير",
+  "label_en": "Reports"
+ },
+ {
+  "kind": "page",
+  "route": "/grades/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/grades/templates",
+  "label_ar": "القوالب",
+  "label_en": "Templates"
+ },
+ {
+  "kind": "page",
+  "route": "/grades/transcripts",
+  "label_ar": "كشوف الدرجات",
+  "label_en": "Transcripts"
+ },
+ {
+  "kind": "page",
+  "route": "/inquiry",
+  "label_ar": "",
+  "label_en": "Inquiry"
+ },
+ {
+  "kind": "page",
+  "route": "/invoice/:token",
+  "label_ar": "فاتورة",
+  "label_en": "Invoice"
+ },
+ {
+  "kind": "page",
+  "route": "/join",
+  "label_ar": "الانضمام",
+  "label_en": "Join"
+ },
+ {
+  "kind": "page",
+  "route": "/kiosk",
+  "label_ar": "الكشك",
+  "label_en": "Kiosk"
+ },
+ {
+  "kind": "page",
+  "route": "/lab",
+  "label_ar": "المختبر",
+  "label_en": "Lab"
+ },
+ {
+  "kind": "page",
+  "route": "/library",
+  "label_ar": "المكتبة",
+  "label_en": "Library"
+ },
+ {
+  "kind": "page",
+  "route": "/library/admin",
+  "label_ar": "الإدارة",
+  "label_en": "Admin"
+ },
+ {
+  "kind": "page",
+  "route": "/library/admin/books",
+  "label_ar": "الكتب",
+  "label_en": "Books"
+ },
+ {
+  "kind": "page",
+  "route": "/library/admin/books/new",
+  "label_ar": "جديد",
+  "label_en": "New"
+ },
+ {
+  "kind": "page",
+  "route": "/library/books",
+  "label_ar": "الكتب",
+  "label_en": "Books"
+ },
+ {
+  "kind": "page",
+  "route": "/library/books/:id",
+  "label_ar": "الكتب",
+  "label_en": "Books"
+ },
+ {
+  "kind": "page",
+  "route": "/library/catalog",
+  "label_ar": "الكتالوج",
+  "label_en": "Catalog"
+ },
+ {
+  "kind": "page",
+  "route": "/library/contribute",
+  "label_ar": "المساهمة",
+  "label_en": "Contribute"
+ },
+ {
+  "kind": "page",
+  "route": "/library/contributions",
+  "label_ar": "المساهمات",
+  "label_en": "Contributions"
+ },
+ {
+  "kind": "page",
+  "route": "/library/my-profile",
+  "label_ar": "ملفي",
+  "label_en": "My profile"
+ },
+ {
+  "kind": "page",
+  "route": "/live",
+  "label_ar": "قريباً",
+  "label_en": "Live"
+ },
+ {
+  "kind": "page",
+  "route": "/live-classes/:rest*",
+  "label_ar": "قريباً",
+  "label_en": "Live"
+ },
+ {
+  "kind": "page",
+  "route": "/live/:id",
+  "label_ar": "قريباً",
+  "label_en": "Live"
+ },
+ {
+  "kind": "page",
+  "route": "/live/:id/cover",
+  "label_ar": "الغلاف",
+  "label_en": "Cover"
+ },
+ {
+  "kind": "page",
+  "route": "/live/:id/recordings",
+  "label_ar": "التسجيلات",
+  "label_en": "Recordings"
+ },
+ {
+  "kind": "page",
+  "route": "/live/:id/room",
+  "label_ar": "القاعة",
+  "label_en": "Room"
+ },
+ {
+  "kind": "page",
+  "route": "/live/dashboard",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview"
+ },
+ {
+  "kind": "page",
+  "route": "/live/join/:timetableId",
+  "label_ar": "الانضمام",
+  "label_en": "Join"
+ },
+ {
+  "kind": "page",
+  "route": "/live/network-test",
+  "label_ar": "اختبار الشبكة",
+  "label_en": "Network test"
+ },
+ {
+  "kind": "page",
+  "route": "/live/schedule",
+  "label_ar": "الجدول",
+  "label_en": "Schedule"
+ },
+ {
+  "kind": "page",
+  "route": "/live/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/login",
+  "label_ar": "دخول",
+  "label_en": "Login"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos",
+  "label_ar": "لوموس",
+  "label_en": "Lumos"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/courses",
+  "label_ar": "المقررات",
+  "label_en": "Courses"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/courses/:slug",
+  "label_ar": "المقررات",
+  "label_en": "Courses"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/courses/:slug/:lessonId",
+  "label_ar": "المقررات",
+  "label_en": "Courses"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/courses/:slug/certificate",
+  "label_ar": "شهادة",
+  "label_en": "Certificate"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/dashboard",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/dashboard/:slug",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/dashboard/:slug/:lessonId",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/enrollments",
+  "label_ar": "التسجيلات",
+  "label_en": "Enrollments"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/instructors",
+  "label_ar": "المدربون",
+  "label_en": "Instructors"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/payment/cancel",
+  "label_ar": "إلغاء",
+  "label_en": "Cancel"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/payment/success",
+  "label_ar": "نجح",
+  "label_en": "Success"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/review",
+  "label_ar": "المراجعة",
+  "label_en": "Review"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/settings/:tab",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/teach",
+  "label_ar": "التدريس",
+  "label_en": "Teach"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/teach/videos",
+  "label_ar": "الفيديوهات",
+  "label_en": "Videos"
+ },
+ {
+  "kind": "page",
+  "route": "/lumos/videos",
+  "label_ar": "الفيديوهات",
+  "label_en": "Videos"
+ },
+ {
+  "kind": "page",
+  "route": "/magazine",
+  "label_ar": "المجلة",
+  "label_en": "Magazine"
+ },
+ {
+  "kind": "page",
+  "route": "/magazine/:issueId",
+  "label_ar": "المجلة",
+  "label_en": "Magazine"
+ },
+ {
+  "kind": "page",
+  "route": "/magazine/:issueId/:page",
+  "label_ar": "المجلة",
+  "label_en": "Magazine"
+ },
+ {
+  "kind": "page",
+  "route": "/magazine/manage",
+  "label_ar": "إدارة",
+  "label_en": "Manage"
+ },
+ {
+  "kind": "page",
+  "route": "/messages",
+  "label_ar": "الرسائل",
+  "label_en": "Messages"
+ },
+ {
+  "kind": "page",
+  "route": "/my-assignments",
+  "label_ar": "واجباتي",
+  "label_en": "My assignments"
+ },
+ {
+  "kind": "page",
+  "route": "/my-fees",
+  "label_ar": "رسومي",
+  "label_en": "My Fees"
+ },
+ {
+  "kind": "page",
+  "route": "/my-school",
+  "label_ar": "",
+  "label_en": "My school"
+ },
+ {
+  "kind": "page",
+  "route": "/new-password",
+  "label_ar": "كلمة المرور الجديدة",
+  "label_en": "New password"
+ },
+ {
+  "kind": "page",
+  "route": "/new-verification",
+  "label_ar": "",
+  "label_en": "New verification"
+ },
+ {
+  "kind": "page",
+  "route": "/notifications",
+  "label_ar": "الإشعارات",
+  "label_en": "Notifications"
+ },
+ {
+  "kind": "page",
+  "route": "/notifications/preferences",
+  "label_ar": "التفضيلات",
+  "label_en": "Preferences"
+ },
+ {
+  "kind": "page",
+  "route": "/notifications/unread",
+  "label_ar": "غير مقروءة",
+  "label_en": "Unread"
+ },
+ {
+  "kind": "page",
+  "route": "/offline",
+  "label_ar": "غير متصل",
+  "label_en": "Offline"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding",
+  "label_ar": "إعداد المدرسة",
+  "label_en": "School Setup"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/about-school",
+  "label_ar": "",
+  "label_en": "About school"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/branding",
+  "label_ar": "العلامة التجارية",
+  "label_en": "Branding"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/capacity",
+  "label_ar": "السعة",
+  "label_en": "Capacity"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/congratulations",
+  "label_ar": "",
+  "label_en": "Congratulations"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/description",
+  "label_ar": "الوصف",
+  "label_en": "Description"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/discount",
+  "label_ar": "الخصم",
+  "label_en": "Discount"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/finish-setup",
+  "label_ar": "",
+  "label_en": "Finish setup"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/import",
+  "label_ar": "استيراد",
+  "label_en": "Import"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/join",
+  "label_ar": "الانضمام",
+  "label_en": "Join"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/legal",
+  "label_ar": "القانونية",
+  "label_en": "Legal"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/location",
+  "label_ar": "الموقع الجغرافي",
+  "label_en": "Location"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/price",
+  "label_ar": "السعر",
+  "label_en": "Price"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/schedule",
+  "label_ar": "الجدول",
+  "label_en": "Schedule"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/stand-out",
+  "label_ar": "",
+  "label_en": "Stand out"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/subdomain",
+  "label_ar": "النطاق الفرعي",
+  "label_en": "Subdomain"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/title",
+  "label_ar": "العنوان",
+  "label_en": "Title"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/:id/visibility",
+  "label_ar": "الظهور",
+  "label_en": "Visibility"
+ },
+ {
+  "kind": "page",
+  "route": "/onboarding/overview",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview"
+ },
+ {
+  "kind": "page",
+  "route": "/parent",
+  "label_ar": "ولي أمر",
+  "label_en": "Parent"
+ },
+ {
+  "kind": "page",
+  "route": "/parent/announcements",
+  "label_ar": "الإعلانات",
+  "label_en": "Announcements"
+ },
+ {
+  "kind": "page",
+  "route": "/parent/attendance",
+  "label_ar": "الحضور",
+  "label_en": "Attendance"
+ },
+ {
+  "kind": "page",
+  "route": "/parent/children/:id",
+  "label_ar": "الأبناء",
+  "label_en": "Children"
+ },
+ {
+  "kind": "page",
+  "route": "/parent/children/:id/assignments",
+  "label_ar": "الواجبات",
+  "label_en": "Assignments"
+ },
+ {
+  "kind": "page",
+  "route": "/parent/children/:id/attendance",
+  "label_ar": "الحضور",
+  "label_en": "Attendance"
+ },
+ {
+  "kind": "page",
+  "route": "/parent/children/:id/grades",
+  "label_ar": "الدرجات",
+  "label_en": "Grades"
+ },
+ {
+  "kind": "page",
+  "route": "/parent/children/:id/report-cards",
+  "label_ar": "الشهادات",
+  "label_en": "Report cards"
+ },
+ {
+  "kind": "page",
+  "route": "/parent/children/:id/timetable",
+  "label_ar": "الجدول",
+  "label_en": "Timetable"
+ },
+ {
+  "kind": "page",
+  "route": "/parent/events",
+  "label_ar": "الفعاليات",
+  "label_en": "Events"
+ },
+ {
+  "kind": "page",
+  "route": "/parent/fees",
+  "label_ar": "الرسوم",
+  "label_en": "Fees"
+ },
+ {
+  "kind": "page",
+  "route": "/parent/messages",
+  "label_ar": "الرسائل",
+  "label_en": "Messages"
+ },
+ {
+  "kind": "page",
+  "route": "/parents",
+  "label_ar": "أولياء الأمور",
+  "label_en": "Parents"
+ },
+ {
+  "kind": "page",
+  "route": "/parents/:id",
+  "label_ar": "أولياء الأمور",
+  "label_en": "Parents"
+ },
+ {
+  "kind": "page",
+  "route": "/parents/add/:id/contact",
+  "label_ar": "التواصل",
+  "label_en": "Contact"
+ },
+ {
+  "kind": "page",
+  "route": "/parents/add/:id/information",
+  "label_ar": "المعلومات",
+  "label_en": "Information"
+ },
+ {
+  "kind": "page",
+  "route": "/podcast",
+  "label_ar": "",
+  "label_en": "Podcast"
+ },
+ {
+  "kind": "page",
+  "route": "/podcast/:showId",
+  "label_ar": "",
+  "label_en": "Podcast"
+ },
+ {
+  "kind": "page",
+  "route": "/podcast/episode/:episodeId",
+  "label_ar": "",
+  "label_en": "Episode"
+ },
+ {
+  "kind": "page",
+  "route": "/podcast/library",
+  "label_ar": "المكتبة",
+  "label_en": "Library"
+ },
+ {
+  "kind": "page",
+  "route": "/podcast/manage",
+  "label_ar": "إدارة",
+  "label_en": "Manage"
+ },
+ {
+  "kind": "page",
+  "route": "/podcast/manage/episodes",
+  "label_ar": "الحلقات",
+  "label_en": "Episodes"
+ },
+ {
+  "kind": "page",
+  "route": "/pricing",
+  "label_ar": "الأسعار",
+  "label_en": "Pricing"
+ },
+ {
+  "kind": "page",
+  "route": "/privacy",
+  "label_ar": "الخصوصية",
+  "label_en": "Privacy"
+ },
+ {
+  "kind": "page",
+  "route": "/profile/:id*",
+  "label_ar": "الملف الشخصي",
+  "label_en": "Profile"
+ },
+ {
+  "kind": "page",
+  "route": "/report-card/:token",
+  "label_ar": "بطاقة تقرير",
+  "label_en": "Report card"
+ },
+ {
+  "kind": "page",
+  "route": "/reset",
+  "label_ar": "مسح",
+  "label_en": "Reset"
+ },
+ {
+  "kind": "page",
+  "route": "/sales",
+  "label_ar": "المبيعات",
+  "label_en": "Sales"
+ },
+ {
+  "kind": "page",
+  "route": "/school",
+  "label_ar": "المدرسة",
+  "label_en": "School"
+ },
+ {
+  "kind": "page",
+  "route": "/school/analysis",
+  "label_ar": "التحليل",
+  "label_en": "Analysis"
+ },
+ {
+  "kind": "page",
+  "route": "/school/billing",
+  "label_ar": "الفوترة",
+  "label_en": "Billing"
+ },
+ {
+  "kind": "page",
+  "route": "/school/billing/checkout",
+  "label_ar": "الدفع",
+  "label_en": "Checkout"
+ },
+ {
+  "kind": "page",
+  "route": "/school/bulk",
+  "label_ar": "استيراد جماعي",
+  "label_en": "Bulk import"
+ },
+ {
+  "kind": "page",
+  "route": "/school/communication",
+  "label_ar": "التواصل",
+  "label_en": "Communication"
+ },
+ {
+  "kind": "page",
+  "route": "/school/communication/broadcast",
+  "label_ar": "البث",
+  "label_en": "Broadcast"
+ },
+ {
+  "kind": "page",
+  "route": "/school/communication/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/school/communication/templates",
+  "label_ar": "القوالب",
+  "label_en": "Templates"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration",
+  "label_ar": "الإعدادات",
+  "label_en": "Configuration"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/academic",
+  "label_ar": "أكاديمي",
+  "label_en": "Academic"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/branding",
+  "label_ar": "العلامة التجارية",
+  "label_en": "Branding"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/capacity",
+  "label_ar": "السعة",
+  "label_en": "Capacity"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/description",
+  "label_ar": "الوصف",
+  "label_en": "Description"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/discount",
+  "label_ar": "الخصم",
+  "label_en": "Discount"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/domain",
+  "label_ar": "النطاق",
+  "label_en": "Domain"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/hero",
+  "label_ar": "الواجهة",
+  "label_en": "Hero"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/holidays",
+  "label_ar": "العطلات",
+  "label_en": "Holidays"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/join",
+  "label_ar": "الانضمام",
+  "label_en": "Join"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/legal",
+  "label_ar": "القانونية",
+  "label_en": "Legal"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/live-classes",
+  "label_ar": "قريباً",
+  "label_en": "Live"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/location",
+  "label_ar": "الموقع الجغرافي",
+  "label_en": "Location"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/modules",
+  "label_ar": "الوحدات",
+  "label_en": "Modules"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/name-contact",
+  "label_ar": "",
+  "label_en": "Name contact"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/name-display",
+  "label_ar": "",
+  "label_en": "Name display"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/name-format",
+  "label_ar": "",
+  "label_en": "Name format"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/plan",
+  "label_ar": "الخطة",
+  "label_en": "Plan"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/price",
+  "label_ar": "السعر",
+  "label_en": "Price"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/schedule",
+  "label_ar": "الجدول",
+  "label_en": "Schedule"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/teaching-mode",
+  "label_ar": "طريقة التدريس",
+  "label_en": "Teaching mode"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/title",
+  "label_ar": "العنوان",
+  "label_en": "Title"
+ },
+ {
+  "kind": "page",
+  "route": "/school/configuration/visibility",
+  "label_ar": "الظهور",
+  "label_en": "Visibility"
+ },
+ {
+  "kind": "page",
+  "route": "/school/membership",
+  "label_ar": "الأعضاء",
+  "label_en": "Membership"
+ },
+ {
+  "kind": "page",
+  "route": "/school/reports",
+  "label_ar": "التقارير",
+  "label_en": "Reports"
+ },
+ {
+  "kind": "page",
+  "route": "/school/security",
+  "label_ar": "الأمن",
+  "label_en": "Security"
+ },
+ {
+  "kind": "page",
+  "route": "/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/staff",
+  "label_ar": "موظف",
+  "label_en": "Staff"
+ },
+ {
+  "kind": "page",
+  "route": "/staff/:id",
+  "label_ar": "موظف",
+  "label_en": "Staff"
+ },
+ {
+  "kind": "page",
+  "route": "/stats",
+  "label_ar": "الإحصائيات",
+  "label_en": "Stats"
+ },
+ {
+  "kind": "page",
+  "route": "/students",
+  "label_ar": "الطلاب",
+  "label_en": "Students"
+ },
+ {
+  "kind": "page",
+  "route": "/students/:id",
+  "label_ar": "الطلاب",
+  "label_en": "Students"
+ },
+ {
+  "kind": "page",
+  "route": "/students/add",
+  "label_ar": "إضافة",
+  "label_en": "Add"
+ },
+ {
+  "kind": "page",
+  "route": "/students/add/:id/academic",
+  "label_ar": "أكاديمي",
+  "label_en": "Academic"
+ },
+ {
+  "kind": "page",
+  "route": "/students/add/:id/attachments",
+  "label_ar": "المرفقات",
+  "label_en": "Attachments"
+ },
+ {
+  "kind": "page",
+  "route": "/students/add/:id/contact",
+  "label_ar": "التواصل",
+  "label_en": "Contact"
+ },
+ {
+  "kind": "page",
+  "route": "/students/add/:id/enrollment",
+  "label_ar": "التسجيل",
+  "label_en": "Enrollment"
+ },
+ {
+  "kind": "page",
+  "route": "/students/add/:id/fees",
+  "label_ar": "الرسوم",
+  "label_en": "Fees"
+ },
+ {
+  "kind": "page",
+  "route": "/students/add/:id/guardian",
+  "label_ar": "ولي أمر",
+  "label_en": "Guardian"
+ },
+ {
+  "kind": "page",
+  "route": "/students/add/:id/health",
+  "label_ar": "صحة",
+  "label_en": "Health"
+ },
+ {
+  "kind": "page",
+  "route": "/students/add/:id/location",
+  "label_ar": "الموقع الجغرافي",
+  "label_en": "Location"
+ },
+ {
+  "kind": "page",
+  "route": "/students/add/:id/personal",
+  "label_ar": "شخصي",
+  "label_en": "Personal"
+ },
+ {
+  "kind": "page",
+  "route": "/students/add/:id/photo",
+  "label_ar": "الصورة",
+  "label_en": "Photo"
+ },
+ {
+  "kind": "page",
+  "route": "/students/add/:id/previous-education",
+  "label_ar": "التعليم السابق",
+  "label_en": "Previous education"
+ },
+ {
+  "kind": "page",
+  "route": "/students/analysis",
+  "label_ar": "التحليل",
+  "label_en": "Analysis"
+ },
+ {
+  "kind": "page",
+  "route": "/students/archived",
+  "label_ar": "المؤرشف",
+  "label_en": "Archived"
+ },
+ {
+  "kind": "page",
+  "route": "/students/guardians",
+  "label_ar": "أولياء الأمور",
+  "label_en": "Guardians"
+ },
+ {
+  "kind": "page",
+  "route": "/students/manage",
+  "label_ar": "إدارة",
+  "label_en": "Manage"
+ },
+ {
+  "kind": "page",
+  "route": "/students/performance",
+  "label_ar": "الأداء",
+  "label_en": "Performance"
+ },
+ {
+  "kind": "page",
+  "route": "/students/reports",
+  "label_ar": "التقارير",
+  "label_en": "Reports"
+ },
+ {
+  "kind": "page",
+  "route": "/students/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/students/year-levels",
+  "label_ar": "المراحل الدراسية",
+  "label_en": "Year levels"
+ },
+ {
+  "kind": "page",
+  "route": "/subjects",
+  "label_ar": "المواد",
+  "label_en": "Subjects"
+ },
+ {
+  "kind": "page",
+  "route": "/subjects/:slug",
+  "label_ar": "المواد",
+  "label_en": "Subjects"
+ },
+ {
+  "kind": "page",
+  "route": "/subjects/:slug/chapters",
+  "label_ar": "الفصول",
+  "label_en": "Chapters"
+ },
+ {
+  "kind": "page",
+  "route": "/subjects/:slug/materials",
+  "label_ar": "المواد التعليمية",
+  "label_en": "Materials"
+ },
+ {
+  "kind": "page",
+  "route": "/subjects/:slug/textbook",
+  "label_ar": "الكتاب المدرسي",
+  "label_en": "Textbook"
+ },
+ {
+  "kind": "page",
+  "route": "/subjects/catalog",
+  "label_ar": "الكتالوج",
+  "label_en": "Catalog"
+ },
+ {
+  "kind": "page",
+  "route": "/subjects/contribute",
+  "label_ar": "المساهمة",
+  "label_en": "Contribute"
+ },
+ {
+  "kind": "page",
+  "route": "/subjects/contribute/assignments",
+  "label_ar": "الواجبات",
+  "label_en": "Assignments"
+ },
+ {
+  "kind": "page",
+  "route": "/subjects/contribute/materials",
+  "label_ar": "المواد التعليمية",
+  "label_en": "Materials"
+ },
+ {
+  "kind": "page",
+  "route": "/subjects/contributions",
+  "label_ar": "المساهمات",
+  "label_en": "Contributions"
+ },
+ {
+  "kind": "page",
+  "route": "/subjects/elementary",
+  "label_ar": "الابتدائية",
+  "label_en": "Elementary"
+ },
+ {
+  "kind": "page",
+  "route": "/subjects/high",
+  "label_ar": "الثانوية",
+  "label_en": "High"
+ },
+ {
+  "kind": "page",
+  "route": "/subjects/middle",
+  "label_ar": "المتوسطة",
+  "label_en": "Middle"
+ },
+ {
+  "kind": "page",
+  "route": "/survey",
+  "label_ar": "",
+  "label_en": "Survey"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers",
+  "label_ar": "المعلمون",
+  "label_en": "Teachers"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/:id",
+  "label_ar": "المعلمون",
+  "label_en": "Teachers"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/add",
+  "label_ar": "إضافة",
+  "label_en": "Add"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/add/:id/attachments",
+  "label_ar": "المرفقات",
+  "label_en": "Attachments"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/add/:id/contact",
+  "label_ar": "التواصل",
+  "label_en": "Contact"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/add/:id/employment",
+  "label_ar": "التوظيف",
+  "label_en": "Employment"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/add/:id/experience",
+  "label_ar": "الخبرة",
+  "label_en": "Experience"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/add/:id/expertise",
+  "label_ar": "التخصص",
+  "label_en": "Expertise"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/add/:id/information",
+  "label_ar": "المعلومات",
+  "label_en": "Information"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/add/:id/location",
+  "label_ar": "الموقع الجغرافي",
+  "label_en": "Location"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/add/:id/photo",
+  "label_ar": "الصورة",
+  "label_en": "Photo"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/add/:id/qualifications",
+  "label_ar": "المؤهلات",
+  "label_en": "Qualifications"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/departments",
+  "label_ar": "الأقسام",
+  "label_en": "Departments"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/performance",
+  "label_ar": "الأداء",
+  "label_en": "Performance"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/schedule",
+  "label_ar": "الجدول",
+  "label_en": "Schedule"
+ },
+ {
+  "kind": "page",
+  "route": "/teachers/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/timetable",
+  "label_ar": "الجدول",
+  "label_en": "Timetable"
+ },
+ {
+  "kind": "page",
+  "route": "/timetable/analytics",
+  "label_ar": "لوحة التحليلات",
+  "label_en": "Analytics Dashboard"
+ },
+ {
+  "kind": "page",
+  "route": "/timetable/conflicts",
+  "label_ar": "التعارضات",
+  "label_en": "Conflicts"
+ },
+ {
+  "kind": "page",
+  "route": "/timetable/full",
+  "label_ar": "كامل",
+  "label_en": "Full"
+ },
+ {
+  "kind": "page",
+  "route": "/timetable/generate",
+  "label_ar": "إنشاء",
+  "label_en": "Generate"
+ },
+ {
+  "kind": "page",
+  "route": "/timetable/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/timetable/teachers",
+  "label_ar": "المعلمون",
+  "label_en": "Teachers"
+ },
+ {
+  "kind": "page",
+  "route": "/tour",
+  "label_ar": "",
+  "label_en": "Tour"
+ },
+ {
+  "kind": "page",
+  "route": "/tour/:bookingId",
+  "label_ar": "",
+  "label_en": "Tour"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation",
+  "label_ar": "النقل",
+  "label_en": "Transportation"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/assignments",
+  "label_ar": "الواجبات",
+  "label_en": "Assignments"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/assignments/:id",
+  "label_ar": "الواجبات",
+  "label_en": "Assignments"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/dashboard",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/drivers",
+  "label_ar": "السائقون",
+  "label_en": "Drivers"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/drivers/:id",
+  "label_ar": "السائقون",
+  "label_en": "Drivers"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/fees",
+  "label_ar": "الرسوم",
+  "label_en": "Fees"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/me",
+  "label_ar": "أنا",
+  "label_en": "Me"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/reports",
+  "label_ar": "التقارير",
+  "label_en": "Reports"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/routes",
+  "label_ar": "المسارات",
+  "label_en": "Routes"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/routes/:id",
+  "label_ar": "المسارات",
+  "label_en": "Routes"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/trips",
+  "label_ar": "الرحلات",
+  "label_en": "Trips"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/trips/:id",
+  "label_ar": "الرحلات",
+  "label_en": "Trips"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/vehicles",
+  "label_ar": "المركبات",
+  "label_en": "Vehicles"
+ },
+ {
+  "kind": "page",
+  "route": "/transportation/vehicles/:id",
+  "label_ar": "المركبات",
+  "label_en": "Vehicles"
+ },
+ {
+  "kind": "page",
+  "route": "/unauthorized",
+  "label_ar": "غير مصرح",
+  "label_en": "Unauthorized"
+ },
+ {
+  "kind": "page",
+  "route": "/verify/:code",
+  "label_ar": "التحقق",
+  "label_en": "Verify"
+ },
+ {
+  "kind": "page",
+  "route": "/verify/transcript/:code",
+  "label_ar": "كشف الدرجات",
+  "label_en": "Transcript"
+ },
+ {
+  "kind": "page",
+  "route": "/whatsapp",
+  "label_ar": "",
+  "label_en": "Whatsapp"
+ }
+]

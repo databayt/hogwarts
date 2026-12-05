@@ -8,7 +8,7 @@
  * Auth, rate limit and prompt assembly live in `components/chatbot/server`.
  */
 import { createGroq } from "@ai-sdk/groq"
-import { streamText } from "ai"
+import { stepCountIs, streamText } from "ai"
 import { z } from "zod"
 
 import { MAX_MESSAGE_LENGTH } from "@/components/chatbot/constant"
@@ -34,6 +34,12 @@ import {
 } from "@/components/chatbot/stream"
 import { SUPPORT_TOPICS } from "@/components/chatbot/support"
 import { finishTurn } from "@/components/chatbot/threads"
+import {
+  buildTools,
+  TOOL_STEP_CAP,
+  toolPrompt,
+  toolsEnabledFor,
+} from "@/components/chatbot/tools"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -123,16 +129,39 @@ export async function POST(request: Request): Promise<Response> {
     request.signal,
     AbortSignal.timeout(MODEL_TIMEOUT_MS),
   ])
-  const { system, messages, dropAsk, topicSlugs, claude, cardsFor, turn } =
-    plan
+  const {
+    system,
+    messages,
+    dropAsk,
+    topicSlugs,
+    claude,
+    cardsFor,
+    turn,
+    tools: toolCtx,
+  } = plan
   const locale = parsed.data.locale
 
-  async function* groqText() {
+  /**
+   * One Groq answer. With `withTools` the model may look things up (at most
+   * TOOL_STEP_CAP steps — the last one is forced to be the answer); without,
+   * it answers from the prompt alone, as before.
+   */
+  async function* groqRun(withTools: boolean) {
     const groq = createGroq({ apiKey: process.env.GROQ_API_KEY })
     const result = streamText({
       model: groq(CHAT_MODEL),
       messages,
-      system,
+      system: withTools && toolCtx ? `${system}\n\n${toolPrompt()}` : system,
+      ...(withTools && toolCtx
+        ? {
+            tools: buildTools(toolCtx),
+            stopWhen: stepCountIs(TOOL_STEP_CAP),
+            prepareStep: ({ stepNumber }: { stepNumber: number }) =>
+              stepNumber >= TOOL_STEP_CAP - 1
+                ? { toolChoice: "none" as const }
+                : undefined,
+          }
+        : {}),
       // Low temperature → factual, on-script answers (never invent prices).
       temperature: 0.3,
       // Caps replies at a short answer or a ≤6-step how-to list. gpt-oss is
@@ -150,6 +179,30 @@ export async function POST(request: Request): Promise<Response> {
     for await (const part of result.fullStream) {
       if (part.type === "text-delta") yield part.text
       else if (part.type === "error") throw part.error
+    }
+  }
+
+  /**
+   * Groq with tools when this mode has them and the model can call them. A
+   * tool-call failure (gpt-oss sometimes emits a malformed call) before any
+   * text went out retries once without tools; after text, it propagates and
+   * the stream ends as cut off, like any other mid-answer failure.
+   */
+  async function* groqText() {
+    if (!toolCtx || !toolsEnabledFor(CHAT_MODEL)) {
+      yield* groqRun(false)
+      return
+    }
+    let sent = false
+    try {
+      for await (const text of groqRun(true)) {
+        sent = true
+        yield text
+      }
+    } catch (error) {
+      if (sent || signal.aborted) throw error
+      console.error("[chatbot] tools failed, answering without:", error)
+      yield* groqRun(false)
     }
   }
 

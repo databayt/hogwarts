@@ -2,7 +2,7 @@
 // Licensed under SSPL-1.0 -- see LICENSE for details
 import "server-only"
 
-import { createHash } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import { cache } from "react"
 import { unstable_cache } from "next/cache"
 import { after } from "next/server"
@@ -54,6 +54,7 @@ import {
 } from "./support"
 import { resourcesFor } from "./support-media"
 import { startTurn } from "./threads"
+import type { ToolContext } from "./tools"
 import type {
   ChatbotDictionary,
   ChatMeta,
@@ -404,6 +405,8 @@ export type ChatPlan =
       } | null
       /** The cards for the guide a model's tag names. */
       cardsFor: (slug: string) => ChatResource[]
+      /** Who the lookup tools act for; null = this mode answers without tools. */
+      tools: ToolContext | null
     }
 
 export interface ChatRequest {
@@ -721,6 +724,17 @@ export async function prepareChat(req: ChatRequest): Promise<ChatPlan> {
       topicSlugs,
       claude,
       cardsFor,
+      // Lookup tools only where the bot helps with the product, scoped to the
+      // desk's own school (the sales bot reads global knowledge only).
+      tools: helps
+        ? {
+            schoolId: desk && tenant.kind === "school" ? tenant.schoolId : null,
+            senderRole: member?.role ?? null,
+            lang: locale,
+            sourceRef: `tool:${turn?.assistantMessageId ?? randomUUID()}`,
+            lastUserText: req.message,
+          }
+        : null,
     }
   } catch (error) {
     // A failed read must not leave the visitor with a raw error: the
