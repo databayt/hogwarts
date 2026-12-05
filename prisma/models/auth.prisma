@@ -116,6 +116,7 @@ model User {
 
   // Notification relations
   notifications             Notification[]             @relation("UserNotifications")
+  supportItems              SupportItem[]              @relation("SupportItemUser")
   notificationActors        Notification[]             @relation("NotificationActors")
   notificationPreferences   NotificationPreference[]   @relation("UserNotificationPreferences")
   notificationBatches       NotificationBatch[]        @relation("NotificationBatchCreator")

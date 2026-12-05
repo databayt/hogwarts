@@ -45,6 +45,8 @@ export interface ToolContext {
   /** The asking school's id; null on the main domain (global entries only). */
   schoolId: string | null
   senderRole: string | null
+  /** The signed-in user's id; null for an anonymous visitor. */
+  userId?: string | null
   lang: "ar" | "en"
   /** Idempotency key for open_case within the support inbox. */
   sourceRef: string
@@ -157,6 +159,7 @@ export async function openCase(ctx: ToolContext, summary: string) {
     text: `${summary.trim()}\n\nUser: ${ctx.lastUserText}`,
     schoolId: ctx.schoolId,
     senderRole: ctx.senderRole,
+    userId: ctx.userId ?? null,
     lang: ctx.lang,
   })
   return { ok: id !== null }

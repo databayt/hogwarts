@@ -5,7 +5,7 @@
  * The support inbox, for the engine Mac. Bearer SUPPORT_INBOX_TOKEN.
  *
  *   GET   ?since=<ISO>&limit=<1..200>  items updated after `since`, oldest first
- *   PATCH { id, status?, caseId?, issueNumber? }
+ *   PATCH { id, status?, caseId?, issueNumber?, reply? }  reply is delivered once
  *
  * Cross-tenant on purpose (the engine reads every school's items); the token
  * is the only gate, so it fails closed when unset.
@@ -20,6 +20,7 @@ import {
   inboxPatchSchema,
   inboxQuerySchema,
 } from "@/lib/support/inbox"
+import { deliverSupportReply, type SupportDelivery } from "@/lib/support/reply"
 
 export const dynamic = "force-dynamic"
 
@@ -35,6 +36,8 @@ const itemSelect = {
   caseId: true,
   issueNumber: true,
   sourceRef: true,
+  reply: true,
+  repliedAt: true,
   createdAt: true,
   updatedAt: true,
   school: { select: { domain: true } },
@@ -52,6 +55,8 @@ type Row = {
   caseId: string | null
   issueNumber: number | null
   sourceRef: string | null
+  reply: string | null
+  repliedAt: Date | null
   createdAt: Date
   updatedAt: Date
   school: { domain: string } | null
@@ -71,6 +76,8 @@ function shape(r: Row, attachments: unknown) {
     caseId: r.caseId,
     issueNumber: r.issueNumber,
     sourceRef: r.sourceRef,
+    reply: r.reply,
+    repliedAt: r.repliedAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   }
@@ -122,21 +129,61 @@ export async function PATCH(request: Request) {
   const parsed = inboxPatchSchema.safeParse(body)
   if (!parsed.success)
     return NextResponse.json({ error: "bad body" }, { status: 400 })
-  const { id, status, caseId, issueNumber } = parsed.data
+  const { id, status, caseId, issueNumber, reply } = parsed.data
 
   try {
+    let delivered: SupportDelivery | undefined
+    let replyData: { reply: string; repliedAt: Date; status: "DONE" } | null =
+      null
+    let target: {
+      door: string
+      sourceRef: string | null
+      userId: string | null
+      schoolId: string | null
+      lang: string | null
+    } | null = null
+
+    if (reply !== undefined) {
+      const current = await db.supportItem.findUnique({
+        where: { id },
+        select: {
+          door: true,
+          sourceRef: true,
+          userId: true,
+          schoolId: true,
+          lang: true,
+          repliedAt: true,
+        },
+      })
+      if (!current)
+        return NextResponse.json({ error: "not found" }, { status: 404 })
+      if (current.repliedAt) {
+        delivered = "already"
+      } else {
+        target = current
+        replyData = { reply, repliedAt: new Date(), status: "DONE" }
+      }
+    }
+
     const row = (await db.supportItem.update({
       where: { id },
       data: {
         ...(status !== undefined ? { status } : {}),
         ...(caseId !== undefined ? { caseId } : {}),
         ...(issueNumber !== undefined ? { issueNumber } : {}),
+        // Stored first: a failed delivery below never loses the reply.
+        ...(replyData ?? {}),
       },
       select: itemSelect,
     })) as Row
+
+    if (target && replyData)
+      delivered = await deliverSupportReply(target, replyData.reply)
+
     return NextResponse.json({
       ok: true,
       item: shape(row, await withEvidenceUrls(row.attachments)),
+      ...(delivered ? { delivered } : {}),
     })
   } catch (err) {
     const code = (err as { code?: string })?.code

@@ -35,14 +35,22 @@ model SupportItem {
   issueNumber Int?
   // "issue:123" | "msg:<messageId>" | "wa:<messageId>"
   sourceRef   String?
+  // The signed-in person behind the item; null when anonymous. Where the
+  // approved reply is delivered (in-app notification / chat thread).
+  userId      String?
+  // The approved answer and when it was delivered (delivered once).
+  reply       String?           @db.Text
+  repliedAt   DateTime?
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
   school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  user   User?   @relation("SupportItemUser", fields: [userId], references: [id], onDelete: SetNull)
 
   @@unique([door, sourceRef])
   @@index([status, createdAt])
   @@index([updatedAt])
   @@index([schoolId])
+  @@index([userId])
   @@map("support_items")
 }

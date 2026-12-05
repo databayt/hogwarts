@@ -144,8 +144,16 @@ describe("open_case", () => {
       text: "Attendance blank\n\nUser: the attendance page is blank",
       schoolId: "school-a",
       senderRole: "admin",
+      userId: null,
       lang: "en",
     })
+  })
+
+  it("carries the signed-in user's id", async () => {
+    await openCase(ctx({ userId: "u1" }), "Attendance blank")
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ userId: "u1" })
+    )
   })
 
   it("reports ok:false when the inbox could not write", async () => {

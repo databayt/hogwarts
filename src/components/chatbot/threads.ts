@@ -284,7 +284,9 @@ export async function mirrorToSupportInbox(
         where: { id: threadId, schoolId },
         select: {
           lang: true,
-          profile: { select: { user: { select: { role: true } } } },
+          profile: {
+            select: { userId: true, user: { select: { role: true } } },
+          },
         },
       }),
     ])
@@ -306,6 +308,7 @@ export async function mirrorToSupportInbox(
       schoolId,
       lang: thread?.lang ?? null,
       senderRole: thread?.profile?.user?.role ?? null,
+      userId: thread?.profile?.userId ?? null,
       text: answer.content
         ? `${question.content}\n\nanswer: ${answer.content.slice(0, 500)}`
         : question.content,

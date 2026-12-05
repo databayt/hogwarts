@@ -285,6 +285,7 @@ async function toInbox(
       text: input.description,
       schoolDomain: schoolDomainFromHost(host),
       senderRole: reporter.kind === "authenticated" ? reporter.role : null,
+      userId: reporter.kind === "authenticated" ? reporter.userId : null,
       lang: input.direction === "rtl" ? "ar" : input.direction ? "en" : null,
       attachments: evidenceFor(input, reporter),
     })

@@ -47,6 +47,8 @@ export interface RecordSupportItemInput {
   lang?: string | null
   attachments?: SupportAttachment[]
   issueNumber?: number | null
+  /** The signed-in person, when known; anonymous stays null. */
+  userId?: string | null
 }
 
 /** Upsert one item; resolves to its id, or null when the write failed. */
@@ -74,16 +76,19 @@ export async function recordSupportItem(
       attachments: (input.attachments ?? []) as Prisma.InputJsonValue,
       issueNumber: input.issueNumber ?? null,
     }
+    const userId = input.userId ?? null
     const row = await db.supportItem.upsert({
       where: {
         door_sourceRef: { door: input.door, sourceRef: input.sourceRef },
       },
-      create: { door: input.door, sourceRef: input.sourceRef, ...data },
+      create: { door: input.door, sourceRef: input.sourceRef, userId, ...data },
       // Text and links refresh; status and case belong to the engine and stay.
       update: {
         text: data.text,
         attachments: data.attachments,
         ...(data.issueNumber != null ? { issueNumber: data.issueNumber } : {}),
+        // Never blanks a known person; reply, status and case stay untouched.
+        ...(userId ? { userId } : {}),
       },
       select: { id: true },
     })
@@ -137,11 +142,14 @@ export const inboxPatchSchema = z
       .optional(),
     caseId: z.string().nullable().optional(),
     issueNumber: z.number().int().nullable().optional(),
+    /** The approved answer, delivered once through the item's door. */
+    reply: z.string().trim().min(1).max(2000).optional(),
   })
   .refine(
     (v) =>
       v.status !== undefined ||
       v.caseId !== undefined ||
-      v.issueNumber !== undefined,
+      v.issueNumber !== undefined ||
+      v.reply !== undefined,
     "nothing to update"
   )

@@ -730,6 +730,7 @@ export async function prepareChat(req: ChatRequest): Promise<ChatPlan> {
         ? {
             schoolId: desk && tenant.kind === "school" ? tenant.schoolId : null,
             senderRole: member?.role ?? null,
+            userId: userId ?? null,
             lang: locale,
             sourceRef: `tool:${turn?.assistantMessageId ?? randomUUID()}`,
             lastUserText: req.message,
