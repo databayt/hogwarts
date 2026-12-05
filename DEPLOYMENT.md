@@ -160,6 +160,7 @@ Nothing else needs undoing. No application code was changed for the bridge — t
   `/api/support/inbox` — the engine Mac pulls and updates support items with
   `Authorization: Bearer <token>`. Unset means the route answers 503. Read trimmed.
 - **`SUPPORT_LIVE_KB`** (runtime flag, ships dark): `=1` makes LIVE SupportEntry rows (written by the engine Mac after the scrub) reach the bot with no deploy.
+- **`CHATBOT_TOOLS`** (runtime flag, default on): `=0` turns the chatbot's lookup tools (`search_kb`, `find_route`, `search_code`, `open_case`) off with no deploy. Tools also need a Groq model on the allow-list in `src/components/chatbot/tools.ts`.
 - **`SUPPORT_WA_GROUPS`** (comma-separated WhatsApp group JIDs) names the support groups whose
   inbound messages feed the support inbox. Unset means no WhatsApp message is recorded: a school's
   own WhatsApp carries parents' traffic, which never leaves the school.

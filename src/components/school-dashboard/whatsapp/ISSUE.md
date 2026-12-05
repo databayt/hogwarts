@@ -21,3 +21,10 @@
       the balqalam container instead, $0.
 - [x] Webhook URL pointed at the dead Vercel host via `NEXT_PUBLIC_APP_URL` →
       `WHATSAPP_WEBHOOK_BASE_URL` override (2026-09-13).
+- [x] Support inbox hook in the webhook, gated by `SUPPORT_WA_GROUPS` (unset =
+      nothing recorded); media copied to private S3 via `downloadMedia` +
+      `after()` (24b74f1ce, 688db5b56, be32fa80f; databayt/hogwarts#563 #567,
+      2026-12-05).
+- [ ] **Before setting `SUPPORT_WA_GROUPS`**, dedupe against the engine Mac's
+      sqlite ledger: it already reads the same groups, so the same message would
+      become two cases.

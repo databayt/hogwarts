@@ -5,6 +5,20 @@ Licensed under SSPL-1.0 -- see LICENSE for details
 
 # Chatbot — issues
 
+## Done 2026-12-05 — support inbox, tools and replies (databayt/hogwarts#563 #568 #569, epic databayt/kun#277)
+
+- [x] Failed and 👎 turns mirror into `SupportItem` (`mirrorToSupportInbox`,
+      24b74f1ce, #563); the thread's user id is kept (3d4c7fddb, #569).
+- [x] Four lookup tools on the Groq lane — `search_kb` (live entries behind
+      `SUPPORT_LIVE_KB`), `find_route`, `search_code` over
+      `support-code-index.json` (routes and labels only), `open_case` —
+      with a 3-step cap, `CHATBOT_TOOLS=0`, a model allow-list and a
+      retry-without-tools fallback (65301c837, #568). Tests:
+      `src/tests/components/chatbot/tools.test.ts`, `route-tools.test.ts`.
+- [x] An approved team reply lands in the thread as `— فريق الدعم` plus an
+      in-app notification (3d4c7fddb, #569). Test:
+      `src/tests/app/api/support/inbox-reply.test.ts`.
+
 ## Done 2026-11-03 — the Claude lane is on (key, smoke, eval, deploy)
 
 - Key `hogwarts` in its own Console workspace `hogwarts-chatbot` with a
@@ -147,3 +161,11 @@ Plan: `~/.claude/plans/read-hogwarts-chatbot-idempotent-micali.md` (phases 3–6
 - `src/lib/rate-limit.ts` `getRateLimitKey` and `report-issue.ts` still key on
   the head of X-Forwarded-For (outside the chatbot; same fix as here).
 - Dev only: the Next.js dev badge sits over the RTL floating button.
+- No real Groq tool run yet: the tests mock the model. After the 2026-12-05
+  deploy, ask a "where do I find X" question and a "report a bug" one on
+  prod and read the logs for `[chatbot] tools failed`; then check
+  `GROQ_CHAT_MODEL` really is on the allow-list.
+- The Claude lane has no tools: with it on, answers skip `search_kb` and
+  `open_case`; only the Groq fallback looks things up.
+- Groq tool steps are not recorded in spend (`spend.ts` ledgers Claude only),
+  so the step count per answer is invisible.

@@ -776,7 +776,10 @@
     },
     "report-issue": {
       "path": "src/components/report-issue",
-      "context": [],
+      "context": [
+        "README.md",
+        "ISSUE.md"
+      ],
       "docs": [],
       "routes": []
     },

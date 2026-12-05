@@ -155,7 +155,7 @@ chatbot/
 ├── page-guide.ts          # page → guide, shared by server and panel
 ├── chats-menu.tsx         # The menu button + the chats sheet it opens (portals into the panel)
 ├── identity.ts            # server-only — member or hashed-cookie visitor profile, per tenant
-├── threads.ts             # server-only — startTurn / finishTurn / listThreads / readThread
+├── threads.ts             # server-only — startTurn / finishTurn / listThreads / readThread / mirrorToSupportInbox
 ├── chat-button.tsx        # Floating FAB (the robot)
 ├── panel.tsx              # The dialog: modal full-screen on phones, persistent panel on desktop
 ├── header.tsx             # Title · new chat · close
@@ -175,6 +175,8 @@ chatbot/
 ├── provider.ts            # server-only — the breaker in front of Claude
 ├── server.ts              # server-only — prepareChat, cached school read
 ├── fake-provider.ts       # CHATBOT_FAKE_PROVIDER=1 scripted answers for e2e (never prod)
+├── tools.ts               # server-only — the four lookup tools (search_kb, find_route, search_code, open_case), step cap, model allow-list
+├── support-code-index.json # Build-time product map (routes + menu labels only) read by search_code / find_route
 ├── capture.ts             # Funnel capture — newest message → one Prospect, never regressed
 ├── prompts.ts             # Prompt builders; `clean()` fences school text as data
 ├── constant.ts            # Positions, sizes, CONTACT_EMAIL, history window, pricing-nudge config
@@ -182,6 +184,60 @@ chatbot/
 ├── icons.tsx              # Inline SVGs (Send, quick-ask category icons…)
 ├── type.ts                # ChatbotDictionary + props/context types
 ```
+
+## Support inbox and tools (2026-12-05)
+
+Databayt/hogwarts#563 (inbox), #568 (tools), #569 (replies); epic databayt/kun#277.
+
+**Failed or downvoted turns become support items.** `mirrorToSupportInbox()`
+(`threads.ts`) writes one `SupportItem` (`door: CHATBOT`, `sourceRef:
+msg:<assistantMessageId>`) holding the question and the first 500 chars of the
+answer. Two triggers: `finishTurn()` when the turn ended with a
+`fallbackReason` other than `aborted`, and `rateMessage()` (`actions.ts`) on a
+👎. It never throws, and the write is idempotent on `(door, sourceRef)`, so a
+turn that fails and is then downvoted stays one item. The thread's user id
+rides along so a reply can find its way back.
+
+**Four tools** (`tools.ts`), Groq lane only, only in modes that help with the
+product (`helps`; the plan's `tools` is null otherwise), scoped to the desk's
+own school (main domain = global entries only):
+
+| Tool          | Reads                                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| `search_kb`   | guides via `matchTopics`; LIVE `SupportEntry` rows only when `SUPPORT_LIVE_KB=1`; answers cut to 600 chars |
+| `find_route`  | `support-routes.json` + the code index: "where do I add a student" gives a page name and path      |
+| `search_code` | `support-code-index.json`: routes, menu labels and "new X" actions in ar + en. **Never source text, env names or file contents** |
+| `open_case`   | `recordSupportItem` (`sourceRef: tool:<assistantMessageId>`) and answers `{ ok }`                  |
+
+`scripts/build-support-code-index.mjs` writes the index; `build-support-index.mjs`
+runs it in `predev` / `prebuild` (`--check` fails an out-of-date index). It is
+committed because Workers have no file system.
+
+- **Step cap**: `TOOL_STEP_CAP = 3` (`stopWhen: stepCountIs(3)`); the last step is
+  forced to `toolChoice: "none"`, so the third step is always the answer.
+- **Kill switch**: `CHATBOT_TOOLS=0` turns tools off with no deploy.
+- **Model allow-list**: tools run only on `openai/gpt-oss-*`, `llama-3.3-*`,
+  `meta-llama/llama-4-*`, `qwen/qwen3-*` (`toolsEnabledFor`). Any other
+  `GROQ_CHAT_MODEL` answers without tools, as before.
+- **Fallback**: a tool-call failure (gpt-oss sometimes emits a malformed call)
+  before any text went out retries once without tools; after text, the stream
+  ends as `cut_off` like any mid-answer failure. Each tool swallows its own
+  error and returns an empty result, so a broken lookup costs a lookup, not the
+  reply.
+- **Not covered**: the Claude lane has no tools (the ladder is Claude, then Groq
+  with tools, then the guide's own answer).
+
+**Team replies reach the thread.** When the engine PATCHes an approved `reply`
+onto a CHATBOT item, `deliverSupportReply()` (`src/lib/support/reply.ts`) adds
+an assistant message to the same thread (`provider: "code"`) that opens with
+`— فريق الدعم` (`— Support team` in English), bumps the thread's counters, and
+sends an in-app notification when the user is known. With no thread left it
+falls back to the notification alone.
+
+Env vars: `SUPPORT_LIVE_KB` (`search_kb` reads LIVE entries; ships dark),
+`CHATBOT_TOOLS` (`0` = off), `GROQ_CHAT_MODEL` (must be on the allow-list for
+tools), `SUPPORT_INBOX_TOKEN` (the engine's side of the inbox; see
+`DEPLOYMENT.md`).
 
 ## Knowledge base
 

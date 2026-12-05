@@ -33,6 +33,8 @@ inbound messages into the messaging block via a webhook.
   retries, `/instance/*`, `/message/*`, `/group/*`).
 - `src/app/api/webhooks/whatsapp/route.ts` — inbound: verifies `?secret=`,
   maps `body.instance` → `WhatsAppSession.schoolId`, writes messages.
+- `src/lib/support/whatsapp-media.ts` — support-group media: `downloadMedia`
+  from Evolution, then a private S3 put (see "Support inbox hook").
 - `cf/entry.cjs` — the supervisor; `Dockerfile` — the build stage.
 
 ## Operating
@@ -45,3 +47,20 @@ inbound messages into the messaging block via a webhook.
 - Rotate `EVOLUTION_API_KEY` / `WHATSAPP_WEBHOOK_SECRET`: Keychain → "push
   rotated hogwarts secrets" (both are read at bridge start; re-Connect once so
   the new webhook secret is registered on the instance).
+
+## Support inbox hook (2026-12-05, databayt/hogwarts#563 #567)
+
+The webhook also feeds the support inbox (`SupportItem`, `door: WHATSAPP`,
+`sourceRef: wa:<messageId>`), but **only for group messages from a group JID
+named in `SUPPORT_WA_GROUPS`** (comma-separated; own messages never). Unset
+means nothing is recorded: a school's WhatsApp carries parents' traffic, and
+that never leaves the school. Gate: 688db5b56.
+
+- The text is recorded first, at once, so the item exists even if media fails.
+- The first media part (image, video, audio, document) is then copied after the
+  response with `after()` (inline when there is no request scope):
+  `captureWhatsAppEvidence` downloads it through Evolution's `downloadMedia`,
+  puts it under the private `support/` S3 prefix and re-records the item with
+  the key. It never throws and gives up after 25 s.
+- Replies stay human-sent: an approved reply on a WHATSAPP item is stored, never
+  posted to the group.
