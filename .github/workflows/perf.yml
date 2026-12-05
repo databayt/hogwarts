@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   measure:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright ships no chromium for ubuntu 26.04 (ubuntu-latest since 11-30)
     if: github.repository == 'databayt/hogwarts'
     timeout-minutes: 45
     steps:
