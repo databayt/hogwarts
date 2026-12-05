@@ -12,6 +12,7 @@
  * or be guessed from another's. Callers own authentication and role gates.
  */
 
+import { randomUUID } from "node:crypto"
 import { PutObjectCommand } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
 
@@ -20,7 +21,11 @@ import { checkSchoolVideoQuota } from "@/components/lumos/lib/quota"
 
 export const PRESIGNED_URL_EXPIRY = 15 * 60 // 15 minutes
 
-export type UploadKind = "video" | "payment_proof" | "attachment"
+export type UploadKind =
+  | "video"
+  | "payment_proof"
+  | "attachment"
+  | "support_evidence"
 
 interface UploadKindSpec {
   maxBytes: number
@@ -36,7 +41,54 @@ interface UploadKindSpec {
    * /api/lumos/video/<id>, which signs `storageKey`. Others prefer the CDN
    * domain when one is configured (the historical payment-proof shape).
    */
-  finalUrl: "s3" | "cdn"
+  finalUrl: "s3" | "cdn" | "none"
+  /** Per-MIME-family cap (support evidence: image / audio / video differ). */
+  capFor?: (contentType: string) => { maxBytes: number; label: string }
+  /** Server-chosen object name; replaces the sanitised client file name. */
+  objectName?: (contentType: string) => string
+  /** The kind may be minted with no school (platform-level pages). */
+  allowNoSchool?: boolean
+}
+
+const MB = 1024 * 1024
+
+/** Support evidence caps by MIME family: image 10 MB, audio 20 MB, video 100 MB. */
+export function supportEvidenceCap(contentType: string): {
+  maxBytes: number
+  label: string
+} {
+  if (contentType.startsWith("video/"))
+    return { maxBytes: 100 * MB, label: "100MB" }
+  if (contentType.startsWith("audio/"))
+    return { maxBytes: 20 * MB, label: "20MB" }
+  return { maxBytes: 10 * MB, label: "10MB" }
+}
+
+const SUPPORT_EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/heic": "heic",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "video/quicktime": "mov",
+  "audio/webm": "webm",
+  "audio/ogg": "ogg",
+  "audio/mpeg": "mp3",
+  "audio/mp4": "m4a",
+  "audio/wav": "wav",
+}
+
+/** `support/<schoolId|platform>/<yyyy-mm>` — see the privacy note on the kind. */
+export function supportEvidencePrefix(schoolId: string | null): string {
+  const d = new Date()
+  const month = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`
+  return `support/${schoolId ?? "platform"}/${month}`
+}
+
+/** A random object name with the extension its MIME implies. */
+export function supportEvidenceName(contentType: string): string {
+  return `${randomUUID()}.${SUPPORT_EXT[contentType] ?? "bin"}`
 }
 
 export const UPLOAD_KINDS: Record<UploadKind, UploadKindSpec> = {
@@ -88,6 +140,27 @@ export const UPLOAD_KINDS: Record<UploadKind, UploadKindSpec> = {
     nameMax: 80,
     finalUrl: "s3",
   },
+  /**
+   * Feedback evidence (screenshots, screen recordings, voice notes) from the
+   * report dialog and the support WhatsApp group.
+   *
+   * PRIVATE by construction: nothing under `support/` is ever turned into a
+   * public URL. `finalUrl: "none"` returns no URL at all, the key never goes
+   * through `cdn()` / `toCloudFrontUrl` (CloudFront fronts a different bucket
+   * and no distribution path covers `support/`), and every read is a
+   * 15-minute presigned GET minted by the engine inbox route. No other
+   * kind uses this prefix.
+   */
+  support_evidence: {
+    maxBytes: 100 * MB, // loosest family (video); capFor tightens per MIME
+    types: Object.keys(SUPPORT_EXT),
+    sizeLabel: "100MB",
+    prefix: (schoolId) => supportEvidencePrefix(schoolId),
+    capFor: supportEvidenceCap,
+    objectName: supportEvidenceName,
+    allowNoSchool: true,
+    finalUrl: "none",
+  },
 }
 
 export type PresignOutcome =
@@ -129,7 +202,7 @@ export async function presignUpload(input: {
       error: "Missing required fields: filename, contentType, size",
     }
   }
-  if (input.kind !== "video" && !input.schoolId) {
+  if (input.kind !== "video" && !spec.allowNoSchool && !input.schoolId) {
     return { ok: false, status: 400, error: "School context required" }
   }
   if (!spec.types.includes(contentType)) {
@@ -139,14 +212,17 @@ export async function presignUpload(input: {
       error: `Invalid content type: ${contentType}`,
     }
   }
-  if (size < 0 || size > spec.maxBytes) {
+  const cap = spec.capFor
+    ? spec.capFor(contentType)
+    : { maxBytes: spec.maxBytes, label: spec.sizeLabel }
+  if (size < 0 || size > cap.maxBytes) {
     return {
       ok: false,
       status: 400,
       error:
         input.kind === "payment_proof"
-          ? `File exceeds the ${spec.sizeLabel} limit`
-          : `File exceeds maximum size of ${spec.sizeLabel}`,
+          ? `File exceeds the ${cap.label} limit`
+          : `File exceeds maximum size of ${cap.label}`,
     }
   }
 
@@ -176,10 +252,13 @@ export async function presignUpload(input: {
   }
 
   const scope = (input.scope ?? "").replace(/[^a-zA-Z0-9-]/g, "")
-  const name = spec.nameMax
-    ? sanitize(filename).slice(-spec.nameMax)
-    : sanitize(filename)
-  const key = `${spec.prefix(input.schoolId, scope)}/${Date.now()}_${name}`
+  const key = spec.objectName
+    ? `${spec.prefix(input.schoolId, scope)}/${spec.objectName(contentType)}`
+    : `${spec.prefix(input.schoolId, scope)}/${Date.now()}_${
+        spec.nameMax
+          ? sanitize(filename).slice(-spec.nameMax)
+          : sanitize(filename)
+      }`
   const bucket = process.env.AWS_S3_BUCKET!
   const region = process.env.AWS_REGION || "us-east-1"
 
@@ -198,7 +277,11 @@ export async function presignUpload(input: {
   const s3Url = `https://${bucket}.s3.${region}.amazonaws.com/${key}`
   const cdn = process.env.CLOUDFRONT_DOMAIN
   const finalUrl =
-    spec.finalUrl === "cdn" && cdn ? `https://${cdn}/${key}` : s3Url
+    spec.finalUrl === "none"
+      ? ""
+      : spec.finalUrl === "cdn" && cdn
+        ? `https://${cdn}/${key}`
+        : s3Url
 
   return {
     ok: true,

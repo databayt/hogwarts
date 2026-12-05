@@ -14,6 +14,7 @@
 import { NextResponse } from "next/server"
 
 import { db } from "@/lib/db"
+import { withEvidenceUrls } from "@/lib/support/evidence-url"
 import {
   checkInboxToken,
   inboxPatchSchema,
@@ -56,7 +57,7 @@ type Row = {
   school: { domain: string } | null
 }
 
-function shape(r: Row) {
+function shape(r: Row, attachments: unknown) {
   return {
     id: r.id,
     schoolId: r.schoolId,
@@ -65,7 +66,7 @@ function shape(r: Row) {
     senderRole: r.senderRole,
     lang: r.lang,
     text: r.text,
-    attachments: r.attachments,
+    attachments,
     status: r.status.toLowerCase(),
     caseId: r.caseId,
     issueNumber: r.issueNumber,
@@ -104,7 +105,9 @@ export async function GET(request: Request) {
     select: itemSelect,
   })) as Row[]
 
-  const items = rows.map(shape)
+  const items = await Promise.all(
+    rows.map(async (r) => shape(r, await withEvidenceUrls(r.attachments)))
+  )
   const cursor = items.length
     ? items[items.length - 1].updatedAt
     : (since ?? null)
@@ -131,7 +134,10 @@ export async function PATCH(request: Request) {
       },
       select: itemSelect,
     })) as Row
-    return NextResponse.json({ ok: true, item: shape(row) })
+    return NextResponse.json({
+      ok: true,
+      item: shape(row, await withEvidenceUrls(row.attachments)),
+    })
   } catch (err) {
     const code = (err as { code?: string })?.code
     if (code === "P2025")

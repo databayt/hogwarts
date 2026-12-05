@@ -17,6 +17,8 @@ import { z } from "zod"
 
 import { db } from "@/lib/db"
 
+import type { SupportAttachment } from "./evidence"
+
 export const SUPPORT_DOORS = ["REPORT", "CHATBOT", "WHATSAPP"] as const
 export const SUPPORT_STATUSES = [
   "NEW",
@@ -31,12 +33,7 @@ export type SupportStatusName = (typeof SUPPORT_STATUSES)[number]
 
 const MAX_TEXT = 8000
 
-export const attachmentSchema = z.object({
-  kind: z.enum(["image", "audio", "video", "file"]),
-  url: z.string(),
-  mime: z.string(),
-})
-export type SupportAttachment = z.infer<typeof attachmentSchema>
+export { attachmentSchema, type SupportAttachment } from "./evidence"
 
 export interface RecordSupportItemInput {
   door: SupportDoorName

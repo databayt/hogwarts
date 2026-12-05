@@ -71,6 +71,7 @@ import {
   type ReportDict,
   type ReportLang,
 } from "./dictionary"
+import { EvidenceRow, useEvidence, type EvidenceAttachment } from "./evidence"
 import { ReportSentAlert } from "./sent-alert"
 
 type ReportCategory =
@@ -103,6 +104,8 @@ export interface ReportIssueSubmitInput {
   browser: string
   hasScreenshot: false
   captchaToken?: string
+  /** Uploaded evidence keys (signed-in users only). */
+  attachments?: EvidenceAttachment[]
 }
 
 export interface ReportIssueSubmitResult {
@@ -165,6 +168,7 @@ export function ReportIssueDialog({
   const [sentOpen, setSentOpen] = React.useState(false)
   const [sentBody, setSentBody] = React.useState("")
   const cooldownActive = useCooldown(cooldownUntil)
+  const evidence = useEvidence(hasSession, t)
 
   // The chatbot's "Report a problem" opens this with the member's own
   // question to edit — never the chat: reports land in a public repo.
@@ -199,6 +203,17 @@ export function ReportIssueDialog({
     if (!canSubmit) return
     setStatus("loading")
 
+    let attachments: EvidenceAttachment[] | undefined
+    if (hasSession && evidence.count > 0) {
+      try {
+        attachments = await evidence.upload()
+      } catch {
+        evidence.setUploadError()
+        setStatus("error")
+        return
+      }
+    }
+
     const payload: ReportIssueSubmitInput = {
       description,
       // Origin and path only. This dialog is also on the pages an emailed
@@ -217,6 +232,7 @@ export function ReportIssueDialog({
       browser: typeof navigator !== "undefined" ? navigator.userAgent : "",
       hasScreenshot: false,
       captchaToken: captchaToken ?? undefined,
+      attachments,
     }
 
     try {
@@ -224,6 +240,7 @@ export function ReportIssueDialog({
       if (res.ok) {
         setCooldownUntil(Date.now() + COOLDOWN_MS)
         setDescription("")
+        evidence.clear()
         setCaptchaToken(null)
         if (isMobile) {
           // The sheet slides away as the confirmation card zooms in.
@@ -245,7 +262,17 @@ export function ReportIssueDialog({
     } catch {
       setStatus("error")
     }
-  }, [canSubmit, captchaToken, description, dir, isMobile, onSubmit, t])
+  }, [
+    canSubmit,
+    captchaToken,
+    description,
+    dir,
+    evidence,
+    hasSession,
+    isMobile,
+    onSubmit,
+    t,
+  ])
 
   // Success closes the surface on its own after a beat.
   React.useEffect(() => {
@@ -261,6 +288,7 @@ export function ReportIssueDialog({
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
     if (!next) {
+      evidence.stopRecording()
       setStatus("idle")
       setIssueNumber(undefined)
     }
@@ -311,6 +339,9 @@ export function ReportIssueDialog({
     cooldownActive,
     successMessage,
     hint,
+    evidence: hasSession ? (
+      <EvidenceRow evidence={evidence} t={t} busy={status === "loading"} />
+    ) : null,
     captcha: needsCaptcha ? (
       <TurnstileSlot
         siteKey={turnstileSiteKey as string}
@@ -369,6 +400,7 @@ interface SurfaceProps {
   successMessage: string
   hint: string
   captcha: React.ReactNode
+  evidence: React.ReactNode
 }
 
 interface OpenProps {
@@ -394,6 +426,7 @@ function DesktopDialog({
   successMessage,
   hint,
   captcha,
+  evidence,
 }: SurfaceProps & OpenProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -416,6 +449,8 @@ function DesktopDialog({
         <p className="text-muted-foreground text-xs" aria-live="polite">
           {hint}
         </p>
+
+        {evidence}
 
         {captcha}
 
@@ -455,6 +490,7 @@ function MobileSheet({
   status,
   cooldownActive,
   captcha,
+  evidence,
 }: SurfaceProps & OpenProps) {
   const frame = useVisualViewportFrame(open)
   const hasNotice = status === "error" || cooldownActive || Boolean(captcha)
@@ -515,6 +551,7 @@ function MobileSheet({
             aria-label={t.title}
             enterKeyHint="send"
           />
+          {evidence && <div className="shrink-0 px-5 pb-3">{evidence}</div>}
           {hasNotice && (
             <div
               className="text-muted-foreground shrink-0 space-y-2 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-sm"

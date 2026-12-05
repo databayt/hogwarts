@@ -1,10 +1,11 @@
 import { timingSafeEqual } from "node:crypto"
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 
 import { db } from "@/lib/db"
 import { RATE_LIMITS, rateLimit } from "@/lib/rate-limit"
 import { recordSupportItem } from "@/lib/support/inbox"
+import { captureWhatsAppEvidence } from "@/lib/support/whatsapp-media"
 import { formatPhoneForWhatsApp } from "@/lib/whatsapp/evolution-client"
 
 export const dynamic = "force-dynamic"
@@ -259,7 +260,8 @@ export async function POST(request: NextRequest) {
           // Support inbox — only groups named in SUPPORT_WA_GROUPS (comma-
           // separated group JIDs) feed it. A school's own WhatsApp carries
           // parents' traffic, which never leaves the school; unset = nothing.
-          // Media is referenced, not downloaded. recordSupportItem never throws.
+          // Media is downloaded after the response and stored privately.
+          // recordSupportItem never throws.
           const supportGroups = (process.env.SUPPORT_WA_GROUPS ?? "")
             .split(",")
             .map((g) => g.trim())
@@ -277,20 +279,49 @@ export async function POST(request: NextRequest) {
                 ["audio", msgData.audioMessage],
                 ["file", msgData.documentMessage],
               ] as const
-            )
-              .filter(([, m]) => !!m)
-              .map(([kind, m]) => ({
-                kind,
-                url: typeof m?.url === "string" ? m.url : "",
-                mime: typeof m?.mimetype === "string" ? m.mimetype : "",
-              }))
-            await recordSupportItem({
-              door: "WHATSAPP",
+            ).filter(([, m]) => !!m)
+            const supportItem = {
+              door: "WHATSAPP" as const,
               sourceRef: `wa:${key.id}`,
               schoolId: session.schoolId,
               text: content || `[${contentType}]`,
-              attachments: media,
-            })
+            }
+            // Text first, immediately: the item exists even if media fails.
+            await recordSupportItem(supportItem)
+
+            // Then the bytes, after the response: download from Evolution,
+            // put under the private support/ prefix, re-record with the keys.
+            // capture never throws and carries its own deadline.
+            if (media.length > 0) {
+              const [kind, m] = media[0]
+              const job = async () => {
+                const attachment = await captureWhatsAppEvidence({
+                  instanceName,
+                  schoolId: session.schoolId,
+                  key: {
+                    remoteJid: key.remoteJid,
+                    fromMe: false,
+                    id: key.id,
+                  },
+                  kind,
+                  mime:
+                    typeof m?.mimetype === "string" ? m.mimetype : undefined,
+                })
+                if (attachment) {
+                  await recordSupportItem({
+                    ...supportItem,
+                    attachments: [attachment],
+                  })
+                }
+              }
+              try {
+                after(job)
+              } catch {
+                // No request scope to defer into: run inline (bounded by the
+                // helper's deadline) rather than lose the media.
+                await job().catch(() => {})
+              }
+            }
           }
 
           // Bridge incoming 1:1 messages to in-app conversations. Group

@@ -51,6 +51,7 @@ export async function reportIssue(
       browser: data.browser,
       hasScreenshot: data.hasScreenshot,
       captchaToken: data.captchaToken,
+      attachments: data.attachments,
     },
     hogwartsReportAdapter,
     { ip }

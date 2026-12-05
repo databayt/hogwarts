@@ -8,6 +8,8 @@
  * satisfies the {@link ReportAdapter} contract — auth, rate-limit, history.
  */
 
+import type { SupportAttachment } from "@/lib/support/evidence"
+
 export type ReportCategory =
   | "visual"
   | "broken"
@@ -52,6 +54,7 @@ export interface ReportInput {
   browser?: string
   hasScreenshot: boolean
   captchaToken?: string
+  attachments?: SupportAttachment[]
 }
 
 /**

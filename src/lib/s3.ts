@@ -13,6 +13,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
@@ -180,6 +181,34 @@ export async function copyObject(
       destinationKey,
       err,
     })
+    return false
+  }
+}
+
+/**
+ * Server-side upload of bytes already in memory (WhatsApp media). Returns
+ * false — never throws — when S3 is unconfigured or the put fails.
+ */
+export async function putObject(
+  key: string,
+  body: Uint8Array,
+  contentType: string
+): Promise<boolean> {
+  const client = getS3Client()
+  if (!client || !key) return false
+  try {
+    await client.send(
+      new PutObjectCommand({
+        Bucket: process.env.AWS_S3_BUCKET!,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        ContentLength: body.byteLength,
+      })
+    )
+    return true
+  } catch (error) {
+    console.error("S3 putObject failed:", error)
     return false
   }
 }

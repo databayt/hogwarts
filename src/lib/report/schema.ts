@@ -3,6 +3,8 @@
 
 import { z } from "zod"
 
+import { reportAttachmentsSchema } from "@/lib/support/evidence"
+
 import { REPORT_LIMITS, SCHEMA_MIN_CHARS } from "./limits"
 import type { ReportCategory } from "./types"
 
@@ -51,6 +53,8 @@ export const reportSchema = z.object({
   browser: z.string().max(500).optional(),
   hasScreenshot: z.boolean().default(false),
   captchaToken: z.string().min(1).max(2048).optional(),
+  /** Uploaded evidence (signed-in reporters only; dropped for anonymous). */
+  attachments: reportAttachmentsSchema.optional(),
 })
 
 export type ReportInputParsed = z.infer<typeof reportSchema>

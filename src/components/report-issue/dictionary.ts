@@ -69,6 +69,17 @@ export const REPORT_DICTIONARY = {
     sentBodyWithId: "Thank you — tracked as #{id}.",
     error: "Something went wrong. Try again.",
     cooldown: "Please wait a moment before submitting another report.",
+    attach: "Attach",
+    attachRemove: "Remove file",
+    attachTooMany: "Up to 5 attachments.",
+    attachTooLarge:
+      "That file is too large (images 10 MB, audio 20 MB, video 100 MB).",
+    voiceRecord: "Voice note",
+    voiceStop: "Stop",
+    voiceDelete: "Delete voice note",
+    voiceDenied: "Microphone access was denied.",
+    uploadFailed:
+      "Could not upload the attachments. Try again, or remove them.",
     severityCritical_hint:
       "Reports flagged critical are escalated immediately.",
   },
@@ -108,6 +119,16 @@ export const REPORT_DICTIONARY = {
     sentBodyWithId: "شكرًا لك، رقم البلاغ #{id}.",
     error: "حدث خطأ. حاول مرة أخرى.",
     cooldown: "يرجى الانتظار لحظة قبل إرسال بلاغ آخر.",
+    attach: "إرفاق",
+    attachRemove: "إزالة الملف",
+    attachTooMany: "حتى 5 مرفقات.",
+    attachTooLarge:
+      "الملف كبير جداً (الصور 10 م.ب، الصوت 20 م.ب، الفيديو 100 م.ب).",
+    voiceRecord: "ملاحظة صوتية",
+    voiceStop: "إيقاف",
+    voiceDelete: "حذف الملاحظة الصوتية",
+    voiceDenied: "تم رفض الوصول إلى الميكروفون.",
+    uploadFailed: "تعذر رفع المرفقات. حاول مرة أخرى أو أزلها.",
     severityCritical_hint: "البلاغات الحرجة تُصعّد فوراً.",
   },
 } as const

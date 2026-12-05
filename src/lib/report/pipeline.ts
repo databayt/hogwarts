@@ -286,10 +286,16 @@ async function toInbox(
       schoolDomain: schoolDomainFromHost(host),
       senderRole: reporter.kind === "authenticated" ? reporter.role : null,
       lang: input.direction === "rtl" ? "ar" : input.direction ? "en" : null,
+      attachments: evidenceFor(input, reporter),
     })
   } catch (err) {
     console.warn("[report-pipeline] support inbox write failed:", err)
   }
+}
+
+/** Evidence rides only with a signed-in reporter; anonymous reports stay text-only. */
+function evidenceFor(input: ReportInputParsed, reporter: ReporterContext) {
+  return reporter.kind === "authenticated" ? (input.attachments ?? []) : []
 }
 
 /**
@@ -338,7 +344,7 @@ function buildTitle(input: ReportInputParsed): string {
   return prefix + truncated
 }
 
-function buildBody(
+export function buildBody(
   input: ReportInputParsed,
   reporter: ReporterContext,
   triage: AITriageResult | null,
@@ -358,6 +364,15 @@ function buildBody(
   if (input.viewport) lines.push(`**Viewport**: ${input.viewport}`)
   if (input.direction) lines.push(`**Direction**: ${input.direction}`)
   if (input.browser) lines.push(`**Browser**: ${input.browser}`)
+
+  // The repo is PUBLIC: say that evidence exists, never where. Keys and URLs
+  // live in the support inbox only.
+  const evidence = evidenceFor(input, reporter)
+  if (evidence.length > 0) {
+    lines.push(
+      `**Evidence**: 📎 ${evidence.length} attachment${evidence.length === 1 ? "" : "s"} (support inbox)`
+    )
+  }
 
   if (input.reproSteps?.trim()) {
     lines.push("", "**Steps to reproduce**:", input.reproSteps.trim())
