@@ -256,10 +256,20 @@ export async function POST(request: NextRequest) {
             },
           })
 
-          // Support inbox — every inbound message is a candidate item. Media
-          // is referenced, not downloaded (url stays "" unless the payload
-          // carries one). recordSupportItem never throws.
-          if (!isFromMe) {
+          // Support inbox — only groups named in SUPPORT_WA_GROUPS (comma-
+          // separated group JIDs) feed it. A school's own WhatsApp carries
+          // parents' traffic, which never leaves the school; unset = nothing.
+          // Media is referenced, not downloaded. recordSupportItem never throws.
+          const supportGroups = (process.env.SUPPORT_WA_GROUPS ?? "")
+            .split(",")
+            .map((g) => g.trim())
+            .filter(Boolean)
+          if (
+            !isFromMe &&
+            isGroupMessage &&
+            !!key.remoteJid &&
+            supportGroups.includes(key.remoteJid)
+          ) {
             const media = (
               [
                 ["image", msgData.imageMessage],

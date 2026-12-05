@@ -159,6 +159,9 @@ Nothing else needs undoing. No application code was changed for the bridge — t
 - **`SUPPORT_INBOX_TOKEN`** (runtime secret, set once; never written to a file) gates
   `/api/support/inbox` — the engine Mac pulls and updates support items with
   `Authorization: Bearer <token>`. Unset means the route answers 503. Read trimmed.
+- **`SUPPORT_WA_GROUPS`** (comma-separated WhatsApp group JIDs) names the support groups whose
+  inbound messages feed the support inbox. Unset means no WhatsApp message is recorded: a school's
+  own WhatsApp carries parents' traffic, which never leaves the school.
 - **`hogwarts.databayt.org` is taken** by the `twenty` CRM project. Do not use it.
 - **Vercel stores a trailing newline in env values.** Eight production values carried one, including
   `AUTH_SECRET` and `DATABASE_URL`. Trim on the way in — this previously broke kun (PR #97). Because
