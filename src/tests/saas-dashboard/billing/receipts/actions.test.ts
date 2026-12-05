@@ -4,6 +4,8 @@
 import { revalidatePath } from "next/cache"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { confirmReceipt } from "@/lib/billing/confirm-receipt"
+import { mirrorPaidToCrm } from "@/lib/billing/crm"
 import { db } from "@/lib/db"
 import {
   getReceipts,
@@ -26,8 +28,17 @@ vi.mock("@/components/saas-dashboard/lib/operator-auth", () => ({
   logOperatorAudit: vi.fn(),
 }))
 
+vi.mock("@/lib/billing/confirm-receipt", () => ({
+  confirmReceipt: vi.fn(),
+}))
+
+vi.mock("@/lib/billing/crm", () => ({
+  mirrorPaidToCrm: vi.fn().mockResolvedValue({ ok: true }),
+}))
+
 vi.mock("@/lib/db", () => ({
   db: {
+    $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn({})),
     receipt: {
       create: vi.fn(),
       update: vi.fn(),
@@ -56,6 +67,20 @@ function mockOperator() {
 
 function mockOperatorForbidden() {
   vi.mocked(requireOperator).mockRejectedValue(new Error("Forbidden"))
+}
+
+function mockConfirmed(overrides = {}) {
+  vi.mocked(confirmReceipt).mockResolvedValue({
+    receiptNumber: "BQR-2026-0001",
+    invoiceId: "inv-1",
+    schoolId: "s1",
+    contractId: null,
+    crmCompanyId: null,
+    collectedMinor: 5000,
+    currency: "SAR",
+    invoicePaid: true,
+    ...overrides,
+  })
 }
 
 function makeApprovedReceipt(overrides = {}) {
@@ -95,9 +120,13 @@ function makeDbReceipt(overrides = {}) {
     createdAt: new Date("2026-01-15T10:00:00Z"),
     reviewedAt: null,
     notes: null,
+    number: null,
+    pdfUrl: null,
     invoice: {
       id: "inv-1",
       stripeInvoiceId: "in_abc123",
+      number: null,
+      currency: "SAR",
       school: { name: "Hogwarts Academy" },
     },
     ...overrides,
@@ -118,69 +147,75 @@ describe("Receipt Actions", () => {
   // ==========================================================================
 
   describe("reviewReceipt", () => {
-    it("approves receipt and marks invoice as paid when fully covered", async () => {
+    it("approves in one transaction: confirms the money, numbers the receipt", async () => {
       mockOperator()
-      const receipt = makeApprovedReceipt()
-      vi.mocked(db.receipt.update).mockResolvedValue(receipt as any)
-      vi.mocked(db.invoice.update).mockResolvedValue({} as any)
+      mockConfirmed()
 
       const result = await reviewReceipt({
         receiptId: "r1",
         status: "approved",
       })
 
-      expect(result).toEqual({ success: true })
+      expect(result).toEqual({ success: true, receiptNumber: "BQR-2026-0001" })
+      expect(db.$transaction).toHaveBeenCalledTimes(1)
+      expect(confirmReceipt).toHaveBeenCalledWith(expect.anything(), {
+        receiptId: "r1",
+        confirmedById: "dev-1",
+      })
+      // the credit lives inside confirmReceipt, never as a separate write
+      expect(db.invoice.update).not.toHaveBeenCalled()
+    })
+
+    it("saves approval notes after the confirmation", async () => {
+      mockOperator()
+      mockConfirmed()
+      vi.mocked(db.receipt.update).mockResolvedValue({} as any)
+
+      await reviewReceipt({
+        receiptId: "r1",
+        status: "approved",
+        notes: "Matches the bank line",
+      })
+
       expect(db.receipt.update).toHaveBeenCalledWith({
         where: { id: "r1" },
-        data: expect.objectContaining({
-          status: "approved",
-          reviewedAt: expect.any(Date),
-        }),
-        include: {
-          invoice: {
-            select: {
-              id: true,
-              schoolId: true,
-              amountDue: true,
-              amountPaid: true,
-            },
-          },
-        },
-      })
-      expect(db.invoice.update).toHaveBeenCalledWith({
-        where: { id: "inv-1" },
-        data: expect.objectContaining({
-          status: "paid",
-          amountPaid: 5000,
-          updatedAt: expect.any(Date),
-        }),
+        data: { notes: "Matches the bank line" },
       })
     })
 
-    it("accumulates onto prior partial payment and stays open if not fully covered", async () => {
+    it("mirrors a contract payment to the CRM after the commit", async () => {
       mockOperator()
-      const receipt = makeApprovedReceipt({
-        amount: 3000,
-        invoice: {
-          id: "inv-1",
-          schoolId: "s1",
-          amountDue: 5000,
-          amountPaid: 1000,
-        },
-      })
-      vi.mocked(db.receipt.update).mockResolvedValue(receipt as any)
-      vi.mocked(db.invoice.update).mockResolvedValue({} as any)
+      mockConfirmed({ contractId: "c1", crmCompanyId: "crm-1" })
 
       await reviewReceipt({ receiptId: "r1", status: "approved" })
 
-      // 1000 (prior) + 3000 (receipt) = 4000 < 5000 due → still "open"
-      expect(db.invoice.update).toHaveBeenCalledWith({
-        where: { id: "inv-1" },
-        data: expect.objectContaining({
-          status: "open",
-          amountPaid: 4000,
-        }),
+      expect(mirrorPaidToCrm).toHaveBeenCalledWith({
+        crmCompanyId: "crm-1",
+        collectedMinor: 5000,
+        currency: "SAR",
       })
+    })
+
+    it("never blocks the payment when the CRM mirror fails", async () => {
+      mockOperator()
+      mockConfirmed({ contractId: "c1", crmCompanyId: "crm-1" })
+      vi.mocked(mirrorPaidToCrm).mockRejectedValueOnce(new Error("crm down"))
+
+      const result = await reviewReceipt({
+        receiptId: "r1",
+        status: "approved",
+      })
+
+      expect(result).toMatchObject({ success: true })
+    })
+
+    it("does not touch the CRM for a Stripe-shaped invoice (no contract)", async () => {
+      mockOperator()
+      mockConfirmed({ contractId: null })
+
+      await reviewReceipt({ receiptId: "r1", status: "approved" })
+
+      expect(mirrorPaidToCrm).not.toHaveBeenCalled()
     })
 
     it("rejects receipt without marking invoice as paid", async () => {
@@ -208,9 +243,7 @@ describe("Receipt Actions", () => {
 
     it("writes an audit log with the real operator id (not a literal string)", async () => {
       mockOperator()
-      const receipt = makeApprovedReceipt()
-      vi.mocked(db.receipt.update).mockResolvedValue(receipt as any)
-      vi.mocked(db.invoice.update).mockResolvedValue({} as any)
+      mockConfirmed()
 
       await reviewReceipt({ receiptId: "r1", status: "approved" })
 
@@ -246,9 +279,7 @@ describe("Receipt Actions", () => {
 
     it("uses default reason when notes are not provided", async () => {
       mockOperator()
-      const receipt = makeApprovedReceipt()
-      vi.mocked(db.receipt.update).mockResolvedValue(receipt as any)
-      vi.mocked(db.invoice.update).mockResolvedValue({} as any)
+      mockConfirmed()
 
       await reviewReceipt({ receiptId: "r1", status: "approved" })
 
@@ -275,12 +306,13 @@ describe("Receipt Actions", () => {
         error: { message: "Action disabled during impersonation" },
       })
       expect(db.receipt.update).not.toHaveBeenCalled()
+      expect(confirmReceipt).not.toHaveBeenCalled()
     })
 
-    it("returns error when receipt not found (db throws)", async () => {
+    it("returns error when receipt not found or already reviewed", async () => {
       mockOperator()
-      vi.mocked(db.receipt.update).mockRejectedValue(
-        new Error("Record not found")
+      vi.mocked(confirmReceipt).mockRejectedValue(
+        new Error("Receipt already reviewed")
       )
 
       const result = await reviewReceipt({
@@ -290,7 +322,7 @@ describe("Receipt Actions", () => {
 
       expect(result).toEqual({
         success: false,
-        error: { message: "Record not found" },
+        error: { message: "Receipt already reviewed" },
       })
       expect(db.invoice.update).not.toHaveBeenCalled()
       expect(logOperatorAudit).not.toHaveBeenCalled()
@@ -339,9 +371,7 @@ describe("Receipt Actions", () => {
 
     it("revalidates billing paths on success", async () => {
       mockOperator()
-      const receipt = makeApprovedReceipt()
-      vi.mocked(db.receipt.update).mockResolvedValue(receipt as any)
-      vi.mocked(db.invoice.update).mockResolvedValue({} as any)
+      mockConfirmed()
 
       await reviewReceipt({ receiptId: "r1", status: "approved" })
 
@@ -562,6 +592,9 @@ describe("Receipt Actions", () => {
         id: "r1",
         schoolName: "Hogwarts Academy",
         invoiceNumber: "in_abc123",
+        receiptNumber: null,
+        pdfUrl: null,
+        currency: "SAR",
         amount: 5000,
         fileUrl: "https://example.com/receipt.pdf",
         fileName: "receipt.pdf",
@@ -621,7 +654,7 @@ describe("Receipt Actions", () => {
 
       const callArg = vi.mocked(db.receipt.findMany).mock.calls[0][0]
       expect(callArg?.where).toHaveProperty("OR")
-      expect(callArg?.where?.OR).toHaveLength(2)
+      expect(callArg?.where?.OR).toHaveLength(3)
     })
 
     it("returns empty array on auth failure", async () => {

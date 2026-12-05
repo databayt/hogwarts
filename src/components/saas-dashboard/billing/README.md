@@ -30,6 +30,21 @@ billing/
 
 ✅ Follows the mirror pattern with routes at `/[lang]/(operator)/billing` mapping to components in `/components/operator/billing/`
 
+## Manual-transfer lane (#565)
+
+Beside Stripe: bank transfer (SAR) and Bankak (SDG). The operator (platform admin only) drives it from the **Contracts** tab.
+
+```
+contracts/        actions.ts (contractCreate, contractMarkSent, contractSign, getContracts)
+                  content.tsx · form.tsx · table.tsx · columns.tsx · types.ts · validation.ts
+actions.ts        + invoiceIssue (number + PDF + share text), invoiceVoid
+receipts/actions  reviewReceipt approve -> lib/billing/confirm-receipt (one transaction)
+```
+
+Flow: `contractCreate` (DRAFT; price from rates.ts, never typed) -> `contractMarkSent` -> `contractSign` (signed photo; SIGNED, 4 draft invoices, `School.trialEndsAt`) -> `invoiceIssue` per instalment (BQ-YYYY-NNNN, status open, PDF) -> the school uploads a transfer proof (pending Receipt) -> `reviewReceipt` approve = money arrived (BQR-YYYY-NNNN, invoice paid, contract ACTIVE) -> best-effort Twenty mirror after commit.
+
+Pure core (tested): `src/lib/billing/{instalments,numbering,confirm-receipt}.ts`. Wording: `src/lib/billing/copy.ts` (Arabic prevails). Transfer account: env `BILLING_ACCOUNT_SAR` / `BILLING_ACCOUNT_SDG`, never in source. CRM: env `TWENTY_API_URL` / `TWENTY_API_KEY` (no-op when unset). Contract invoices cannot be "Mark paid" by hand: receipt approval is the only road to paid.
+
 ## Components
 
 ### Main Components

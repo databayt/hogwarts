@@ -9,7 +9,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ErrorToast, SuccessToast } from "@/components/atom/toast"
 import type { Locale } from "@/components/internationalization/config"
-import { invoiceUpdateStatus } from "@/components/saas-dashboard/billing/actions"
+import {
+  invoiceIssue,
+  invoiceUpdateStatus,
+  invoiceVoid,
+} from "@/components/saas-dashboard/billing/actions"
 import type { InvoiceStatus } from "@/components/saas-dashboard/billing/types"
 import {
   canPayInvoice,
@@ -19,13 +23,20 @@ import { DataTableColumnHeader } from "@/components/table/data-table-column-head
 
 export type InvoiceRow = {
   id: string
-  number: string
+  number: string | null
   tenantName: string
   periodStart: string | null
   periodEnd: string | null
   amount: number
   status: string
   createdAt: string
+  // Manual-transfer lane (#565)
+  currency?: string
+  method?: string
+  instalment?: number | null
+  instalments?: number | null
+  dueAt?: string | null
+  pdfUrl?: string | null
 }
 
 export function getInvoiceColumns(
@@ -84,9 +95,13 @@ export function getInvoiceColumns(
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={c?.amount || "Amount"} />
       ),
-      cell: ({ getValue }) => (
+      cell: ({ row, getValue }) => (
         <span className="tabular-nums">
-          {formatCurrency(getValue<number>() / 100, lang, "USD")}
+          {formatCurrency(
+            getValue<number>() / 100,
+            lang,
+            row.original.currency || "USD"
+          )}
         </span>
       ),
       meta: { label: c?.amount || "Amount", variant: "number" },
@@ -159,9 +174,41 @@ export function getInvoiceColumns(
       header: () => <span className="sr-only">{c?.actions || "Actions"}</span>,
       cell: ({ row }) => {
         const inv = row.original as InvoiceRow
+        // Contract invoices (transfer / Bankak) are paid ONLY by approving a
+        // receipt: that is what numbers the receipt and mirrors the CRM.
+        const transfer = !!inv.method && inv.method !== "stripe"
         return (
           <div className="flex gap-2">
-            {canPayInvoice(inv.status as InvoiceStatus) && (
+            {transfer && inv.status === "draft" && (
+              <Button
+                size="sm"
+                onClick={async () => {
+                  const r = await invoiceIssue({ id: inv.id })
+                  if (!r.success) return ErrorToast(r.error.message)
+                  try {
+                    await navigator.clipboard.writeText(r.shareText)
+                    SuccessToast(
+                      c?.issuedCopied ||
+                        "Invoice issued — the message is copied, attach the PDF"
+                    )
+                  } catch {
+                    SuccessToast(c?.issued || "Invoice issued")
+                  }
+                  window.open(r.pdfUrl, "_blank", "noopener")
+                  window.location.reload()
+                }}
+              >
+                {c?.issue || "Issue"}
+              </Button>
+            )}
+            {transfer && inv.pdfUrl && (
+              <Button size="sm" variant="outline" asChild>
+                <a href={inv.pdfUrl} target="_blank" rel="noopener noreferrer">
+                  {c?.downloadPdf || "PDF"}
+                </a>
+              </Button>
+            )}
+            {!transfer && canPayInvoice(inv.status as InvoiceStatus) && (
               <Button
                 size="sm"
                 variant="outline"
@@ -194,10 +241,19 @@ export function getInvoiceColumns(
                 variant="outline"
                 onClick={async () => {
                   try {
-                    const result = await invoiceUpdateStatus({
-                      id: inv.id,
-                      status: "void",
-                    })
+                    const result = transfer
+                      ? await invoiceVoid({ id: inv.id }).then((r) =>
+                          r.success
+                            ? { success: true as const }
+                            : {
+                                success: false as const,
+                                error: new Error(r.error.message),
+                              }
+                        )
+                      : await invoiceUpdateStatus({
+                          id: inv.id,
+                          status: "void",
+                        })
                     if (result.success) {
                       SuccessToast(
                         c?.invoiceVoided || "Invoice voided successfully"

@@ -68,9 +68,13 @@ export function getReceiptColumns(lang: Locale): ColumnDef<ReceiptRow>[] {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title="Amount" />
       ),
-      cell: ({ getValue }) => (
+      cell: ({ row, getValue }) => (
         <span className="tabular-nums">
-          {formatCurrency(getValue<number>() / 100, lang, "USD")}
+          {formatCurrency(
+            getValue<number>() / 100,
+            lang,
+            row.original.currency || "USD"
+          )}
         </span>
       ),
       meta: { label: "Amount", variant: "number" },
@@ -118,6 +122,13 @@ export function getReceiptColumns(lang: Locale): ColumnDef<ReceiptRow>[] {
         const r = row.original as ReceiptRow
         return (
           <div className="flex gap-2">
+            {r.status === "approved" && r.pdfUrl && (
+              <Button size="sm" variant="outline" asChild>
+                <a href={r.pdfUrl} target="_blank" rel="noopener noreferrer">
+                  {r.receiptNumber || "PDF"}
+                </a>
+              </Button>
+            )}
             {r.status === "pending" && (
               <>
                 <Button

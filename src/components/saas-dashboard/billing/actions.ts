@@ -5,6 +5,8 @@
 import { Prisma, type Invoice } from "@prisma/client"
 import { z } from "zod"
 
+import { invoiceShareText, type PayMethod } from "@/lib/billing/copy"
+import { nextNumber } from "@/lib/billing/numbering"
 import { db } from "@/lib/db"
 import { formatDate } from "@/lib/i18n-format"
 import { refreshPage } from "@/lib/refresh-page"
@@ -112,6 +114,157 @@ export async function invoiceUpdateStatus(input: {
   }
 }
 
+// ============= Transfer-lane invoices (#565) =============
+
+/**
+ * Issue a contract invoice: number it from the per-year counter, point it at
+ * its PDF, mark it sent, and hand back the text to paste with the file.
+ * Idempotent — an already issued invoice returns the same number and PDF.
+ * Money is never touched here; the receipt review is the only way to "paid".
+ */
+export async function invoiceIssue(input: { id: string }): Promise<
+  | {
+      success: true
+      number: string
+      pdfUrl: string
+      shareText: string
+    }
+  | { success: false; error: { message: string } }
+> {
+  try {
+    const operator = await requireOperator()
+    await requireNotImpersonating()
+    const id = z.string().min(1).parse(input.id)
+
+    const issued = await db.$transaction(async (tx) => {
+      const inv = await tx.invoice.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          schoolId: true,
+          status: true,
+          number: true,
+          method: true,
+          contractId: true,
+          instalment: true,
+          instalments: true,
+          amountDue: true,
+          currency: true,
+          dueAt: true,
+          school: { select: { name: true } },
+          contract: { select: { status: true } },
+        },
+      })
+      if (!inv) throw new Error("Invoice not found")
+      if (inv.method === "stripe" || !inv.contractId) {
+        throw new Error("Only a contract invoice can be issued here")
+      }
+      if (!inv.contract || !["SIGNED", "ACTIVE"].includes(inv.contract.status)) {
+        throw new Error("The contract is not signed")
+      }
+      if (!inv.number && inv.status !== "draft") {
+        throw new Error("Only a draft invoice can be issued")
+      }
+
+      const now = new Date()
+      const number =
+        inv.number ?? (await nextNumber(tx, "invoice", now.getUTCFullYear()))
+      const pdfUrl = `/api/platform/invoice/${inv.id}/pdf`
+      if (!inv.number) {
+        await tx.invoice.update({
+          where: { id: inv.id },
+          data: { number, pdfUrl, status: "open", sentAt: now },
+        })
+      }
+      return { inv, number, pdfUrl }
+    })
+
+    const { inv, number, pdfUrl } = issued
+    await logOperatorAudit({
+      userId: operator.userId,
+      schoolId: inv.schoolId,
+      action: "BILLING_INVOICE_ISSUED",
+      reason: `Invoice ${number} issued`,
+    })
+    refreshPage("/billing")
+
+    return {
+      success: true,
+      number,
+      pdfUrl,
+      shareText: invoiceShareText({
+        number,
+        schoolName: inv.school.name,
+        instalment: inv.instalment ?? 1,
+        instalments: inv.instalments ?? 4,
+        amount: inv.amountDue,
+        currency: inv.currency,
+        dueAt: inv.dueAt ?? new Date(),
+        method: inv.method as PayMethod,
+      }),
+    }
+  } catch (error) {
+    console.error("Failed to issue invoice:", error)
+    return {
+      success: false,
+      error: {
+        message: error instanceof Error ? error.message : "Failed to issue",
+      },
+    }
+  }
+}
+
+/**
+ * Void a transfer-lane invoice that has taken no money. A paid or part-paid
+ * invoice cannot be voided; the compare-and-set keeps a concurrent receipt
+ * approval from racing it.
+ */
+export async function invoiceVoid(input: {
+  id: string
+}): Promise<
+  { success: true } | { success: false; error: { message: string } }
+> {
+  try {
+    const operator = await requireOperator()
+    await requireNotImpersonating()
+    const id = z.string().min(1).parse(input.id)
+
+    const inv = await db.invoice.findUnique({
+      where: { id },
+      select: { schoolId: true, number: true, method: true },
+    })
+    if (!inv) throw new Error("Invoice not found")
+    if (inv.method === "stripe") {
+      throw new Error("Stripe invoices are voided from Stripe")
+    }
+
+    const moved = await db.invoice.updateMany({
+      where: { id, status: { in: ["draft", "open"] }, amountPaid: 0 },
+      data: { status: "void", updatedAt: new Date() },
+    })
+    if (moved.count !== 1) {
+      throw new Error("Only an unpaid draft or open invoice can be voided")
+    }
+
+    await logOperatorAudit({
+      userId: operator.userId,
+      schoolId: inv.schoolId,
+      action: "BILLING_INVOICE_VOID",
+      reason: `Invoice ${inv.number ?? id} voided`,
+    })
+    refreshPage("/billing")
+    return { success: true }
+  } catch (error) {
+    console.error("Failed to void invoice:", error)
+    return {
+      success: false,
+      error: {
+        message: error instanceof Error ? error.message : "Failed to void",
+      },
+    }
+  }
+}
+
 // ============= Receipt Actions =============
 // Moved to @/components/saas-dashboard/billing/receipts/actions.ts for better organization
 
@@ -136,6 +289,12 @@ export async function getInvoices(input: {
             OR: [
               {
                 stripeInvoiceId: {
+                  contains: input.search,
+                  mode: "insensitive" as const,
+                },
+              },
+              {
+                number: {
                   contains: input.search,
                   mode: "insensitive" as const,
                 },
@@ -179,7 +338,13 @@ export async function getInvoices(input: {
 
     const rows = invoices.map((invoice) => ({
       id: invoice.id,
-      number: invoice.stripeInvoiceId,
+      number: invoice.number ?? invoice.stripeInvoiceId,
+      currency: invoice.currency,
+      method: invoice.method,
+      instalment: invoice.instalment,
+      instalments: invoice.instalments,
+      dueAt: invoice.dueAt?.toISOString() || null,
+      pdfUrl: invoice.number ? invoice.pdfUrl : null,
       tenantName: invoice.school.name,
       periodStart: invoice.periodStart?.toISOString() || null,
       periodEnd: invoice.periodEnd?.toISOString() || null,
@@ -267,7 +432,7 @@ export async function getInvoicesCSV(filters?: {
 
   // CSV rows
   const rows = invoices.map((invoice) => [
-    invoice.stripeInvoiceId || "",
+    invoice.number || invoice.stripeInvoiceId || "",
     invoice.school.name,
     invoice.school.domain,
     (invoice.amountDue / 100).toFixed(2),

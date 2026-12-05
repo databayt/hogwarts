@@ -54,6 +54,14 @@ async function getReceiptsData(searchParams: Props["searchParams"]) {
             },
             {
               invoice: {
+                number: {
+                  contains: searchParams.search,
+                  mode: "insensitive" as const,
+                },
+              },
+            },
+            {
+              invoice: {
                 school: {
                   name: {
                     contains: searchParams.search,
@@ -75,6 +83,8 @@ async function getReceiptsData(searchParams: Props["searchParams"]) {
           select: {
             id: true,
             stripeInvoiceId: true,
+            number: true,
+            currency: true,
             school: {
               select: {
                 name: true,
@@ -93,7 +103,10 @@ async function getReceiptsData(searchParams: Props["searchParams"]) {
   const rows: ReceiptRow[] = receipts.map((receipt) => ({
     id: receipt.id,
     schoolName: receipt.invoice.school.name,
-    invoiceNumber: receipt.invoice.stripeInvoiceId,
+    invoiceNumber: receipt.invoice.number ?? receipt.invoice.stripeInvoiceId,
+    receiptNumber: receipt.number,
+    pdfUrl: receipt.status === "approved" ? receipt.pdfUrl : null,
+    currency: receipt.invoice.currency,
     amount: receipt.amount,
     fileUrl: receipt.fileUrl,
     fileName: receipt.fileName,

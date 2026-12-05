@@ -8,7 +8,12 @@
 export type ReceiptRow = {
   id: string
   schoolName: string
-  invoiceNumber: string
+  invoiceNumber: string | null
+  /** Official receipt number, set once the operator confirms the money. */
+  receiptNumber?: string | null
+  /** Official receipt PDF (approved receipts only). */
+  pdfUrl?: string | null
+  currency?: string
   amount: number
   fileUrl: string | null
   fileName: string | null

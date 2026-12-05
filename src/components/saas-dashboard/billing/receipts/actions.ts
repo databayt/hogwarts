@@ -4,6 +4,8 @@
 // Licensed under SSPL-1.0 -- see LICENSE for details
 import { z } from "zod"
 
+import { confirmReceipt } from "@/lib/billing/confirm-receipt"
+import { mirrorPaidToCrm } from "@/lib/billing/crm"
 import { db } from "@/lib/db"
 import { refreshPage } from "@/lib/refresh-page"
 import {
@@ -26,37 +28,59 @@ export async function reviewReceipt(data: z.infer<typeof reviewReceiptSchema>) {
     await requireNotImpersonating()
     const validated = reviewReceiptSchema.parse(data)
 
-    // Update receipt status
-    const receipt = await db.receipt.update({
-      where: { id: validated.receiptId },
-      data: {
-        status: validated.status,
-        reviewedAt: new Date(),
-        notes: validated.notes,
-      },
-      include: {
-        invoice: {
-          select: {
-            id: true,
-            schoolId: true,
-            amountDue: true,
-            amountPaid: true,
-          },
-        },
-      },
-    })
+    let receipt: {
+      invoiceId: string
+      invoice: { schoolId: string }
+    }
+    let receiptNumber: string | undefined
 
-    // If approved, credit the receipt toward the invoice. Accumulate onto any
-    // prior partial payment instead of overwriting; only flip to "paid" once
-    // the full amount is covered.
     if (validated.status === "approved") {
-      const newAmountPaid = receipt.invoice.amountPaid + receipt.amount
-      await db.invoice.update({
-        where: { id: receipt.invoiceId },
+      // Approve = the operator confirms the money arrived. One transaction:
+      // official number + paidAt + method + who confirmed, the invoice credited
+      // (paid once covered), and a signed contract goes ACTIVE. The CRM mirror
+      // below runs only after this has committed.
+      const confirmed = await db.$transaction((tx) =>
+        confirmReceipt(tx as never, {
+          receiptId: validated.receiptId,
+          confirmedById: operator.userId,
+        })
+      )
+      receiptNumber = confirmed.receiptNumber
+      receipt = {
+        invoiceId: confirmed.invoiceId,
+        invoice: { schoolId: confirmed.schoolId },
+      }
+      if (validated.notes) {
+        await db.receipt.update({
+          where: { id: validated.receiptId },
+          data: { notes: validated.notes },
+        })
+      }
+      // Best effort, never inside the payment and never fatal.
+      if (confirmed.contractId) {
+        await mirrorPaidToCrm({
+          crmCompanyId: confirmed.crmCompanyId,
+          collectedMinor: confirmed.collectedMinor,
+          currency: confirmed.currency,
+        }).catch(() => undefined)
+      }
+    } else {
+      receipt = await db.receipt.update({
+        where: { id: validated.receiptId },
         data: {
-          status: newAmountPaid >= receipt.invoice.amountDue ? "paid" : "open",
-          amountPaid: newAmountPaid,
-          updatedAt: new Date(), // Track when payment was processed
+          status: validated.status,
+          reviewedAt: new Date(),
+          notes: validated.notes,
+        },
+        include: {
+          invoice: {
+            select: {
+              id: true,
+              schoolId: true,
+              amountDue: true,
+              amountPaid: true,
+            },
+          },
         },
       })
     }
@@ -74,7 +98,7 @@ export async function reviewReceipt(data: z.infer<typeof reviewReceiptSchema>) {
     refreshPage("/billing")
     refreshPage("/billing/receipts")
 
-    return { success: true }
+    return { success: true, ...(receiptNumber ? { receiptNumber } : {}) }
   } catch (error) {
     console.error("Failed to review receipt:", error)
     return {
@@ -173,6 +197,14 @@ export async function getReceipts(input: {
               },
               {
                 invoice: {
+                  number: {
+                    contains: input.search,
+                    mode: "insensitive" as const,
+                  },
+                },
+              },
+              {
+                invoice: {
                   school: {
                     name: {
                       contains: input.search,
@@ -194,6 +226,8 @@ export async function getReceipts(input: {
             select: {
               id: true,
               stripeInvoiceId: true,
+              number: true,
+              currency: true,
               school: {
                 select: {
                   name: true,
@@ -212,7 +246,10 @@ export async function getReceipts(input: {
     const rows: ReceiptRow[] = receipts.map((receipt) => ({
       id: receipt.id,
       schoolName: receipt.invoice.school.name,
-      invoiceNumber: receipt.invoice.stripeInvoiceId,
+      invoiceNumber: receipt.invoice.number ?? receipt.invoice.stripeInvoiceId,
+      receiptNumber: receipt.number,
+      pdfUrl: receipt.status === "approved" ? receipt.pdfUrl : null,
+      currency: receipt.invoice.currency,
       amount: receipt.amount,
       fileUrl: receipt.fileUrl,
       fileName: receipt.fileName,

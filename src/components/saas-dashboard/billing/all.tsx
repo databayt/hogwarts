@@ -68,7 +68,9 @@ export function AllInvoices({
     if (filters.search) {
       const searchLower = filters.search.toLowerCase()
       const matchesSearch =
-        invoice.stripeInvoiceId.toLowerCase().includes(searchLower) ||
+        (invoice.number ?? invoice.stripeInvoiceId ?? "")
+          .toLowerCase()
+          .includes(searchLower) ||
         invoice.school.name.toLowerCase().includes(searchLower)
       if (!matchesSearch) return false
     }
@@ -76,7 +78,7 @@ export function AllInvoices({
     // Number filter
     if (
       filters.number &&
-      !invoice.stripeInvoiceId
+      !(invoice.number ?? invoice.stripeInvoiceId ?? "")
         .toLowerCase()
         .includes(filters.number.toLowerCase())
     ) {
@@ -105,7 +107,7 @@ export function AllInvoices({
   const sortedInvoices = sortInvoices(
     filteredInvoices.map((inv) => ({
       ...inv,
-      number: inv.stripeInvoiceId,
+      number: inv.number ?? inv.stripeInvoiceId ?? "",
       tenantName: inv.school.name,
       amount: inv.amountDue,
     })),

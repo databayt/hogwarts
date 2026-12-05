@@ -17,6 +17,7 @@ import { EmptyState } from "@/components/saas-dashboard/common/empty-state"
 
 import type { InvoiceRow } from "./columns"
 import { ExportButton } from "./export-button"
+import { ContractsContent } from "./contracts/content"
 import { ReceiptsContent } from "./receipts/content"
 import { InvoicesTable } from "./table"
 
@@ -45,6 +46,12 @@ async function getInvoicesData(searchParams: Props["searchParams"]) {
           OR: [
             {
               stripeInvoiceId: {
+                contains: searchParams.search,
+                mode: "insensitive" as const,
+              },
+            },
+            {
+              number: {
                 contains: searchParams.search,
                 mode: "insensitive" as const,
               },
@@ -88,7 +95,13 @@ async function getInvoicesData(searchParams: Props["searchParams"]) {
 
   const rows: InvoiceRow[] = invoices.map((invoice) => ({
     id: invoice.id,
-    number: invoice.stripeInvoiceId, // Use stripe invoice ID as the number
+    number: invoice.number ?? invoice.stripeInvoiceId,
+    currency: invoice.currency,
+    method: invoice.method,
+    instalment: invoice.instalment,
+    instalments: invoice.instalments,
+    dueAt: invoice.dueAt?.toISOString() ?? null,
+    pdfUrl: invoice.number ? invoice.pdfUrl : null,
     tenantName: invoice.school.name,
     periodStart: invoice.periodStart?.toISOString() || null,
     periodEnd: invoice.periodEnd?.toISOString() || null,
@@ -222,6 +235,9 @@ export async function BillingContent({
         <TabsList>
           <TabsTrigger value="invoices">{t.billing.title}</TabsTrigger>
           <TabsTrigger value="receipts">{t.billing.receipts}</TabsTrigger>
+          <TabsTrigger value="contracts">
+            {t.billing.contracts.tab}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="invoices" className="space-y-4">
@@ -254,6 +270,10 @@ export async function BillingContent({
             lang={lang}
             searchParams={searchParams}
           />
+        </TabsContent>
+
+        <TabsContent value="contracts" className="space-y-4">
+          <ContractsContent dictionary={dictionary} lang={lang} />
         </TabsContent>
       </Tabs>
     </div>
