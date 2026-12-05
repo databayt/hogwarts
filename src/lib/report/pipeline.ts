@@ -27,6 +27,8 @@
  * round-trip stages instead of nine. Every event carries `durationMs`.
  */
 
+import { recordSupportItem, schoolDomainFromHost } from "@/lib/support/inbox"
+
 import { RateLimitError, type ReportAdapter } from "./adapters/adapter"
 import { checkCorroboration, upgradeExisting } from "./corroboration"
 import { findDuplicateOnGitHub } from "./dedup"
@@ -164,12 +166,15 @@ export async function runReportPipeline(
       // Trigger corroboration upgrade check on the existing issue
       maybeUpgradeOnCorroboration(input, adapter, token).catch(() => {}),
     ])
-    await record(run, {
-      input,
-      reporter,
-      outcome: "duplicate-corroborated",
-      issueNumber: dup.issueNumber,
-    })
+    await Promise.all([
+      record(run, {
+        input,
+        reporter,
+        outcome: "duplicate-corroborated",
+        issueNumber: dup.issueNumber,
+      }),
+      toInbox(input, reporter, dup.issueNumber),
+    ])
     return {
       ok: true,
       bucket: "verified-report",
@@ -247,6 +252,7 @@ export async function runReportPipeline(
       issueNumber: issue.issueNumber,
       classification: triage?.classification,
     }),
+    toInbox(input, reporter, issue.issueNumber),
   ])
 
   return {
@@ -258,6 +264,33 @@ export async function runReportPipeline(
 }
 
 // ─── helpers ───────────────────────────────────────────────────────────────
+
+/** Mirror a filed (or matched) report into the support inbox. Never throws. */
+async function toInbox(
+  input: ReportInputParsed,
+  reporter: ReporterContext,
+  issueNumber: number
+): Promise<void> {
+  try {
+    let host = ""
+    try {
+      host = new URL(input.pageUrl).hostname
+    } catch {
+      /* no host, no school */
+    }
+    await recordSupportItem({
+      door: "REPORT",
+      sourceRef: `issue:${issueNumber}`,
+      issueNumber,
+      text: input.description,
+      schoolDomain: schoolDomainFromHost(host),
+      senderRole: reporter.kind === "authenticated" ? reporter.role : null,
+      lang: input.direction === "rtl" ? "ar" : input.direction ? "en" : null,
+    })
+  } catch (err) {
+    console.warn("[report-pipeline] support inbox write failed:", err)
+  }
+}
 
 /**
  * Captcha verdict for this reporter:

@@ -1,0 +1,48 @@
+// Copyright (c) 2025-present databayt
+// Licensed under SSPL-1.0 -- see LICENSE for details
+
+// The support inbox: every feedback door (a filed report, a chatbot answer that
+// failed, a WhatsApp message) writes one SupportItem. The engine Mac pulls and
+// updates them through /api/support/inbox. Writers are idempotent on
+// (door, sourceRef).
+
+enum SupportDoor {
+  REPORT
+  CHATBOT
+  WHATSAPP
+}
+
+enum SupportItemStatus {
+  NEW
+  READ
+  GUIDE
+  CHANGE
+  DONE
+}
+
+model SupportItem {
+  id          String            @id @default(cuid())
+  // Optional: an anonymous report from a marketing page has no school.
+  schoolId    String?
+  door        SupportDoor
+  senderRole  String?
+  lang        String?
+  text        String            @db.Text
+  // [{ kind: "image"|"audio"|"video"|"file", url, mime }]
+  attachments Json              @default("[]")
+  status      SupportItemStatus @default(NEW)
+  caseId      String?
+  issueNumber Int?
+  // "issue:123" | "msg:<messageId>" | "wa:<messageId>"
+  sourceRef   String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+
+  @@unique([door, sourceRef])
+  @@index([status, createdAt])
+  @@index([updatedAt])
+  @@index([schoolId])
+  @@map("support_items")
+}

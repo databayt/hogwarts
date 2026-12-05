@@ -156,6 +156,9 @@ Nothing else needs undoing. No application code was changed for the bridge — t
   is on Vercel nameservers in the free account; `balqalam.com` is on Cloudflare and its records were
   added there. Cloudflare records must stay **grey-clouded** — the orange-cloud proxy blocks Vercel
   certificate issuance.
+- **`SUPPORT_INBOX_TOKEN`** (runtime secret, set once; never written to a file) gates
+  `/api/support/inbox` — the engine Mac pulls and updates support items with
+  `Authorization: Bearer <token>`. Unset means the route answers 503. Read trimmed.
 - **`hogwarts.databayt.org` is taken** by the `twenty` CRM project. Do not use it.
 - **Vercel stores a trailing newline in env values.** Eight production values carried one, including
   `AUTH_SECRET` and `DATABASE_URL`. Trim on the way in — this previously broke kun (PR #97). Because

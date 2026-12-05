@@ -4,6 +4,7 @@ import type { NextRequest } from "next/server"
 
 import { db } from "@/lib/db"
 import { RATE_LIMITS, rateLimit } from "@/lib/rate-limit"
+import { recordSupportItem } from "@/lib/support/inbox"
 import { formatPhoneForWhatsApp } from "@/lib/whatsapp/evolution-client"
 
 export const dynamic = "force-dynamic"
@@ -254,6 +255,33 @@ export async function POST(request: NextRequest) {
               sentAt: new Date(),
             },
           })
+
+          // Support inbox — every inbound message is a candidate item. Media
+          // is referenced, not downloaded (url stays "" unless the payload
+          // carries one). recordSupportItem never throws.
+          if (!isFromMe) {
+            const media = (
+              [
+                ["image", msgData.imageMessage],
+                ["video", msgData.videoMessage],
+                ["audio", msgData.audioMessage],
+                ["file", msgData.documentMessage],
+              ] as const
+            )
+              .filter(([, m]) => !!m)
+              .map(([kind, m]) => ({
+                kind,
+                url: typeof m?.url === "string" ? m.url : "",
+                mime: typeof m?.mimetype === "string" ? m.mimetype : "",
+              }))
+            await recordSupportItem({
+              door: "WHATSAPP",
+              sourceRef: `wa:${key.id}`,
+              schoolId: session.schoolId,
+              text: content || `[${contentType}]`,
+              attachments: media,
+            })
+          }
 
           // Bridge incoming 1:1 messages to in-app conversations. Group
           // (@g.us) traffic is audit-logged above but NOT bridged: in-app

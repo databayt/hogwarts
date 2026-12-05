@@ -188,6 +188,7 @@ model School {
   magazineIssues            MagazineIssue[]
   magazinePages             MagazinePage[]
   magazineReads             MagazineRead[]
+  supportItems              SupportItem[]
   domainRequests            DomainRequest[]
   importBatches             ImportBatch[]
   subscriptions             Subscription[]

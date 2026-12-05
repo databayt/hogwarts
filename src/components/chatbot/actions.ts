@@ -22,7 +22,12 @@ import { getDictionary } from "@/components/internationalization/dictionaries"
 import { forgetVisitor, profileFor } from "./identity"
 import { SUPPORT_TOPICS } from "./support"
 import { resourcesFor } from "./support-media"
-import { listThreads, readThread, STUCK_MS } from "./threads"
+import {
+  listThreads,
+  mirrorToSupportInbox,
+  readThread,
+  STUCK_MS,
+} from "./threads"
 import type { ChatMessage, ChatSummary } from "./type"
 
 const mode = z.enum(["saasMarketing", "schoolSite", "schoolSupport"])
@@ -106,7 +111,8 @@ export async function loadChat(input: {
           : undefined,
         partial: m.partial || stuck || undefined,
         notice: m.partial || stuck ? chatbot.answerCutOff : undefined,
-        feedback: m.feedback === 1 || m.feedback === -1 ? m.feedback : undefined,
+        feedback:
+          m.feedback === 1 || m.feedback === -1 ? m.feedback : undefined,
       }
     }),
   }
@@ -201,6 +207,8 @@ export async function rateMessage(input: {
     where: { id: message.id, schoolId: profile.schoolId },
     data: { feedback: parsed.data.value },
   })
+  if (parsed.data.value === -1)
+    await mirrorToSupportInbox(profile.schoolId, message.threadId, message.id)
   if (parsed.data.value === 1)
     await db.chatbotThread.updateMany({
       where: {

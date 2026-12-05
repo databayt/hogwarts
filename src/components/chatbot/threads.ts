@@ -6,6 +6,7 @@ import type { ChatbotMode } from "@prisma/client"
 import type { ModelMessage } from "ai"
 
 import { db } from "@/lib/db"
+import { recordSupportItem } from "@/lib/support/inbox"
 
 import type { ChatProfile } from "./identity"
 import { clean } from "./prompts"
@@ -195,6 +196,8 @@ export async function finishTurn(opts: {
       where: { id: threadId, schoolId },
       data: { topicSlug: opts.topicSlugs[0] },
     })
+  if (opts.fallbackReason && opts.fallbackReason !== "aborted")
+    await mirrorToSupportInbox(schoolId, threadId, opts.assistantMessageId)
 }
 
 /** The newest chats first, a page at a time — what the sheet lists. */
@@ -260,4 +263,54 @@ export async function readThread(
       },
     },
   })
+}
+
+/**
+ * An answer that failed (or was marked not helpful) becomes a support item —
+ * the question, with the bot's answer after it. Never throws.
+ */
+export async function mirrorToSupportInbox(
+  schoolId: string,
+  threadId: string,
+  assistantMessageId: string
+): Promise<void> {
+  try {
+    const [answer, thread] = await Promise.all([
+      db.chatbotMessage.findFirst({
+        where: { id: assistantMessageId, threadId, schoolId },
+        select: { content: true, createdAt: true },
+      }),
+      db.chatbotThread.findFirst({
+        where: { id: threadId, schoolId },
+        select: {
+          lang: true,
+          profile: { select: { user: { select: { role: true } } } },
+        },
+      }),
+    ])
+    if (!answer) return
+    const question = await db.chatbotMessage.findFirst({
+      where: {
+        threadId,
+        schoolId,
+        role: "USER",
+        createdAt: { lte: answer.createdAt },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { content: true },
+    })
+    if (!question?.content) return
+    await recordSupportItem({
+      door: "CHATBOT",
+      sourceRef: `msg:${assistantMessageId}`,
+      schoolId,
+      lang: thread?.lang ?? null,
+      senderRole: thread?.profile?.user?.role ?? null,
+      text: answer.content
+        ? `${question.content}\n\nanswer: ${answer.content.slice(0, 500)}`
+        : question.content,
+    })
+  } catch (err) {
+    console.error("[support-inbox] chatbot mirror failed:", err)
+  }
 }
