@@ -4,6 +4,9 @@ import {
   computeMetrics,
   conv,
   FIT_MIN_REACHED,
+  instalmentsDue,
+  instalmentTotal,
+  sumCollected,
   priceSAR,
   probabilities,
   rankBottlenecks,
@@ -112,5 +115,87 @@ describe("computeMetrics", () => {
     expect(priceSAR(null)).toBe(6000)
     expect(priceSAR(100)).toBe(6000)
     expect(priceSAR(500)).toBe(12000)
+  })
+})
+
+describe("money (#570)", () => {
+  const sched = (over = {}) => ({
+    companyId: "s1",
+    currency: "SAR",
+    instalments: [
+      { due: "2026-12-12", amount: 1500, paidAt: null },
+      { due: "2027-01-12", amount: 1500, paidAt: null },
+    ],
+    ...over,
+  })
+
+  it("sumCollected is 0 with nothing recorded", () => {
+    expect(sumCollected({})).toBe(0)
+  })
+  it("never double counts one payment seen by several sources", () => {
+    expect(
+      sumCollected({
+        ledgerPaid: [{ companyId: "s1", amount: 1500 }],
+        payments: [{ companyId: "s1", amount: 1500, at: "x" }],
+        instalments: [
+          sched({ instalments: [{ due: "2026-12-12", amount: 1500, paidAt: "x" }] }),
+        ],
+      })
+    ).toBe(1500)
+  })
+  it("adds schools and several payments of one school; ignores junk and non-SAR", () => {
+    expect(
+      sumCollected({
+        payments: [
+          { companyId: "s1", amount: 1500, at: "x" },
+          { companyId: "s1", amount: 1500, at: "y" },
+          { companyId: "s2", amount: 6000, at: "z" },
+          { companyId: "s3", amount: NaN, at: "z" },
+        ],
+        instalments: [
+          sched({ companyId: "s4", currency: "SDG", instalments: [{ due: "2026-12-01", amount: 9, paidAt: "x" }] }),
+        ],
+      })
+    ).toBe(9000)
+  })
+  it("a hand-edited paidAt still counts", () => {
+    expect(
+      sumCollected({
+        instalments: [
+          sched({ instalments: [{ due: "2026-12-01", amount: 1500, paidAt: "2026-12-02" }] }),
+        ],
+      })
+    ).toBe(1500)
+  })
+  it("instalmentTotal sums a SAR schedule", () => {
+    expect(instalmentTotal(sched())).toBe(3000)
+    expect(instalmentTotal(sched({ currency: "USD" }))).toBe(0)
+  })
+
+  const asOf = "2026-12-10T08:00:00Z"
+  it("lists late and due-within-7-days unpaid instalments, one per school", () => {
+    const due = instalmentsDue(
+      [
+        sched({ instalments: [
+          { due: "2026-12-01", amount: 1500, paidAt: null },
+          { due: "2026-12-12", amount: 1500, paidAt: null },
+        ] }),
+        sched({ companyId: "s2" }), // 12-12: in window
+        sched({ companyId: "s3", instalments: [{ due: "2026-12-30", amount: 1, paidAt: null }] }),
+        sched({ companyId: "s4", instalments: [{ due: "2026-12-01", amount: 1, paidAt: "2026-12-02" }] }),
+      ],
+      asOf
+    )
+    expect(due.map((d) => [d.companyId, d.late])).toEqual([
+      ["s1", true],
+      ["s2", false],
+    ])
+    expect(due[0]).toMatchObject({ due: "2026-12-01", amount: 1500 })
+  })
+  it("treats day 7 as inside and day 8 as outside", () => {
+    const one = (due: string) =>
+      instalmentsDue([sched({ instalments: [{ due, amount: 1, paidAt: null }] })], asOf)
+    expect(one("2026-12-17")).toHaveLength(1)
+    expect(one("2026-12-18")).toHaveLength(0)
   })
 })

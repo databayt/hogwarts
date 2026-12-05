@@ -8,6 +8,15 @@
  *                                            school contacts + reply texts,
  *                                            and this repo is public)
  *   scripts/crm/.data/funnel-loop/           loop state (last inbox read, …)
+ *   scripts/crm/.data/instalments.json       per-school payment schedule (GITIGNORED,
+ *                                            hand-entered once a price is decided)
+ *   scripts/crm/.data/payments.json          banked payments from `log --kind=paid
+ *                                            --amount` (GITIGNORED)
+ *
+ * instalments.json shape (example only — no real data is committed):
+ *   { "schools": [ { "companyId": "<twenty uuid>", "currency": "SAR",
+ *       "instalments": [ { "due": "2027-01-31", "amount": 1500, "paidAt": null } ] } ] }
+ * A missing or broken file reads as "no instalments" — never a crash.
  */
 import {
   existsSync,
@@ -18,6 +27,11 @@ import {
 } from "node:fs"
 import { join } from "node:path"
 
+import type {
+  Instalment,
+  Payment,
+  SchoolInstalments,
+} from "@/lib/funnel/metrics"
 import type { Proposal, RenderEnv } from "@/lib/funnel/proposal"
 import type {
   LedgerEvent,
@@ -192,4 +206,82 @@ export function findProposalWave(companyId: string): string | null {
     .filter((p) => p.rows.some((r) => r.companyId === companyId))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   return hits.length ? hits[hits.length - 1].wave : null
+}
+
+// ── Instalments + payments (#570) ────────────────────────────────────────────
+
+export const INSTALMENTS_FILE = join(ROOT, "scripts/crm/.data/instalments.json")
+export const PAYMENTS_FILE = join(ROOT, "scripts/crm/.data/payments.json")
+
+const readJson = (f: string): unknown => {
+  try {
+    return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null
+  } catch {
+    return null // broken file = no data, never a crash
+  }
+}
+
+/** Every school's schedule; malformed schools and instalments are skipped. */
+export function loadInstalments(): SchoolInstalments[] {
+  const doc = readJson(INSTALMENTS_FILE) as { schools?: unknown } | null
+  if (!doc || !Array.isArray(doc.schools)) return []
+  const out: SchoolInstalments[] = []
+  for (const s of doc.schools as Record<string, unknown>[]) {
+    if (!s || typeof s.companyId !== "string" || !Array.isArray(s.instalments))
+      continue
+    const instalments = (s.instalments as Record<string, unknown>[])
+      .filter(
+        (i) =>
+          i &&
+          typeof i.due === "string" &&
+          typeof i.amount === "number" &&
+          Number.isFinite(i.amount)
+      )
+      .map(
+        (i): Instalment => ({
+          due: i.due as string,
+          amount: i.amount as number,
+          paidAt: typeof i.paidAt === "string" ? i.paidAt : null,
+        })
+      )
+    out.push({
+      companyId: s.companyId,
+      currency: typeof s.currency === "string" ? s.currency : "SAR",
+      instalments,
+    })
+  }
+  return out
+}
+
+/** Stamp `paidAt` on the school's earliest unpaid instalment. False when the
+ * school (or an unpaid instalment) is not in the file — nothing is created. */
+export function markInstalmentPaid(companyId: string, paidAt: string): boolean {
+  const doc = readJson(INSTALMENTS_FILE) as {
+    schools?: { companyId?: string; instalments?: Instalment[] }[]
+  } | null
+  const school = doc?.schools?.find((s) => s.companyId === companyId)
+  const next = (school?.instalments ?? [])
+    .filter((i) => !i.paidAt)
+    .sort((a, b) => String(a.due).localeCompare(String(b.due)))[0]
+  if (!doc || !next) return false
+  next.paidAt = paidAt
+  writeFileSync(INSTALMENTS_FILE, JSON.stringify(doc, null, 2) + "\n")
+  return true
+}
+
+export function loadPayments(): Payment[] {
+  const doc = readJson(PAYMENTS_FILE) as { payments?: unknown } | null
+  if (!doc || !Array.isArray(doc.payments)) return []
+  return (doc.payments as Payment[]).filter(
+    (p) =>
+      p && typeof p.companyId === "string" && typeof p.amount === "number" && typeof p.at === "string"
+  )
+}
+
+export function appendPayment(p: Payment): void {
+  mkdirSync(join(ROOT, "scripts/crm/.data"), { recursive: true })
+  writeFileSync(
+    PAYMENTS_FILE,
+    JSON.stringify({ payments: [...loadPayments(), p] }, null, 2) + "\n"
+  )
 }

@@ -9,17 +9,19 @@
  *   stall    reached, silent past the stall clock (from sales-metrics.json)
  *   warm     past CONTACTED in Twenty but in NO wave ledger — warm schools are
  *            worked by people, never messaged by the loop
- *   payment  (omitted: no instalment data exists yet — nothing is guessed)
+ *   payment  an instalment (scripts/crm/.data/instalments.json) late or due within
+ *            7 days and unpaid; late ranks above reply. No file = no rows.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
 import { stopReason } from "@/lib/funnel/followup"
+import { instalmentsDue } from "@/lib/funnel/metrics"
 
 import { twentyClient } from "../crm/twenty-rest"
 import { loadEnv } from "./lib"
-import { loadAllLedgers } from "./store"
+import { loadAllLedgers, loadInstalments } from "./store"
 
 loadEnv()
 
@@ -50,6 +52,23 @@ async function main() {
     if (seen.has(`${r.kind}:${r.companyId}`)) return
     seen.add(`${r.kind}:${r.companyId}`)
     rows.push(r)
+  }
+
+  // Money first: a late instalment outranks a reply (priority 0 < 1).
+  for (const d of instalmentsDue(loadInstalments(), new Date().toISOString())) {
+    const amt = `${d.amount.toLocaleString("en-US")} ${d.currency}`
+    push({
+      kind: "payment",
+      companyId: d.companyId,
+      stage: d.late ? "late" : "due",
+      why_en: d.late
+        ? `Instalment of ${amt} was due ${d.due} — collect it`
+        : `Instalment of ${amt} is due ${d.due}`,
+      why_ar: d.late
+        ? `دفعة ${amt} استُحقت في ${d.due} — حصّلوها`
+        : `دفعة ${amt} تستحق في ${d.due}`,
+      priority: d.late ? 0 : 2,
+    })
   }
 
   for (const l of real)
@@ -129,7 +148,7 @@ async function main() {
     (a, r) => ((a[r.kind] = (a[r.kind] ?? 0) + 1), a),
     {}
   )
-  console.log(`today: ${rows.length} rows ${JSON.stringify(by)} (payment: no instalment data) → ${file}`)
+  console.log(`today: ${rows.length} rows ${JSON.stringify(by)} → ${file}`)
 }
 
 main().then(

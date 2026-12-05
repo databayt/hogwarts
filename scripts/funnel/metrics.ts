@@ -12,11 +12,20 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { computeMetrics, type SchoolRecord } from "@/lib/funnel/metrics"
+import {
+  computeMetrics,
+  sumCollected,
+  type SchoolRecord,
+} from "@/lib/funnel/metrics"
 
 import { twentyClient } from "../crm/twenty-rest"
 import { GATES_FILE, loadEnv } from "./lib"
-import { loadAllLedgers, loadVariants } from "./store"
+import {
+  loadAllLedgers,
+  loadInstalments,
+  loadPayments,
+  loadVariants,
+} from "./store"
 
 loadEnv()
 
@@ -63,6 +72,23 @@ async function main() {
       if (!prev || prev.at <= r.at) latest.set(r.companyId, rec)
     }
 
+  const instalments = loadInstalments()
+  const ledgerPaid = ledgers.flatMap((l) =>
+    l.rows.flatMap((r) =>
+      r.events
+        .filter((e) => e.kind === "paid")
+        .map((e) => ({
+          companyId: r.companyId,
+          amount: Number((e as { amount?: number }).amount),
+        }))
+    )
+  )
+  const collectedSAR = sumCollected({
+    ledgerPaid,
+    payments: loadPayments(),
+    instalments,
+  })
+
   const asOf = new Date().toISOString()
   const m = computeMetrics({
     asOf,
@@ -72,7 +98,7 @@ async function main() {
       active: v.active,
     })),
     schools: [...latest.values()],
-    collectedSAR: 0, // no payment source is wired yet — stays 0, never guessed
+    collectedSAR,
   })
 
   const gatesPath = join(process.cwd(), GATES_FILE)
@@ -84,10 +110,11 @@ async function main() {
       gatesAsOf,
       waves: ledgers.map((l) => ({ wave: l.wave, rows: l.rows.length })),
       twenty,
+      instalmentSchools: instalments.length,
     },
     ...m,
     notes: [
-      "collectedSAR is 0: no payment source is wired; pipeline uses labelled priors until 30 schools are reached.",
+      "collectedSAR = recorded payments only (paid events with --amount, payments.json, instalments with paidAt; per school the largest of the three, never summed); 0 when none are recorded, never guessed. Pipeline uses labelled priors until 30 schools are reached.",
       "quoted = stage PILOT; tenant = stage DEMO (no quote or tenant event is recorded elsewhere).",
     ],
   }

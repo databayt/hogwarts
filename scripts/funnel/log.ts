@@ -3,7 +3,7 @@
  * The Machine app calls this; its output is ONE JSON line, nothing else.
  *
  *   tsx scripts/funnel/log.ts --company=<id> --kind=<sent|replied|paid|note>
- *        [--by=<login>] [--note=<text>] [--wave=<w>] [--touch=<n>] [--dry-run]
+ *        [--by=<login>] [--note=<text>] [--amount=<SAR>] [--wave=<w>] [--touch=<n>] [--dry-run]
  *
  *   sent     the person sent a touch (the wa.me link, a drafted touch 3+):
  *            ledger `sent` event (starts the next follow-up gap), Twenty
@@ -12,7 +12,12 @@
  *   replied  stops the follow-up clock (ledger `replied`), stage → WARM if it
  *            was before WARM (stage ALONE first, outreachStatus REPLIED second
  *            — the WARM applier ignores a combined change as the workflow's echo)
- *   paid     ledger `paid`, stage → PAID
+ *   paid     ledger `paid`, stage → PAID. Optional --amount=<SAR>: recorded on
+ *            the paid event (when the school is in a wave), appended to
+ *            payments.json (so a school outside any wave still counts as
+ *            collected), and stamped as paidAt on the school's earliest unpaid
+ *            instalment when instalments.json lists it. metrics.ts takes the
+ *            largest of those per school, so one payment is never counted twice.
  *   note     a Twenty Note linked to the company (the text lives only there;
  *            the ledger records that a note exists, never its words)
  *
@@ -29,7 +34,13 @@ import type { EventKind, LedgerEvent } from "@/lib/funnel/waves"
 
 import { twentyClient } from "../crm/twenty-rest"
 import { argv, flag, loadEnv } from "./lib"
-import { addEvent, findWave, loadLedger } from "./store"
+import {
+  addEvent,
+  appendPayment,
+  findWave,
+  loadLedger,
+  markInstalmentPaid,
+} from "./store"
 
 const KINDS = ["sent", "replied", "paid", "note"] as const
 type Kind = (typeof KINDS)[number]
@@ -51,6 +62,11 @@ async function main() {
   const touchArg = argv("touch")
   if (touchArg && !/^[1-9]\d*$/.test(touchArg))
     throw new Error("--touch must be a positive integer")
+  const amountArg = argv("amount")
+  if (amountArg && kind !== "paid") throw new Error("--amount only goes with --kind=paid")
+  if (amountArg && !(Number(amountArg) > 0 && Number.isFinite(Number(amountArg))))
+    throw new Error("--amount must be a positive number")
+  const amount = amountArg ? Number(amountArg) : undefined
   if (kind === "note" && !note) throw new Error("--kind=note needs --note=<text>")
 
   const wave = argv("wave") || findWave(id)
@@ -79,6 +95,9 @@ async function main() {
     if (BEFORE_WARM.has(stage)) next = "WARM"
   } else if (kind === "paid") {
     if (stage !== "PAID") next = "PAID"
+    // addEvent keeps ONE event per (kind, touch): number each paid event so a
+    // second instalment is not dropped as a duplicate.
+    if (amount && row) touch = row.events.filter((e) => e.kind === "paid").length + 1
   }
 
   if (!DRY) {
@@ -87,7 +106,8 @@ async function main() {
       kind: kind as EventKind,
       ...(touch ? { touch } : {}),
       ...(by ? { by } : {}),
-    }
+      ...(amount ? { amount } : {}),
+    } as LedgerEvent
     if (wave && row && kind !== "note") addEvent(wave, id, ev)
 
     if (kind === "sent") {
@@ -109,6 +129,10 @@ async function main() {
       await t.rest("PATCH", `companies/${id}`, { outreachStatus: "REPLIED" })
     } else if (kind === "paid") {
       if (next) await t.rest("PATCH", `companies/${id}`, { stage: next })
+      if (amount) {
+        appendPayment({ companyId: id, amount, at: ev.at, ...(by ? { by } : {}) })
+        markInstalmentPaid(id, ev.at)
+      }
     } else {
       const n = (await t.rest("POST", "notes", {
         title: by ? `Note by ${by}` : "Note",

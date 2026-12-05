@@ -154,7 +154,7 @@ export interface MetricsInput {
   asOf: string
   schools: SchoolRecord[]
   variants: { id: string; lane: Lane; active: boolean }[]
-  /** Money actually banked — no payment source exists yet, so callers pass 0. */
+  /** Money actually banked, from `sumCollected` (recorded payments only). */
   collectedSAR?: number
 }
 
@@ -393,3 +393,104 @@ export function computeMetrics(input: MetricsInput) {
 }
 
 export type SalesMetrics = ReturnType<typeof computeMetrics>
+
+// ── Money: instalments and collected ─────────────────────────────────────────
+
+/** One scheduled payment. `paidAt` null = unpaid. */
+export interface Instalment {
+  due: string // YYYY-MM-DD
+  amount: number
+  paidAt: string | null
+}
+/** One school's schedule (scripts/crm/.data/instalments.json). */
+export interface SchoolInstalments {
+  companyId: string
+  currency: string
+  instalments: Instalment[]
+}
+/** A banked payment, SAR (scripts/crm/.data/payments.json — written by
+ * `log.ts --kind=paid --amount=<n>`; the home of payments from schools that
+ * sit in no wave ledger). */
+export interface Payment {
+  companyId: string
+  amount: number
+  at: string
+  by?: string
+}
+
+const isSar = (s: SchoolInstalments) => (s.currency || "SAR") === "SAR"
+const pos = (n: unknown): n is number =>
+  typeof n === "number" && Number.isFinite(n) && n > 0
+
+/**
+ * Money actually banked, SAR. One source of truth per school, no double count:
+ * the same payment can sit in three places (a `paid` ledger event with an
+ * amount, a payments.json row, an instalment's `paidAt`) because `log.ts
+ * --kind=paid` writes all that apply. So each school contributes the LARGEST of
+ * its three sums — never their total — and a hand-edited `paidAt` still counts.
+ * Non-SAR schedules are ignored (no conversion is guessed).
+ */
+export function sumCollected(src: {
+  ledgerPaid?: { companyId: string; amount: number }[]
+  payments?: Payment[]
+  instalments?: SchoolInstalments[]
+}): number {
+  const per = new Map<string, [number, number, number]>()
+  const slot = (id: string) => {
+    let v = per.get(id)
+    if (!v) per.set(id, (v = [0, 0, 0]))
+    return v
+  }
+  for (const p of src.ledgerPaid ?? []) if (pos(p.amount)) slot(p.companyId)[0] += p.amount
+  for (const p of src.payments ?? []) if (pos(p.amount)) slot(p.companyId)[1] += p.amount
+  for (const s of src.instalments ?? [])
+    if (isSar(s))
+      for (const i of s.instalments)
+        if (i.paidAt && pos(i.amount)) slot(s.companyId)[2] += i.amount
+  let total = 0
+  for (const v of per.values()) total += Math.max(...v)
+  return total
+}
+
+/** Total of a school's SAR schedule (the quote fallback when Twenty has none). */
+export function instalmentTotal(s: SchoolInstalments): number {
+  return isSar(s)
+    ? s.instalments.reduce((a, i) => a + (pos(i.amount) ? i.amount : 0), 0)
+    : 0
+}
+
+export interface DueInstalment {
+  companyId: string
+  amount: number
+  currency: string
+  due: string
+  late: boolean
+}
+
+/** Per school, the earliest unpaid instalment that is late or due within
+ * `windowDays` of `asOf` (dates compare as UTC days). */
+export function instalmentsDue(
+  schools: SchoolInstalments[],
+  asOf: string,
+  windowDays = 7
+): DueInstalment[] {
+  const today = asOf.slice(0, 10)
+  const limit = new Date(new Date(today).getTime() + windowDays * 864e5)
+    .toISOString()
+    .slice(0, 10)
+  const out: DueInstalment[] = []
+  for (const s of schools) {
+    const next = s.instalments
+      .filter((i) => !i.paidAt && pos(i.amount) && /^\d{4}-\d{2}-\d{2}$/.test(i.due))
+      .sort((a, b) => a.due.localeCompare(b.due))[0]
+    if (next && next.due <= limit)
+      out.push({
+        companyId: s.companyId,
+        amount: next.amount,
+        currency: s.currency || "SAR",
+        due: next.due,
+        late: next.due < today,
+      })
+  }
+  return out
+}
