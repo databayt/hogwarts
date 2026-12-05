@@ -1,7 +1,8 @@
 /**
- * Replies to wave emails → the gate. Reads the reply-to mailbox (hotmail,
- * through Mail.app — the same account the kun jobs loop reads; both only
- * READ, neither moves or marks a message), matches each message to a school
+ * Replies to wave emails → the gate. Reads the reply-to mailbox — sales@
+ * over IMAP by default (Keychain password; read-only, BODY.PEEK), or the old
+ * hotmail through Mail.app with --source=mail-app; both only READ, neither
+ * moves or marks a message — matches each message to a school
  * the wave ledgers say we emailed, classifies it, and acts:
  *
  *   reply       ledger `replied` · Twenty stage → WARM (ALONE, first) then
@@ -18,6 +19,11 @@
  *   pnpm crm:funnel-inbox                 dry: classify + print, change nothing
  *   pnpm crm:funnel-inbox --apply         act (loop.sh runs this)
  *   pnpm crm:funnel-inbox --hours=72      look further back
+ *   pnpm crm:funnel-inbox --source=mail-app --mailbox=<old address>
+ *                                         the Mail.app fallback for the old mailbox
+ *
+ * No Keychain password for sales@ → one clear line and exit 0 (loop.sh never
+ * fails on it). Replies are NEVER answered here: any reply goes to a person.
  *
  * WhatsApp replies land on a phone, not here: for that lane the human drags
  * the school to WARM in Twenty, which is the same applier path.
@@ -33,24 +39,25 @@ import {
 } from "@/lib/funnel/reply"
 
 import { twentyClient } from "../crm/twenty-rest"
+import { readImap, type Mail } from "./imap-read"
 import { argv, flag, loadEnv } from "./lib"
+import {
+  defaultMailbox,
+  isSalesMailbox,
+  keychainPassword,
+  NOT_CONNECTED,
+} from "./mailbox"
 import { postCard } from "./notify"
 import { addEvent, loadAllLedgers, readState, writeState } from "./store"
 
 loadEnv()
 
 const APPLY = flag("apply")
-const MAILBOX = argv("mailbox", (process.env.FUNNEL_MAILBOX ?? "").trim())
+const MAILBOX = argv("mailbox", defaultMailbox())
+const SOURCE = argv("source", isSalesMailbox(MAILBOX) ? "imap" : "mail-app")
 const BEFORE_WARM = new Set(["COLD", "PROSPECT", "SHORTLISTED", "CONTACTED"])
 
-interface Mail {
-  from: string
-  subject: string
-  date: string
-  body: string
-}
-
-function readMail(hours: number): Mail[] | string {
+function readMailApp(hours: number): Mail[] | string {
   const res = spawnSync(
     "osascript",
     ["scripts/funnel/mail-read.applescript", MAILBOX, String(hours)],
@@ -69,12 +76,15 @@ function readMail(hours: number): Mail[] | string {
     }))
 }
 
-/** Mail.app prints "2026-9-28 10:33:04" (or with AM/PM); fall back to now. */
+/** IMAP gives ISO-8601; Mail.app prints "2026-9-28 10:33:04" (or with AM/PM); fall back to now. */
 function receivedAt(d: string): Date {
   const m = d.match(
     /^(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i
   )
-  if (!m) return new Date()
+  if (!m) {
+    const iso = new Date(d)
+    return Number.isNaN(iso.getTime()) ? new Date() : iso
+  }
   let h = Number(m[4])
   if (m[7]?.toUpperCase() === "PM" && h < 12) h += 12
   if (m[7]?.toUpperCase() === "AM" && h === 12) h = 0
@@ -89,6 +99,12 @@ function receivedAt(d: string): Date {
 }
 
 async function main() {
+  // No password → say so once and exit 0, before anything else (loop.sh).
+  const imapPass = SOURCE === "imap" ? keychainPassword(MAILBOX) : ""
+  if (SOURCE === "imap" && !imapPass) {
+    console.log(NOT_CONNECTED)
+    return
+  }
   const state = readState<{ last?: string; seen: string[] }>("inbox", {
     seen: [],
   })
@@ -120,7 +136,20 @@ async function main() {
     return
   }
 
-  const mail = readMail(hours)
+  let mail: Mail[] | string
+  if (SOURCE === "imap") {
+    try {
+      mail = await readImap(hours, imapPass, MAILBOX)
+    } catch (e) {
+      mail = e instanceof Error ? e.message : String(e)
+    }
+  } else if (SOURCE === "mail-app") {
+    mail = readMailApp(hours)
+  } else {
+    console.log(`unknown --source=${SOURCE} (imap | mail-app)`)
+    process.exitCode = 1
+    return
+  }
   if (typeof mail === "string") {
     console.log(`inbox NOT read (${MAILBOX}): ${mail}`)
     process.exitCode = 1
@@ -169,7 +198,7 @@ async function main() {
         })
       }
       postCard(
-        `💬 *${target.name}* replied (wave ${target.wave}) — ${BEFORE_WARM.has(stage) ? "moved to *WARM*" : `already at ${stage}, stage untouched`}\n📧 ${senderAddress(m.from)} — "${m.subject}"\n> ${fresh}\n\nAnswer from hotmail within the day. The deck: https://balqalam.com/decks/balqalam.pdf\n${link}`,
+        `💬 *${target.name}* replied (wave ${target.wave}) — ${BEFORE_WARM.has(stage) ? "moved to *WARM*" : `already at ${stage}, stage untouched`}\n📧 ${senderAddress(m.from)} — "${m.subject}"\n> ${fresh}\n\nAnswer from ${MAILBOX} within the day. The deck: https://balqalam.com/decks/balqalam.pdf\n${link}`,
         "Funnel · reply"
       )
     } else if (kind === "opt_out") {

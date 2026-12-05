@@ -70,6 +70,7 @@ import {
 
 import { twentyClient, type TwentyClient } from "../crm/twenty-rest"
 import { argv, DECK_URL, emailOf, flag, loadEnv, waLink } from "./lib"
+import { defaultMailbox } from "./mailbox"
 import { runFollowups } from "./followups"
 import {
   buildApprovedQueue,
@@ -80,6 +81,7 @@ import {
 } from "./queue"
 import {
   fromFor as fromForBase,
+  resolveTransport,
   sendEmailTouch,
   WORKFLOW_NAME,
   workflowIsActive,
@@ -101,7 +103,7 @@ const LANE = argv("lane") // whatsapp | email | '' (dry shows both)
 const SEGMENT = argv("segment")
 const LIMIT = parseInt(argv("limit", "0"), 10) || 0
 // The mailbox inbox.ts reads — from the central .env, never hardcoded (public repo).
-const REPLY_TO = argv("reply-to", (process.env.FUNNEL_MAILBOX ?? "").trim())
+const REPLY_TO = argv("reply-to", defaultMailbox())
 const WAVE = argv("wave")
 const ONLY_ID = argv("id")
 // TEST: every message is rendered "to" this one number and NOTHING is written —
@@ -239,7 +241,9 @@ async function main() {
   if (!APPLY) {
     for (const lane of ["whatsapp", "email"] as const) {
       const batch = laneQueue(lane).slice(0, LIMIT || 10)
-      console.log(`  ${lane} — next ${batch.length} (dry):`)
+      console.log(
+        `  ${lane} — next ${batch.length} (dry)${lane === "email" ? ` · transport ${resolveTransport()} · from ${fromFor("ar")} · replies → ${REPLY_TO}` : ""}:`
+      )
       for (const r of batch)
         console.log(
           `    [${r.seg}] ${r.name.slice(0, 48)} → ${r.to}  (${pick(r).v.id}${WAVE ? (() => { const g = gate(r); return g.ok ? ", approved" : `, would REFUSE: ${g.why}` })() : ""})`
@@ -336,10 +340,14 @@ async function main() {
           outreachMessage: m.text,
         })
         console.log(
-          `    ✓ [${r.seg}] ${r.name.slice(0, 48)} → ${r.to}  (${m.v.id}, resend ${id})`
+          `    ✓ [${r.seg}] ${r.name.slice(0, 48)} → ${r.to}  (${m.v.id}, ${resolveTransport()} ${id})`
         )
         done.push(r.id)
-        rows.push({ ...ledgerRow(r, m.v.id, "sent"), resendId: id })
+        rows.push({
+          ...ledgerRow(r, m.v.id, "sent"),
+          // delivery.ts reads Resend by this id; an SMTP message-id is not one.
+          ...(id.startsWith("<") ? {} : { resendId: id }),
+        })
       } catch (e) {
         await t
           .rest("PATCH", `companies/${r.id}`, { outreachStatus: "FAILED" })

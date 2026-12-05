@@ -40,7 +40,8 @@ import {
 
 import { twentyClient } from "../crm/twenty-rest"
 import { argv, DECK_URL, flag, loadEnv, waLink } from "./lib"
-import { fromFor, sendEmailTouch, workflowIsActive } from "./send"
+import { defaultMailbox } from "./mailbox"
+import { fromFor, resolveTransport, sendEmailTouch, workflowIsActive } from "./send"
 import {
   addEvent,
   loadAllLedgers,
@@ -66,7 +67,7 @@ export async function runFollowups(): Promise<void> {
   const TEST_TO = argv("test")
   const WAVE = argv("wave")
   const LANE = argv("lane")
-  const REPLY_TO = argv("reply-to", (process.env.FUNNEL_MAILBOX ?? "").trim())
+  const REPLY_TO = argv("reply-to", defaultMailbox())
   const CAP =
     parseInt(argv("limit", ""), 10) ||
     parseInt(process.env.FUNNEL_DAILY_CAP ?? "", 10) ||
@@ -232,7 +233,7 @@ export async function runFollowups(): Promise<void> {
           outreachStatus: "SENT",
           lastOutreachAt: now.toISOString(),
         })
-        console.log(`    ✓ [${wave}] ${row.companyId} ${g.variant.id} (resend ${id})`)
+        console.log(`    ✓ [${wave}] ${row.companyId} ${g.variant.id} (${resolveTransport()} ${id})`)
       } else {
         if (!waOk) throw new Error(`workflow "School shortlisted → outreach" has no ACTIVE version`)
         await t.rest("PATCH", `companies/${row.companyId}`, {
