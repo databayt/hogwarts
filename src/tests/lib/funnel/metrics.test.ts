@@ -118,6 +118,67 @@ describe("computeMetrics", () => {
   })
 })
 
+const worked = (id: string, stage: string, over: Partial<SchoolRecord> = {}) =>
+  rec(id, {
+    source: "worked",
+    status: "queued",
+    sentAt: "",
+    events: [],
+    stage,
+    outreachStatus: null,
+    lastOutreachAt: "2026-12-01T00:00:00Z",
+    ...over,
+  })
+
+describe("worked deals (#571)", () => {
+  const asOf = "2026-12-10T00:00:00Z"
+  const input = (schools: SchoolRecord[]) => ({
+    asOf,
+    variants: [{ id: "email-ar@2", lane: "email" as const, active: true }],
+    schools,
+  })
+  const base = [
+    rec("a"),
+    rec("b", { events: [{ at: "2026-12-02T00:00:00Z", kind: "replied" }] }),
+  ]
+  const extra = [
+    worked("w1", "WARM"),
+    worked("w2", "DISCOVERY"),
+    worked("w3", "TRIAL"),
+  ]
+
+  it("counts them at their stage gates", () => {
+    const c = Object.fromEntries(
+      computeMetrics(input([...base, ...extra])).stages.map((s) => [s.id, s.count])
+    )
+    expect(c.qualified).toBe(2) // DISCOVERY + TRIAL
+    expect(c.trial).toBe(1)
+    expect(c.replied).toBe(4) // 1 wave reply + 3 worked at WARM or beyond
+  })
+
+  it("leaves the wave rates, variants and stalls untouched", () => {
+    const a = computeMetrics(input(base))
+    const b = computeMetrics(input([...base, ...extra]))
+    const conv = (m: typeof a, id: string) => m.stages.find((s) => s.id === id)!.conv
+    expect(conv(b, "delivered")).toEqual(conv(a, "delivered"))
+    expect(conv(b, "replied")).toEqual(conv(a, "replied"))
+    expect(b.variants).toEqual(a.variants)
+    expect(b.segments).toEqual(a.segments)
+    expect(b.stall.map((s) => s.companyId)).toEqual(a.stall.map((s) => s.companyId))
+  })
+
+  it("quotedSAR: a recorded quote wins, PILOT's formula price is the fallback", () => {
+    const m = computeMetrics(
+      input([
+        worked("p1", "PILOT", { quoteSAR: 9000 }),
+        worked("p2", "PILOT"),
+        worked("t1", "TRIAL", { quoteSAR: 50000 }), // not quoted yet
+      ])
+    )
+    expect(m.cash.quotedSAR).toBe(9000 + 6000)
+  })
+})
+
 describe("money (#570)", () => {
   const sched = (over = {}) => ({
     companyId: "s1",

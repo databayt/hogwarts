@@ -7,13 +7,17 @@
  * live Twenty stage (qualified … paid), hands plain records to the pure math in
  * src/lib/funnel/metrics.ts, writes ids and numbers only. Read-only against
  * Twenty; zero tokens; safe to run every 30 minutes (loop.sh does).
- * Test waves (e2e-*) are excluded: they are plumbing checks, not sales.
+ * Schools people work (Twenty stage past CONTACTED, in no wave ledger) join as
+ * `source: "worked"` records: they count at their stage gates, never in the
+ * wave rates (#571). Money: collectedSAR = recorded payments only (#570) — see
+ * `sumCollected`. Test waves (e2e-*) are excluded: they are plumbing checks, not sales.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import {
   computeMetrics,
+  instalmentTotal,
   sumCollected,
   type SchoolRecord,
 } from "@/lib/funnel/metrics"
@@ -36,6 +40,9 @@ interface TwentyCompany {
   studentCount?: number | null
   lastOutreachAt?: string | null
 }
+// Twenty has no quote/deal-amount field on companies (checked 2026-12-05), so a
+// recorded quote = the school's instalments.json total; PILOT stays the fallback.
+const WORKED_STAGES = ["WARM", "DISCOVERY", "DEMO", "TRIAL", "PILOT", "PAID"]
 
 async function main() {
   const ledgers = loadAllLedgers().filter((l) => !l.wave.startsWith("e2e"))
@@ -73,6 +80,40 @@ async function main() {
     }
 
   const instalments = loadInstalments()
+  const quoteOf = new Map(
+    instalments.map((s) => [s.companyId, instalmentTotal(s)] as const)
+  )
+  for (const rec of latest.values()) rec.quoteSAR = quoteOf.get(rec.companyId) || null
+
+  // Worked deals: past CONTACTED in Twenty, in no wave ledger (e2e included —
+  // those rows were plumbing, but the school is real).
+  const inAnyLedger = new Set(
+    loadAllLedgers().flatMap((l) => l.rows.map((r) => r.companyId))
+  )
+  let worked = 0
+  for (const c of byId.values()) {
+    const st = (c.stage ?? "").toUpperCase()
+    if (!WORKED_STAGES.includes(st) || latest.has(c.id) || inAnyLedger.has(c.id))
+      continue
+    latest.set(c.id, {
+      companyId: c.id,
+      lane: "email",
+      seg: "worked",
+      variantId: "",
+      status: "queued",
+      sentAt: "",
+      at: "",
+      events: [],
+      stage: c.stage ?? null,
+      outreachStatus: c.outreachStatus ?? null,
+      studentCount: c.studentCount ?? null,
+      lastOutreachAt: c.lastOutreachAt ?? null,
+      source: "worked",
+      quoteSAR: quoteOf.get(c.id) || null,
+    })
+    worked++
+  }
+
   const ledgerPaid = ledgers.flatMap((l) =>
     l.rows.flatMap((r) =>
       r.events
@@ -110,12 +151,13 @@ async function main() {
       gatesAsOf,
       waves: ledgers.map((l) => ({ wave: l.wave, rows: l.rows.length })),
       twenty,
+      workedDeals: worked,
       instalmentSchools: instalments.length,
     },
     ...m,
     notes: [
-      "collectedSAR = recorded payments only (paid events with --amount, payments.json, instalments with paidAt; per school the largest of the three, never summed); 0 when none are recorded, never guessed. Pipeline uses labelled priors until 30 schools are reached.",
-      "quoted = stage PILOT; tenant = stage DEMO (no quote or tenant event is recorded elsewhere).",
+      "collectedSAR = recorded payments only (paid events with --amount, payments.json, instalments with paidAt; per school the largest of the three, never summed); 0 when none are recorded, never guessed. Pipeline uses labelled priors until 30 wave schools are reached.",
+      "quoted = stage PILOT (priced at the school's instalments.json total when it has one); tenant = stage DEMO. worked = Twenty schools past CONTACTED outside any wave: counted at their gates, excluded from the reached/delivered/replied rates.",
     ],
   }
   const dir = join(process.cwd(), "scripts/crm/.data")

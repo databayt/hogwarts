@@ -148,6 +148,13 @@ export interface SchoolRecord {
   outreachStatus: string | null
   studentCount: number | null
   lastOutreachAt: string | null
+  /** "worked" = a Twenty school past CONTACTED that sits in no wave ledger
+   * (#571). It counts at its stage gates but never in the wave rates
+   * (reached → delivered → replied), the variant/segment stats or the stall
+   * list. Absent = "wave". */
+  source?: "wave" | "worked"
+  /** A recorded quote for this school, in SAR (null/absent = none). */
+  quoteSAR?: number | null
 }
 
 export interface MetricsInput {
@@ -215,17 +222,28 @@ const median = (xs: number[]) => {
 const days = (a: string, b: string) =>
   (new Date(b).getTime() - new Date(a).getTime()) / 864e5
 
+/** Last stage index whose step rate is a WAVE rate: reached → delivered →
+ * replied are measured on wave schools only, so a worked deal (which has no
+ * send) can never dilute them. Later steps use every school. */
+const WAVE_ONLY_UP_TO = 2
+
+/** [k, n] of step i. `wave` = cumulative counts over wave schools only. */
+function stepKN(counts: number[], wave: number[] | undefined, i: number) {
+  const src = wave && i <= WAVE_ONLY_UP_TO ? wave : counts
+  return [src[i], src[i - 1]] as const
+}
+
 /** P(paid | at stage): cumulative product of step rates from that stage on. */
 export function probabilities(
-  counts: number[]
+  counts: number[],
+  wave?: number[]
 ): { probs: Record<StageId, number>; source: "prior" | "fitted" } {
-  const fitted = counts[0] >= FIT_MIN_REACHED
+  const fitted = (wave ?? counts)[0] >= FIT_MIN_REACHED
   const step = (i: number) => {
     const id = STAGE_IDS[i] as Exclude<StageId, "reached">
     const prior = STEP_PRIORS[id]
     if (!fitted) return prior
-    const n = counts[i - 1]
-    const k = counts[i]
+    const [k, n] = stepKN(counts, wave, i)
     return (k + prior * SHRINK) / (n + SHRINK)
   }
   const probs = {} as Record<StageId, number>
@@ -249,12 +267,12 @@ export interface Bottleneck {
 }
 
 /** Rank step conversions by how far under their prior they run, weighted by volume. */
-export function rankBottlenecks(counts: number[]): Bottleneck[] {
+export function rankBottlenecks(counts: number[], wave?: number[]): Bottleneck[] {
   const out: Bottleneck[] = []
   for (let i = 1; i < STAGE_IDS.length; i++) {
     const id = STAGE_IDS[i] as Exclude<StageId, "reached">
-    const n = counts[i - 1]
-    const c = conv(counts[i], n)
+    const [k, n] = stepKN(counts, wave, i)
+    const c = conv(k, n)
     if (!c) continue
     const prior = STEP_PRIORS[id]
     const score = Math.max(0, 1 - c.rate / prior) * n
@@ -278,13 +296,22 @@ export function computeMetrics(input: MetricsInput) {
     (_, i) => levels.filter((x) => x.level >= i).length
   )
 
-  const stages = STAGE_IDS.map((id, i) => ({
-    id,
-    label_en: STAGE_LABELS[id].en,
-    label_ar: STAGE_LABELS[id].ar,
-    count: counts[i],
-    conv: i === 0 ? null : conv(counts[i], counts[i - 1]),
-  }))
+  // Cumulative counts over wave schools only: the denominator of the wave rates.
+  const waveCounts = STAGE_IDS.map(
+    (_, i) =>
+      levels.filter((x) => x.s.source !== "worked" && x.level >= i).length
+  )
+
+  const stages = STAGE_IDS.map((id, i) => {
+    const [k, n] = i === 0 ? [0, 0] : stepKN(counts, waveCounts, i)
+    return {
+      id,
+      label_en: STAGE_LABELS[id].en,
+      label_ar: STAGE_LABELS[id].ar,
+      count: counts[i],
+      conv: i === 0 ? null : conv(k, n),
+    }
+  })
 
   const velocity: { from: string; to: string; medianDays: number; n: number }[] =
     []
@@ -314,6 +341,7 @@ export function computeMetrics(input: MetricsInput) {
       (x) =>
         x.level >= 0 &&
         x.level < 7 &&
+        x.s.source !== "worked" && // a person already works these (Today "warm")
         !has(x.s, "opted_out") &&
         !["DORMANT", "LOST"].includes((x.s.stage ?? "").toUpperCase())
     )
@@ -364,8 +392,10 @@ export function computeMetrics(input: MetricsInput) {
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([id, g]) => ({ id, ...stat(g) }))
 
-  const { probs, source } = probabilities(counts)
-  const price = (s: SchoolRecord) => priceSAR(s.studentCount)
+  const { probs, source } = probabilities(counts, waveCounts)
+  // A recorded quote beats the formula price.
+  const price = (s: SchoolRecord) =>
+    s.quoteSAR && s.quoteSAR > 0 ? s.quoteSAR : priceSAR(s.studentCount)
   const sumPrice = (pred: (level: number) => boolean) =>
     levels.filter((x) => pred(x.level)).reduce((a, x) => a + price(x.s), 0)
   const pipelineSAR = Math.round(
@@ -388,7 +418,7 @@ export function computeMetrics(input: MetricsInput) {
       probabilities: probs,
       probSource: source,
     },
-    bottlenecks: rankBottlenecks(counts),
+    bottlenecks: rankBottlenecks(counts, waveCounts),
   }
 }
 
