@@ -192,6 +192,7 @@ model School {
   importBatches             ImportBatch[]
   subscriptions             Subscription[]
   invoices                  Invoice[]
+  schoolContracts           SchoolContract[]
   // Standalone invoice block relations
   userInvoices              UserInvoice[]
   userInvoiceItems          UserInvoiceItem[]
@@ -543,7 +544,8 @@ model Subscription {
 model Invoice {
   id              String   @id @default(cuid())
   schoolId        String
-  stripeInvoiceId String   @unique
+  // Null for the manual-transfer lane (no Stripe object behind the row).
+  stripeInvoiceId String?  @unique
   amountDue       Int
   amountPaid      Int
   currency        String
@@ -551,7 +553,18 @@ model Invoice {
   periodStart     DateTime
   periodEnd       DateTime
 
+  // Manual-transfer lane (#565): numbered, contract-linked instalments.
+  number      String?   @unique // BQ-2026-0001, from the per-year counter
+  contractId  String?
+  instalment  Int? // 1..instalments
+  instalments Int?
+  dueAt       DateTime?
+  method      String    @default("stripe") // stripe | transfer | bankak
+  sentAt      DateTime?
+  pdfUrl      String?
+
   school           School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  contract         SchoolContract?   @relation(fields: [contractId], references: [id])
   receipts         Receipt[]
   appliedDiscounts AppliedDiscount[]
 
@@ -559,6 +572,7 @@ model Invoice {
   updatedAt DateTime @updatedAt
 
   @@index([schoolId])
+  @@index([contractId])
   @@map("invoices")
 }
 

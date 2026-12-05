@@ -142,6 +142,14 @@ model Receipt {
   notes      String?   @db.Text
   reviewedAt DateTime?
 
+  // Set when the operator confirms the money arrived (#565): the official
+  // receipt number (BQR-2026-0001), the day it landed, how, by whom, its PDF.
+  number        String?   @unique
+  paidAt        DateTime?
+  method        String?
+  confirmedById String?
+  pdfUrl        String?
+
   school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 

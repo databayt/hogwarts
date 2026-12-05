@@ -1,0 +1,47 @@
+// School subscription contract and the per-year document counters (#565).
+// The manual-transfer billing lane: a contract is signed, four 25% invoices
+// follow on four consecutive month-ends. Money is in minor units (x100).
+
+model SchoolContract {
+  id       String @id @default(cuid())
+  schoolId String
+
+  students     Int
+  market       String // SA | SD | ...
+  currency     String // SAR | SDG
+  yearlyTotal  Int // minor units, priced only from saas-marketing/pricing/rates.ts
+  trialMonths  Int      @default(1)
+  startsAt     DateTime
+  billingStart DateTime // startsAt + trialMonths; the first instalment is that month's end
+  endsAt       DateTime
+
+  status        String    @default("DRAFT") // DRAFT -> SENT -> SIGNED -> ACTIVE -> ENDED
+  sentAt        DateTime?
+  signedAt      DateTime?
+  signedFileUrl String?
+  crmCompanyId  String? // the Twenty company mirrored on PAID
+
+  createdById String?
+
+  school   School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  invoices Invoice[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([schoolId])
+  @@index([status])
+  @@map("school_contracts")
+}
+
+// One row per (kind, year): the last number handed out. Incremented inside the
+// same transaction as the document it numbers, so a rollback gives it back.
+model BillingSequence {
+  id   String @id @default(cuid())
+  kind String // invoice | receipt
+  year Int
+  last Int    @default(0)
+
+  @@unique([kind, year])
+  @@map("billing_sequences")
+}
