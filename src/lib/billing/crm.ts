@@ -38,7 +38,7 @@ export async function mirrorPaidToCrm(input: {
           // The PAID gate: a school that has paid an instalment is a customer.
           stage: "PAID",
           // Amount collected, in Twenty's currency shape (micros = major x 1e6).
-          annualRecurringRevenue: {
+          annualRevenue: {
             amountMicros: Math.round(input.collectedMinor * 10_000),
             currencyCode: input.currency,
           },
