@@ -2,7 +2,7 @@
 title: "Timetable"
 description: The weekly timetable, generated for every section, edited by click, and checked for clashes.
 summary: "The weekly timetable: generating it, editing a lesson, fixing clashes"
-keywords: ["timetable", "time table", "schedule", "class schedule", "weekly schedule", "period", "periods", "lesson time", "clash", "conflict", "double booked", "working days", "school day", "join from timetable", "live class", "join class", "my timetable shows another day", "timetable shows the wrong day", "timetable in another timezone", "offline showing last saved timetable", "old timetable", "timetable shows saturday", "school time", "what time is the class", "time zone", "timezone"]
+keywords: ["timetable", "time table", "schedule", "class schedule", "weekly schedule", "period", "periods", "lesson time", "clash", "conflict", "double booked", "working days", "school day", "join from timetable", "live class", "join class", "my timetable shows another day", "timetable shows the wrong day", "timetable in another timezone", "offline showing last saved timetable", "old timetable", "timetable shows saturday", "school time", "what time is the class", "time zone", "timezone", "no classes", "timetable is empty", "new student has no timetable", "student has no section", "student without a section", "no live rooms for student"]
 roles: ["admin", "teacher", "parent"]
 flow: view-timetable
 routes: ["/timetable"]
@@ -38,6 +38,7 @@ routes: ["/timetable"]
 - **A teacher can't see their timetable** — the teacher must be assigned to the lessons. Check the **Teachers** tab, then ask them to reload.
 - **The wrong days or periods appear** — fix **Working Days** and the periods in **Timetable → Settings** for the right term.
 - **My timetable shows another day ("Offline — showing the last saved timetable")**: the app couldn't reach the server, so it showed the last timetable it saved. Check the internet, then close and reopen the app or pull the screen down. Update the app if it asks.
+- **The timetable is empty or shows no classes for a new student** — the student has no section, so there is no timetable and no live rooms. Open **Students**, click **Edit** on the student, choose the **Grade** and then the **Section** in the academic step, and save. When adding a new student, choose the **Grade** and the **Section** together.
 
 ## Related
 

@@ -224,6 +224,19 @@ export async function updateStudentAcademic(
       return actionError(ACTION_ERRORS.NOT_FOUND)
     }
 
+    // A grade with no section leaves the student without a roster, bell or
+    // live rooms. When the grade has exactly one section there is nothing to
+    // choose, so use it; with none or several the admin still decides.
+    let resolvedSection = section
+    if (!resolvedSection && grade) {
+      const gradeSections = await db.section.findMany({
+        where: { gradeId: grade.id, schoolId },
+        select: { id: true },
+        take: 2,
+      })
+      if (gradeSections.length === 1) resolvedSection = gradeSections[0]
+    }
+
     let noTimetableWarning = false
 
     await db.student.updateMany({
@@ -231,7 +244,7 @@ export async function updateStudentAcademic(
       data: {
         academicGradeId: grade?.id ?? null,
         academicStreamId: stream?.id ?? null,
-        sectionId: section?.id ?? null,
+        sectionId: resolvedSection?.id ?? null,
         previousSchoolName: parsed.previousSchoolName || null,
       },
     })
@@ -242,8 +255,10 @@ export async function updateStudentAcademic(
     const enroll = async () => {
       const [, slotCount] = await Promise.all([
         syncStudentSubjectEnrollments(schoolId, studentId),
-        section
-          ? db.timetable.count({ where: { schoolId, sectionId: section.id } })
+        resolvedSection
+          ? db.timetable.count({
+              where: { schoolId, sectionId: resolvedSection.id },
+            })
           : Promise.resolve(null),
       ])
       noTimetableWarning = slotCount === 0

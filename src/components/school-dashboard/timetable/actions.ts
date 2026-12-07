@@ -1827,6 +1827,7 @@ export async function getTimetableByStudentGrade(input: {
         middleName: true,
         lastName: true,
         sectionId: true,
+        academicGradeId: true,
         section: { select: { gradeId: true } },
         // Current year level, for display
         studentYearLevels: {
@@ -1856,13 +1857,18 @@ export async function getTimetableByStudentGrade(input: {
 
   const studentSectionId = student.sectionId
 
+  // No section: fall back to the student's own grade, else only the
+  // school-wide bell. `periodScope` alone would mean "no grade = every grade".
+  const scopeGradeId = student.section?.gradeId ?? student.academicGradeId
+  const bellScope = scopeGradeId ? periodScope(scopeGradeId) : { gradeId: null }
+
   // Wave 2 — the bell and the section's slots, side by side.
   const [periods, slots] = await Promise.all([
     db.period.findMany({
       where: {
         schoolId,
         yearId,
-        ...periodScope(student.section?.gradeId),
+        ...bellScope,
       },
       orderBy: { startTime: "asc" },
       select: PERIOD_GRID_SELECT,
