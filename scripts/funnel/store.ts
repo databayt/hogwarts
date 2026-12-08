@@ -163,6 +163,31 @@ export function addEvent(
   return true
 }
 
+/** The opener of a queued row went out by hand: when, and with which approved text. */
+export function markRowSent(
+  wave: string,
+  companyId: string,
+  at: string,
+  variant?: string
+): void {
+  const l = loadLedger(wave)
+  const row = l.rows.find((r) => r.companyId === companyId)
+  if (!row || row.status !== "queued") return
+  row.status = "sent"
+  row.at = at
+  if (variant) row.variant = variant
+  saveLedger(l)
+}
+
+/** Every wave proposal, oldest first. */
+export function loadProposals(): Proposal[] {
+  if (!existsSync(WAVES_DIR)) return []
+  return readdirSync(WAVES_DIR)
+    .filter((f) => f.endsWith(".proposal.json"))
+    .map((f) => JSON.parse(readFileSync(join(WAVES_DIR, f), "utf8")) as Proposal)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+}
+
 export function readState<T>(name: string, fallback: T): T {
   const f = join(STATE_DIR, `${name}.json`)
   return existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as T) : fallback

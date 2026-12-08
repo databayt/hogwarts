@@ -46,6 +46,7 @@ import {
   loadAllLedgers,
   loadLedger,
   loadProposal,
+  loadProposals,
   loadVariants,
   proposalFile,
   renderEnv,
@@ -122,6 +123,14 @@ async function proposeExisting(wave: string) {
 }
 
 function writeProposal(wave: string, rows: ProposalRow[]) {
+  // The owner said yes to those schools and texts: never draw over it.
+  const old = loadProposal(wave)
+  if (old?.approved) {
+    console.log(
+      `\nproposal ${wave} is already approved by ${old.approved.by} — kept as it is; send it first`
+    )
+    return
+  }
   const p = buildProposal(wave, rows, loadVariants(), renderEnv(DECK_URL))
   const f = saveProposal(p)
   console.log(
@@ -178,7 +187,16 @@ async function main() {
   }
 
   const t = twentyClient()
-  const queue = buildQueue((await t.all("companies")) as unknown as Company[])
+  // A school waiting in another wave is not drawn twice (a wave sent by hand
+  // leaves the queue one school at a time).
+  const elsewhere = new Set(
+    loadProposals()
+      .filter((p) => p.wave !== next)
+      .flatMap((p) => p.rows.map((r) => r.companyId))
+  )
+  const queue = buildQueue(
+    (await t.all("companies")) as unknown as Company[]
+  ).filter((r) => !elsewhere.has(r.id))
 
   const picked: QueueRow[] = []
   console.log(`\n═══ Next wave: ${next} — ${size} schools ═══\n`)

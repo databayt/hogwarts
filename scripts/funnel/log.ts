@@ -30,16 +30,20 @@
  * Failure: {"ok":false,"error":"…"} and exit 1.
  */
 import { touchTimes } from "@/lib/funnel/followup"
-import type { EventKind, LedgerEvent } from "@/lib/funnel/waves"
+import type { EventKind, LedgerEvent, LedgerRow } from "@/lib/funnel/waves"
 
 import { twentyClient } from "../crm/twenty-rest"
-import { argv, flag, loadEnv } from "./lib"
+import { argv, emailOf, flag, loadEnv, toE164 } from "./lib"
 import {
   addEvent,
   appendPayment,
+  appendRows,
+  findProposalWave,
   findWave,
   loadLedger,
+  loadProposal,
   markInstalmentPaid,
+  markRowSent,
 } from "./store"
 
 const KINDS = ["sent", "replied", "paid", "note"] as const
@@ -69,16 +73,49 @@ async function main() {
   const amount = amountArg ? Number(amountArg) : undefined
   if (kind === "note" && !note) throw new Error("--kind=note needs --note=<text>")
 
-  const wave = argv("wave") || findWave(id)
-  const row = wave ? loadLedger(wave).rows.find((r) => r.companyId === id) : undefined
-  if (argv("wave") && !row) throw new Error(`company is not in wave ${wave}`)
+  // A wave sent by hand has a proposal before it has a ledger row: the first
+  // "sent" writes the row. Only an approved wave can start that way.
+  const wave =
+    argv("wave") || findWave(id) || (kind === "sent" ? findProposalWave(id) : null)
+  const proposal = wave ? loadProposal(wave) : null
+  const proposed = proposal?.approved
+    ? proposal.rows.find((r) => r.companyId === id)
+    : undefined
+  let row = wave ? loadLedger(wave).rows.find((r) => r.companyId === id) : undefined
+  const starts = !row && kind === "sent" && !!proposed
+  if (argv("wave") && !row && !starts)
+    throw new Error(`company is not in wave ${wave}`)
 
   const t = twentyClient()
   const res = (await t.rest("GET", `companies/${id}`)) as {
-    data?: { company?: { stage?: string } }
+    data?: {
+      company?: {
+        stage?: string
+        name?: string
+        country?: string
+        schoolPhone?: string
+        principalContact?: string
+      }
+    }
   }
   const co = res?.data?.company
   if (!co) throw new Error("company not found in Twenty")
+  let fresh: LedgerRow | null = null
+  if (starts && proposed)
+    row = fresh = {
+      companyId: id,
+      name: co.name ?? "",
+      lane: proposed.lane,
+      seg: proposed.segment,
+      to:
+        (proposed.lane === "whatsapp"
+          ? toE164(co.schoolPhone, co.country)
+          : emailOf(co.principalContact)) ?? "",
+      variant: proposed.variantId,
+      at: new Date().toISOString(),
+      status: "queued",
+      events: [],
+    }
   const stage = (co.stage ?? "").toUpperCase()
 
   // What the event is, and the stage it moves the school to (null = unchanged).
@@ -108,7 +145,11 @@ async function main() {
       ...(by ? { by } : {}),
       ...(amount ? { amount } : {}),
     } as LedgerEvent
+    if (wave && fresh) appendRows(wave, [fresh])
     if (wave && row && kind !== "note") addEvent(wave, id, ev)
+    // The opener went out: the row now counts for its variant and for the ramp.
+    if (wave && row && kind === "sent" && (touch ?? 1) === 1)
+      markRowSent(wave, id, ev.at, proposed?.variantId)
 
     if (kind === "sent") {
       await t.rest("PATCH", `companies/${id}`, {

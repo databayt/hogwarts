@@ -17,10 +17,11 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 
 import { stopReason } from "@/lib/funnel/followup"
+import { nextStepLine } from "@/lib/funnel/line"
 import { instalmentsDue } from "@/lib/funnel/metrics"
 
 import { twentyClient } from "../crm/twenty-rest"
-import { loadEnv } from "./lib"
+import { loadEnv, TEST_COMPANIES } from "./lib"
 import { loadAllLedgers, loadInstalments } from "./store"
 
 loadEnv()
@@ -28,6 +29,7 @@ loadEnv()
 interface Company {
   id: string
   stage?: string | null
+  nextActionAt?: string | null
 }
 const WARM_PLUS = ["WARM", "DISCOVERY", "DEMO", "TRIAL", "PILOT", "PAID"]
 
@@ -44,7 +46,9 @@ async function main() {
   const ledgers = loadAllLedgers()
   const inLedger = new Set(ledgers.flatMap((l) => l.rows.map((r) => r.companyId)))
   const real = ledgers.filter((l) => !l.wave.startsWith("e2e"))
-  const all = (await twentyClient().all("companies")) as unknown as Company[]
+  const all = (
+    (await twentyClient().all("companies")) as unknown as Company[]
+  ).filter((c) => !TEST_COMPANIES.has(c.id))
   const stageOf = new Map(all.map((c) => [c.id, (c.stage ?? "").toUpperCase()]))
   const rows: Row[] = []
   const seen = new Set<string>()
@@ -125,15 +129,16 @@ async function main() {
 
   for (const c of all) {
     const st = (c.stage ?? "").toUpperCase()
-    if (WARM_PLUS.includes(st) && !inLedger.has(c.id))
-      push({
-        kind: "warm",
-        companyId: c.id,
-        stage: st.toLowerCase(),
-        why_en: `Warm school (${st}) outside any wave — a person works it`,
-        why_ar: `مدرسة دافئة (${st}) خارج الموجات — يتابعها شخص`,
-        priority: 2,
-      })
+    if (!WARM_PLUS.includes(st) || inLedger.has(c.id)) continue
+    const step = nextStepLine(c.nextActionAt, new Date())
+    push({
+      kind: "warm",
+      companyId: c.id,
+      stage: st.toLowerCase(),
+      why_en: step.en,
+      why_ar: step.ar,
+      priority: 2,
+    })
   }
 
   rows.sort((a, b) => a.priority - b.priority)

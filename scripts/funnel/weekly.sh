@@ -31,6 +31,7 @@ if [ "$DRY" = 1 ]; then
 fi
 OUT="$($TSX scripts/funnel/next-wave.ts --propose 2>&1)"; echo "$OUT" | tail -25
 FILE="$(echo "$OUT" | sed -n 's/^→ \(.*\.proposal\.json\)$/\1/p' | tail -1)"
+echo "$OUT" | grep -q "is already approved by" && { echo "the approved wave is still being sent — nothing new to approve"; exit 0; }
 [ -z "$FILE" ] && { echo "no proposal written (queue empty?) — no issue filed"; exit 1; }
 WAVE="$(basename "$FILE" .proposal.json)"
 

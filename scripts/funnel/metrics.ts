@@ -22,12 +22,17 @@ import {
   type SchoolRecord,
 } from "@/lib/funnel/metrics"
 
+import { touchTimes } from "@/lib/funnel/followup"
+import { salesLine } from "@/lib/funnel/line"
+
 import { twentyClient } from "../crm/twenty-rest"
-import { GATES_FILE, loadEnv } from "./lib"
+import { GATES_FILE, loadEnv, TEST_COMPANIES } from "./lib"
+import { buildQueue, type Company } from "./queue"
 import {
   loadAllLedgers,
   loadInstalments,
   loadPayments,
+  loadProposals,
   loadVariants,
 } from "./store"
 
@@ -39,6 +44,7 @@ interface TwentyCompany {
   outreachStatus?: string | null
   studentCount?: number | null
   lastOutreachAt?: string | null
+  sourceReference?: string | null
 }
 // Twenty has no quote/deal-amount field on companies (checked 2026-12-05), so a
 // recorded quote = the school's instalments.json total; PILOT stays the fallback.
@@ -53,7 +59,7 @@ async function main() {
   const byId = new Map<string, TwentyCompany>()
   try {
     const all = (await twentyClient().all("companies")) as unknown as TwentyCompany[]
-    for (const c of all) byId.set(c.id, c)
+    for (const c of all) if (!TEST_COMPANIES.has(c.id)) byId.set(c.id, c)
   } catch (e) {
     twenty = `unreachable: ${e instanceof Error ? e.message.split("\n")[0] : e}`
     console.warn(`  ! Twenty ${twenty} — stages beyond the ledger are unknown`)
@@ -142,6 +148,30 @@ async function main() {
     collectedSAR,
   })
 
+  // The line the sales screen draws (src/lib/funnel/line.ts). Without Twenty there
+  // is no line: a zero would read as "no schools".
+  const ledgerRow = new Map(ledgers.flatMap((l) => l.rows.map((r) => [r.companyId, r] as const)))
+  const line =
+    twenty === "ok"
+      ? salesLine({
+          queue: buildQueue([...byId.values()] as Company[]),
+          proposed: loadProposals().flatMap((p) => p.rows.map((r) => r.companyId)),
+          schools: [...byId.values()].map((c) => {
+            const row = ledgerRow.get(c.id)
+            const outreach = (c.outreachStatus ?? "").toUpperCase()
+            const replied =
+              outreach === "REPLIED" || !!row?.events.some((e) => e.kind === "replied")
+            return {
+              companyId: c.id,
+              stage: (c.stage ?? "").toUpperCase(),
+              messaged: outreach === "SENT" || replied || (!!row && row.status !== "failed" && touchTimes(row).has(1)),
+              replied,
+              chat: (c.sourceReference ?? "").startsWith("inbound:"),
+            }
+          }),
+        })
+      : null
+
   const gatesPath = join(process.cwd(), GATES_FILE)
   const gatesAsOf = existsSync(gatesPath)
     ? (JSON.parse(readFileSync(gatesPath, "utf8")).generatedAt ?? null)
@@ -155,6 +185,7 @@ async function main() {
       instalmentSchools: instalments.length,
     },
     ...m,
+    line,
     notes: [
       "collectedSAR = recorded payments only (paid events with --amount, payments.json, instalments with paidAt; per school the largest of the three, never summed); 0 when none are recorded, never guessed. Pipeline uses labelled priors until 30 wave schools are reached.",
       "quoted = stage PILOT (priced at the school's instalments.json total when it has one); tenant = stage DEMO. worked = Twenty schools past CONTACTED outside any wave: counted at their gates, excluded from the reached/delivered/replied rates.",
@@ -168,6 +199,10 @@ async function main() {
   console.log(
     `funnel: ${m.stages.map((s) => `${s.id} ${s.count}`).join(" · ")}`
   )
+  if (line)
+    console.log(
+      `line: ${line.steps.map((s) => `${s.id} ${s.count}`).join(" · ")} · ~${line.math.perPaying} openers per paying school`
+    )
   const top = m.bottlenecks[0]
   console.log(
     top

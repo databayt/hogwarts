@@ -25,6 +25,9 @@
 # (a person, or the owner's flip); `crm:funnel-next-wave` prints the lines. Only
 # an APPROVED wave's follow-ups can ever go, and only with FUNNEL_AUTOSEND=1.
 set -u
+# hogwarts needs pnpm 10: pnpm 12 refuses its package.json overrides, and every
+# step then fails (2026-11-20 to 12-08).
+[ -x "$HOME/.cache/cf-build/pnpm10/pnpm" ] && export PATH="$HOME/.cache/cf-build/pnpm10:$PATH"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 STATE="$REPO/scripts/crm/.data/funnel-loop"
 LOG_DIR="$HOME/.claude/logs"
@@ -45,12 +48,14 @@ WEEK="$(date +%G-W%V)"
 done_stamp() { [ "$(cat "$STATE/$1.stamp" 2>/dev/null)" = "$2" ]; }
 stamp() { echo "$2" > "$STATE/$1.stamp"; }
 
-run() {  # run <name> <cmd...> — logs, never aborts the tick
+FAILED=0
+run() {  # run <name> <cmd...> — logs, never aborts the tick; a failure makes the tick exit 1
     local name="$1"; shift
     log "▶ $name"
     ( cd "$REPO" && "$@" ) >> "$LOG_FILE" 2>&1
     local rc=$?
     log "◀ $name exit $rc"
+    [ "$rc" = 0 ] || FAILED=1
     return $rc
 }
 
@@ -152,4 +157,4 @@ fi
 if [ "$DOW" = "5" ] && [ "$HOUR" -ge 17 ] && ! done_stamp learn "$WEEK"; then
   run learn pnpm exec tsx scripts/funnel/learn.ts --propose --post && stamp learn "$WEEK"
 fi
-exit 0
+exit "$FAILED"

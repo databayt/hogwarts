@@ -223,3 +223,14 @@ export function writeGatesArtifact(data: {
   )
   return out
 }
+
+/**
+ * Our own test records in the CRM. They are no schools, so they are in no count
+ * and on no list. By id, never by name: a name filter would hide a real school.
+ */
+export const TEST_COMPANIES = new Set([
+  "06fa749b-599b-4b60-aa05-74b1588e80be", // chatbot e2e, 2026-09-28
+  "b1dadbc8-0f89-459f-9b57-48b551fd327e", // e2e test, 2026-09-28
+  "cad4179b-8818-4d9a-8b4f-26648aa74a9a", // the owner trying the chatbot, 2026-10-10
+  "5d3cafac-67ac-4de5-b1c9-f41778e5fc20", // e2e wave test, 2026-09-28
+])
