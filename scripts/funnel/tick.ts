@@ -89,6 +89,7 @@ import {
 import {
   appendRows,
   loadAllLedgers,
+  loadHold,
   loadLedger,
   loadMedia,
   loadProposal,
@@ -141,7 +142,7 @@ async function main() {
   const t = twentyClient()
   console.log("Reading companies from Twenty …")
   const rows = (await t.all("companies")) as unknown as Company[]
-  let queue = buildQueue(rows)
+  let queue = buildQueue(rows, loadHold())
 
   const segRe = SEGMENT ? globToRe(SEGMENT) : null
   if (segRe) queue = queue.filter((r) => segRe.test(r.seg))

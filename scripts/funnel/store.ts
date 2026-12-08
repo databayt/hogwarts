@@ -47,7 +47,17 @@ export const VARIANTS_FILE = join(
   "scripts/funnel/templates/variants.json"
 )
 export const WAVES_DIR = join(ROOT, "scripts/crm/.data/waves")
+export const HOLD_FILE = join(ROOT, "scripts/crm/.data/hold.json")
 export const STATE_DIR = join(ROOT, "scripts/crm/.data/funnel-loop")
+
+/** Names of chains already in talks: `["…"]`, gitignored (this repo is public). Missing = none; broken = an error, or they would be messaged. */
+export function loadHold(): string[] {
+  if (!existsSync(HOLD_FILE)) return []
+  const v: unknown = JSON.parse(readFileSync(HOLD_FILE, "utf8"))
+  if (!Array.isArray(v) || !v.every((x) => typeof x === "string"))
+    throw new Error("hold.json must be a list of names")
+  return v
+}
 
 export function loadVariants(): Variant[] {
   const all = (

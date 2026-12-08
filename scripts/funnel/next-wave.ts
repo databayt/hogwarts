@@ -41,9 +41,10 @@ import {
 
 import { twentyClient } from "../crm/twenty-rest"
 import { argv, DECK_URL, flag, loadEnv } from "./lib"
-import { buildQueue, type Company, type QueueRow } from "./queue"
+import { buildQueue, isTarget, type Company, type QueueRow } from "./queue"
 import {
   loadAllLedgers,
+  loadHold,
   loadLedger,
   loadProposal,
   loadProposals,
@@ -107,7 +108,20 @@ async function proposeExisting(wave: string) {
     throw new Error(`${wave} already has ${sent} sent row(s) — propose a new wave`)
   const variants = loadVariants()
   const stats = variantStats(loadAllLedgers())
-  const rows: ProposalRow[] = l.rows.map((r) => ({
+  // A wave drawn before the target was Sudanese schools may hold rows that are not.
+  const hold = loadHold()
+  const byId = new Map(
+    ((await twentyClient().all("companies")) as unknown as Company[]).map(
+      (c) => [c.id, c]
+    )
+  )
+  const keep = l.rows.filter((r) => {
+    const c = byId.get(r.companyId)
+    return !!c && isTarget(c, hold)
+  })
+  console.log(`${wave}: ${keep.length} of ${l.rows.length} schools fit the target`)
+  if (!keep.length) throw new Error(`${wave}: no school left to propose`)
+  const rows: ProposalRow[] = keep.map((r) => ({
     companyId: r.companyId,
     lane: r.lane,
     segment: r.seg,
@@ -176,6 +190,12 @@ async function main() {
   const seg = new Map<string, { reached: number; replied: number }>()
   for (const r of rows) {
     if (r.status === "failed") continue
+    // Drawn but never messaged is not a school that did not answer.
+    if (
+      r.status === "queued" &&
+      !r.events.some((e) => e.kind === "sent" || e.kind === "touch")
+    )
+      continue
     const s = seg.get(r.seg) ?? { reached: 0, replied: 0 }
     if (!r.events.some((e) => e.kind === "bounced")) s.reached++
     if (r.events.some((e) => e.kind === "replied")) s.replied++
@@ -195,7 +215,8 @@ async function main() {
       .flatMap((p) => p.rows.map((r) => r.companyId))
   )
   const queue = buildQueue(
-    (await t.all("companies")) as unknown as Company[]
+    (await t.all("companies")) as unknown as Company[],
+    loadHold()
   ).filter((r) => !elsewhere.has(r.id))
 
   const picked: QueueRow[] = []
@@ -210,10 +231,12 @@ async function main() {
     }
     const segs = [...new Set(q.map((r) => r.seg))]
       // tier A/B before C: C is the long tail, and a first impression spent
-      // there teaches least.
+      // there teaches least. Sudan itself is nearly all C (no student counts
+      // yet), so its C stays: a wave reaches schools in Sudan and outside it.
       .filter(
         (s) =>
           !s.endsWith("-C") ||
+          s.startsWith("sd-") ||
           q.filter((r) => /-(A|B)$/.test(r.seg)).length < laneSize
       )
     if (!segs.length) {

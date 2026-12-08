@@ -1,5 +1,6 @@
 /**
- * The outreach queue — every reachable, never-messaged school, segmented.
+ * The outreach queue — every reachable, never-messaged SUDANESE school,
+ * segmented (Abdout, 2026-12-08: in Sudan and outside it).
  * Shared by tick.ts (the send) and next-wave.ts (the plan), so the plan can
  * never describe a queue the send would not see.
  */
@@ -13,6 +14,8 @@ export interface Company {
   stage?: string | null
   tier?: string | null
   country?: string | null
+  originCountry?: string | null
+  sourceReference?: string | null
   schoolPhone?: string | null
   principalContact?: string | null
   outreachStatus?: string | null
@@ -51,7 +54,56 @@ export function isJunkName(name: string): boolean {
   )
 }
 
-export function buildQueue(rows: Company[]): QueueRow[] {
+const SUDAN_NAME = /سودان|خرطوم|[أا]م ?درمان|sudan|khartoum|omdurman/i
+
+/**
+ * In Sudan, or a Sudanese school abroad. `originCountry=SD` alone is not proof:
+ * the Facebook sweep set it on Egyptian village schools whose name holds «بحري».
+ * Abroad it takes the directory of Sudanese schools (`sudafoot:`) or a name
+ * that says so.
+ */
+export function isSudanese(c: Company): boolean {
+  if ((c.country ?? "").toUpperCase() === "SD") return true
+  return (
+    (c.originCountry ?? "").toUpperCase() === "SD" &&
+    ((c.sourceReference ?? "").startsWith("sudafoot:") ||
+      SUDAN_NAME.test(c.name ?? ""))
+  )
+}
+
+/** Clubs, flying and driving academies, colleges and people: in the CRM by a keyword, not schools. */
+const NOT_A_SCHOOL =
+  /طيران|كارا?تي|الدفاع عن النفس|حراسة المرم|براعم|ناشئين|السيارات|حاسوب|العلوم الصحية|للعلوم|البحرية|[أا]ستا[زذ] |جامعة|معهد|college of|technology|flight/i
+
+export const isSchoolName = (name: string): boolean => !NOT_A_SCHOOL.test(name)
+
+/** Arabic letters folded so «الابداع» finds «الإبداع». */
+const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+
+/** A school whose chain is already talking to us (names in .data/hold.json) gets no cold opener. */
+export const isHeld = (name: string, hold: readonly string[]): boolean =>
+  hold.some((h) => h.trim() !== "" && fold(name).includes(fold(h)))
+
+/** Who a wave may reach at all; the queue and a re-proposed wave share it. */
+export const isTarget = (c: Company, hold: readonly string[] = []): boolean =>
+  isSudanese(c) &&
+  !isJunkName(c.name ?? "") &&
+  isSchoolName(c.name ?? "") &&
+  !isHeld(c.name ?? "", hold)
+
+/** Private and international schools buy software; a government school rarely can. */
+const PAYS = /خاص|مدارس|عالمي|international|private/i
+
+export function buildQueue(
+  rows: Company[],
+  hold: readonly string[] = []
+): QueueRow[] {
   const q: QueueRow[] = []
   // One recipient, one message. Branches of one school share a switchboard
   // or an admissions inbox (measured 2026-09-28: 11 duplicate sends across 10
@@ -74,7 +126,7 @@ export function buildQueue(rows: Company[]): QueueRow[] {
     const mobile = e164 && isMobile(e164) ? e164 : null
     const email = emailOf(c.principalContact)
     if (!mobile && !email) continue
-    if (isJunkName(c.name ?? "")) continue
+    if (!isTarget(c, hold)) continue
     const rail = railOf(c.country, e164)
     const tier = (c.tier ?? "C").toUpperCase()
     const seg = `${rail}-${tier}` // v1 key — bands join once student counts exist
@@ -88,11 +140,12 @@ export function buildQueue(rows: Company[]): QueueRow[] {
       lang: langFor(c.name ?? "", rail),
     })
   }
-  // Tier A first, then B; sd rail leads inside a tier (WhatsApp-first market).
+  // Tier A first, then B; sd rail leads inside a tier (WhatsApp-first market),
+  // then the names that say private or international.
   // Among equals the shorter name wins the recipient: "Doha College" over
   // "Doha College West Bay" — the umbrella name suits a shared inbox.
   const rank = (r: QueueRow) =>
-    `${{ A: 0, B: 1 }[r.tier] ?? 2}-${r.seg.startsWith("sd") ? 0 : 1}`
+    `${{ A: 0, B: 1 }[r.tier] ?? 2}-${r.seg.startsWith("sd") ? 0 : 1}-${PAYS.test(r.name) ? 0 : 1}`
   q.sort(
     (a, b) =>
       rank(a).localeCompare(rank(b)) || a.name.length - b.name.length

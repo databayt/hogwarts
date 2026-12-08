@@ -30,6 +30,7 @@ import { GATES_FILE, loadEnv, TEST_COMPANIES } from "./lib"
 import { buildQueue, type Company } from "./queue"
 import {
   loadAllLedgers,
+  loadHold,
   loadInstalments,
   loadPayments,
   loadProposals,
@@ -154,7 +155,7 @@ async function main() {
   const line =
     twenty === "ok"
       ? salesLine({
-          queue: buildQueue([...byId.values()] as Company[]),
+          queue: buildQueue([...byId.values()] as Company[], loadHold()),
           proposed: loadProposals().flatMap((p) => p.rows.map((r) => r.companyId)),
           schools: [...byId.values()].map((c) => {
             const row = ledgerRow.get(c.id)
