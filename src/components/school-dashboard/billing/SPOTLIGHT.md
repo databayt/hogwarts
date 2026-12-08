@@ -8,7 +8,7 @@ routes: [/ar/s/{school}/billing, /ar/s/{school}/school/billing]
 screenshots: []
 readme: ./README.md
 docs: none
-updated: 2026-09-27
+updated: 2026-12-08
 ---
 
 # Billing — Spotlight
@@ -44,7 +44,7 @@ A software bill arrives as an email attachment nobody forwards to the accountant
 
 None yet — and this screen is not ready to film. Its labels are English only, even on the Arabic site, and one card lists "Advanced analytics dashboard", a claim we are not allowed to make. The "add card" and "choose a payment method" buttons do not do anything yet.
 
-If a post needs pricing, use the pricing page instead: `docs/evidence/ar-pricing.png`, `docs/evidence/ar-pricing-compare.png` (owned by the pricing page, not this feature).
+If a post needs pricing, take a new capture of the live pricing page. `docs/evidence/ar-pricing.png` and `docs/evidence/ar-pricing-compare.png` may show the Free plan that ended on 2026-11-08: check before using them.
 
 Route to capture once the screen is translated: `/ar/s/{school}/billing`.
 
@@ -53,23 +53,24 @@ Route to capture once the screen is translated: `/ar/s/{school}/billing`.
 - Only the school's admin, accountant (and our own team) can view or change the school's plan; teachers, students and parents cannot. [actions.ts]
 - A school can see its plan, its renewal date and its past invoices in one place. [billing-dashboard.tsx, actions.ts]
 - Cancelling keeps the plan active until the end of the paid period. [billing-dashboard.tsx, actions.ts]
-- Plan prices are public: free for up to 100 students and 10 teachers; Pro at $1.50 per student per month with a $30 monthly minimum; a 14-day Pro trial with no card. [docs-en/marketing-brief.mdx]
+- The first month is free for a new school. [saas-marketing/pricing/rates.ts TRIAL_MONTHS, docs-en/pricing.mdx]
+- The price is public on the pricing page. A post points to it or invites a message; it does not restate the number. [docs-en/pricing.mdx]
 
 ## Do not say
 
-- "Sign up and pay online", "buy now", "subscribe in two clicks". Self-serve online checkout is not open; every post ends in book a demo, WhatsApp us, or apply for a pilot. A school with no plan sees a plan chooser whose payment button does nothing yet. [docs-en/marketing-brief.mdx, billing-dashboard.tsx]
-- Anything from the trial card, especially "Advanced analytics dashboard" and "Priority customer support". [billing-dashboard.tsx, docs-en/marketing-brief.mdx]
+- "Sign up and pay online", "buy now", "subscribe in two clicks". Self-serve online checkout is not open; every post ends in one invitation to message us or try the free month. A school with no plan sees a plan chooser whose payment button does nothing yet. [billing-dashboard.tsx]
+- Anything from the trial card, especially "Advanced analytics dashboard" and "Priority customer support". [billing-dashboard.tsx]
 - That billing is in Arabic. The page's labels are hardcoded English. [README.md]
 - That billing is in the school menu. Today the side-menu entry is shown only to our own team; a school admin reaches it by its address. [template/platform-sidebar/config.ts]
-- That the pilot is a plan on this page. The MENA-10 pilot is separate from the price list — never mix them. [docs-en/marketing-brief.mdx]
+- Any free plan, "free forever", "free up to 100 students", a three-month pilot, MENA-10 or a 14-day trial. All ended on 2026-11-08. Only the first month is free. [rates.ts, docs-en/pricing.mdx]
 - "Paying customers", school counts, money saved.
 
 ## Post angles
 
-1. "Under 100 students? Free. Forever." — owner — trust — the price card from the brief, not this screen.
-2. "A 40-student school on Pro pays $30 a month, not $60." — owner — trust — the monthly minimum explained plainly.
+1. "Keep your notebook for the month. Try us beside it." — owner — trust — the free month, not this screen.
+2. "One price on a public page, the same for every school." — owner — trust — the pricing page, no number in the copy.
 3. "Your plan, your renewal date, your invoices — no surprise bills." — finance — trust — hold until the screen is in Arabic; then film the status card.
-4. How to: "Try Pro for 14 days, no card needed." — owner — product-proof — ends in book a demo, not a checkout link.
+4. How to: "What your school does in its free month." — owner — product-proof — ends in a message to us, not a checkout link.
 5. "What does your school pay for software today, and does anyone know when it renews?" — owner — trust — a question post leading to the price list.
 
 ## Connects to
@@ -83,4 +84,5 @@ Route to capture once the screen is translated: `/ar/s/{school}/billing`.
 - src/app/[lang]/s/[subdomain]/(school-dashboard)/billing/page.tsx
 - src/app/[lang]/s/[subdomain]/(school-dashboard)/school/billing/page.tsx
 - src/components/template/platform-sidebar/config.ts
-- content/docs-en/marketing-brief.mdx (folded into marketing.mdx on 2026-11-08 — see git history)
+- src/components/saas-marketing/pricing/rates.ts
+- content/docs-en/pricing.mdx, marketing.mdx

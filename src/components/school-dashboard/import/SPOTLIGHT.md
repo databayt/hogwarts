@@ -75,7 +75,7 @@ None yet — capture with /record. Routes to capture:
 - An imported student goes through the same setup as a student who applied online: student code, login, guardians and, once the grade matches, fees and invoices. [docs-en/admission.mdx]
 - After the import the admin can download the new logins to hand out; each password must be changed at first sign-in. [school/bulk/actions.ts, file/import/csv-import.ts]
 - Existing people are skipped rather than duplicated, and problems are reported by row number. [school/bulk/content.tsx, file/import/csv-import.ts]
-- During the pilot the school sets up nothing: the team imports the roster and the admin logs in to a populated dashboard the same day. [docs-en/pilot.mdx]
+- In the free month our team imports the school's own Excel lists with it, in week one. [docs-en/support-desk.mdx]
 
 ## Do not say
 

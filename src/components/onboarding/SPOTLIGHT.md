@@ -18,8 +18,8 @@ updated: 2026-09-27
 
 **Which onboarding is this?** The wizard a school owner uses to create a new school on balqalam.com
 — NOT the staff joining flow at `/{school}/internal-onboarding` (src/components/internal-onboarding).
-**Pilot schools do not use it:** our team sets them up and hands over a populated dashboard the same
-day (content/docs-en/pilot.mdx). This is the do-it-yourself path for a school signing up alone.
+**A school in its free month does not have to use it:** our team sets the school up with it in week one
+(content/docs-en/sales.mdx, support-desk.mdx). This is the do-it-yourself path for a school signing up alone.
 
 ## In one line
 
@@ -88,9 +88,10 @@ None yet — capture with /record. Routes to capture (Arabic, signed in as a new
 
 ## Do not say
 
-- Do not say pilot schools fill this in. In the pilot we set the school up for them, same day.
+- Do not say a school must fill this in alone. In the free month we set the school up with it. Do not
+  mention a pilot, MENA-10 or three free months: that offer ended on 2026-11-08.
 - Do not quote a setup time for the wizard (the engineering doc mentions minutes; it was never
-  measured). For the pilot path, "same day" is the approved line.
+  measured). "Same day" belonged to the old pilot; say "we set it up with you".
 - Do not say "buy now" or imply payment happens here. The price step is the school's own tuition
   for families, not a balqalam subscription, and online checkout is not open.
 - Do not say legal terms or compliance are handled. The terms documents are not finished, and the
@@ -117,7 +118,7 @@ None yet — capture with /record. Routes to capture (Arabic, signed in as a new
 4. "Your Excel list, with Arabic headers, is enough." — owner — product-proof — the import step
    reads CSV, Excel or JSON and recognises Arabic column names.
 5. "What would stop you moving your school to a new system this term?" — owner — trust — invite
-   the fear, answer with the do-it-yourself wizard or the same-day pilot setup.
+   the fear, answer with the do-it-yourself wizard or with our team setting it up with them.
 
 ## Connects to
 
@@ -137,4 +138,4 @@ None yet — capture with /record. Routes to capture (Arabic, signed in as a new
 - src/components/form/footer.tsx; src/app/[lang]/onboarding/page.tsx; src/app/[lang]/onboarding/overview/page.tsx
 - src/components/internal-onboarding/config.ts; src/app/[lang]/s/[subdomain]/internal-onboarding/page.tsx
 - src/components/internationalization/school-en.json (school.onboarding)
-- content/docs-en/onboarding.mdx, provision.mdx, pilot.mdx, marketing-brief.mdx
+- content/docs-en/onboarding.mdx, provision.mdx, sales.mdx, support-desk.mdx

@@ -48,16 +48,16 @@ To capture more (with /record): the same page in Arabic and English at `/ar/s/{s
 
 ## What you can say
 
-- Arabic is the default language, not a translation added later. [config.ts, marketing-brief.mdx]
+- Arabic is the default language, not a translation added later. [config.ts]
 - The whole interface turns right-to-left in Arabic and left-to-right in English. [config.ts, docs-en/internationalization.mdx]
 - One tap in the top bar switches the entire system between Arabic and English. [language-switcher.tsx, template/platform-header/content.tsx]
-- The interface carries 2,247 Arabic strings and 2,243 English ones. [marketing-brief.mdx, safe-to-cite list]
 - Every new piece of screen text has to exist in both Arabic and English, or the build fails; the two languages cannot drift apart unnoticed. [CLAUDE.md, README.md]
 - Report cards and transcripts print in Arabic unless the school chooses English. [file/generate/render-report-card-pdf.ts]
-- It works in Khartoum or Riyadh from the first day without an English-speaking administrator. [marketing-brief.mdx]
+- It works in Khartoum or Riyadh from the first day without an English-speaking administrator. [config.ts]
 
 ## Do not say
 
+- A count of Arabic strings ("2,247"). It was counted in August and is out of date.
 - "Every word is in Arabic" or "100% Arabic". Some English still shows: a few tabs and status lines, the filter menu on list pages, and the grade-template builder (open items in ISSUE.md).
 - "Hijri calendar support". It does not exist.
 - "Supports many languages" or naming a third language. There are two: Arabic and English. Adding a third is an untested plan.
@@ -92,5 +92,5 @@ To capture more (with /record): the same page in Arabic and English at `/ar/s/{s
 - src/components/file/generate/render-report-card-pdf.ts
 - src/app/manifest.ts
 - content/docs-en/internationalization.mdx
-- content/docs-en/marketing-brief.mdx (folded into marketing.mdx on 2026-11-08 — see git history)
+- content/docs-en/marketing.mdx
 - docs/evidence/attendance-overview-ar.png, docs/evidence/attendance-overview-en.png, docs/evidence/profile-student-ar.png
