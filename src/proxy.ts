@@ -62,6 +62,7 @@ const publicRoutes = [
   "/new-verification",
   "/features",
   "/pricing",
+  "/brochure",
   "/community",
   "/wa-preview",
   // The offline library: served by the service worker when navigation fails,

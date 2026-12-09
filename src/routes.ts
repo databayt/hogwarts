@@ -15,6 +15,7 @@ export const publicRoutes = [
   "/setting",
   "/features",
   "/pricing",
+  "/brochure",
   "/community",
   "/docs",
   "/lumos",
