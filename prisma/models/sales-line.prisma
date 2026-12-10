@@ -1,0 +1,86 @@
+/**
+ * The Balqalam WhatsApp sales line (hogwarts#596/#597/#598).
+ *
+ * Platform-level (no schoolId): these rows are about prospect schools that are
+ * not tenants yet. Postgres is the source of truth for the line's state and
+ * its conversations; Twenty only mirrors the stage. Not in TENANT_SCOPED_MODELS
+ * on purpose.
+ */
+
+/// The line's one row (id "main"): the kill switch and the send rules.
+model SalesLine {
+  id          String   @id @default("main")
+  /// Nothing automatic goes out while true (first touches and replies alike).
+  paused      Boolean  @default(false)
+  /// First-touch messages per Khartoum day.
+  dailyCap    Int      @default(10)
+  quietStart  String   @default("09:00")
+  quietEnd    String   @default("20:00")
+  tz          String   @default("Africa/Khartoum")
+  /// Waves that must not send (a wave id, as in the funnel ledgers).
+  stoppedWaves String[] @default([])
+  instance    String   @default("balqalam-sales")
+  updatedAt   DateTime @updatedAt
+
+  @@map("sales_line")
+}
+
+/// One conversation = one phone. companyId is the Twenty company when we reached
+/// out first; null for an inbound lead nobody had on the list.
+model SalesChat {
+  id        String    @id @default(cuid())
+  /// E.164 with a leading "+".
+  phone     String    @unique
+  /// The WhatsApp @lid of the same person, when a message carried both addresses.
+  lid       String?   @unique
+  companyId String?
+  wave      String?
+  /// "agent" answers; "human" = a person owns the chat, the agent is silent.
+  mode      String    @default("agent")
+  /// new | warm | discovery | handoff | stopped
+  stage     String    @default("new")
+  /// { studentCount, currentSystem, decisionMaker, trialRequested, filmSent, qualifyScore, handoffReason }
+  qualify   Json      @default("{}")
+  optedOut  Boolean   @default(false)
+  lastAt    DateTime?
+  /// "in" | "out" | "human"
+  lastFrom  String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  messages SalesMessage[]
+
+  @@index([companyId])
+  @@index([wave])
+  @@map("sales_chats")
+}
+
+model SalesMessage {
+  id          String    @id @default(cuid())
+  chatId      String
+  /// "in" | "out"
+  direction   String
+  /// Evolution's key.id: unique, so a redelivered webhook cannot double-count.
+  evolutionId String?   @unique
+  text        String
+  /// sent | delivered | read | failed   (inbound rows: "received")
+  status      String    @default("sent")
+  /// agent | human | line   ("line" = a wave's first touch from the funnel)
+  by          String
+  /// A first touch's idempotency key: the same body, touch and chat is never sent twice.
+  bodyHash    String?
+  touch       Int?
+  /// Inbound claim: the burst's answering run, so a message is answered once.
+  claimToken  String?
+  claimedAt   DateTime?
+  settledAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  chat SalesChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, createdAt])
+  @@index([chatId, bodyHash])
+  @@index([direction, settledAt])
+  @@map("sales_messages")
+}
