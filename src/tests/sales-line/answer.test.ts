@@ -302,7 +302,8 @@ describe("the answer", () => {
     const ps = patches()
     expect(ps[0]).toEqual({
       studentCount: 300,
-      currentSystem: "excel",
+      studentCountBand: "MID",
+      currentSystem: "EXCEL",
       decisionMaker: "owner",
       qualifyScore: 90,
     })

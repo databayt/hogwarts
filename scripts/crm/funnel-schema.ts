@@ -361,6 +361,36 @@ export const COMPANY_FUNNEL_FIELDS: FieldDef[] = [
     description:
       "The exact first message, rendered for this school. The Slack card prints it.",
   },
+  // hogwarts#598 — what the WhatsApp sales agent learns in the chat
+  // (src/lib/sales-line/twenty.ts mirrorQualify writes these).
+  {
+    name: "studentCount",
+    label: "Students",
+    type: "NUMBER",
+    icon: "IconUsers",
+    description: "Student count the school gave in the sales chat.",
+  },
+  {
+    name: "currentSystemName",
+    label: "Current system (name)",
+    type: "TEXT",
+    icon: "IconDatabase",
+    description: "The product they use today, when currentSystem is COMPETITOR.",
+  },
+  {
+    name: "decisionMaker",
+    label: "Decision maker",
+    type: "TEXT",
+    icon: "IconUserCheck",
+    description: "Who decides on a new system, in the school's own words.",
+  },
+  {
+    name: "qualifyScore",
+    label: "Qualify score",
+    type: "NUMBER",
+    icon: "IconChecklist",
+    description: "0-100 from the chat answers (src/components/sales-agent/steps-pure.ts).",
+  },
   // hogwarts#594 — the fit score (scripts/funnel/score.ts --apply writes both).
   {
     name: "fitScore",

@@ -76,6 +76,26 @@ export async function markReplied(companyId: string): Promise<boolean> {
 export const markOptedOut = (companyId: string) =>
   patchCompany(companyId, { outreachStatus: "OPTED_OUT" })
 
+/** Twenty's `studentCountBand` SELECT (scripts/crm/funnel-schema.ts). */
+export function studentBand(n: number): "MICRO" | "SMALL" | "MID" | "LARGE" {
+  if (n < 100) return "MICRO"
+  if (n < 300) return "SMALL"
+  if (n < 1000) return "MID"
+  return "LARGE"
+}
+
+/** The agent's free-text answer → Twenty's `currentSystem` SELECT option. */
+export function systemOption(
+  v: string
+): "NONE" | "PAPER" | "EXCEL" | "COMPETITOR" | "UNKNOWN" {
+  const t = v.trim().toLowerCase()
+  if (!t) return "UNKNOWN"
+  if (/^(none|nothing|لا شيء|لا يوجد)$/.test(t)) return "NONE"
+  if (/^paper$|ورق|دفتر|دفاتر/.test(t)) return "PAPER"
+  if (/^excel$|اكسل|إكسل|sheet/.test(t)) return "EXCEL"
+  return "COMPETITOR"
+}
+
 /** Qualification answers, then DISCOVERY (alone) once all three are in and the school is not past it. */
 export async function mirrorQualify(
   companyId: string,
@@ -89,7 +109,14 @@ export async function mirrorQualify(
 ): Promise<void> {
   const body: Record<string, unknown> = {}
   if (q.studentCount != null) body.studentCount = q.studentCount
-  if (q.currentSystem) body.currentSystem = q.currentSystem
+  if (q.studentCount != null) body.studentCountBand = studentBand(q.studentCount)
+  if (q.currentSystem) {
+    // `currentSystem` is a SELECT in Twenty: a free-text value would fail the
+    // whole PATCH. The named product (if any) goes to the TEXT field beside it.
+    body.currentSystem = systemOption(q.currentSystem)
+    if (body.currentSystem === "COMPETITOR")
+      body.currentSystemName = q.currentSystem.slice(0, 120)
+  }
   if (q.decisionMaker) body.decisionMaker = q.decisionMaker
   if (q.qualifyScore != null) body.qualifyScore = q.qualifyScore
   if (Object.keys(body).length) await patchCompany(companyId, body)
