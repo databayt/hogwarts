@@ -68,6 +68,8 @@
     "crm:funnel-variant": "tsx scripts/funnel/variant.ts",
     "crm:funnel-learn": "tsx scripts/funnel/learn.ts",
     "crm:funnel-next-wave": "tsx scripts/funnel/next-wave.ts",
+    "crm:funnel-score": "tsx scripts/funnel/score.ts",
+    "crm:funnel-receipts": "tsx scripts/funnel/receipts.ts",
     "crm:funnel-loop": "bash scripts/funnel/loop.sh",
     "crm:funnel-metrics": "tsx scripts/funnel/metrics.ts",
     "crm:funnel-today": "tsx scripts/funnel/today.ts",

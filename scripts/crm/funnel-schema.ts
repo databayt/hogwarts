@@ -361,6 +361,22 @@ export const COMPANY_FUNNEL_FIELDS: FieldDef[] = [
     description:
       "The exact first message, rendered for this school. The Slack card prints it.",
   },
+  // hogwarts#594 — the fit score (scripts/funnel/score.ts --apply writes both).
+  {
+    name: "fitScore",
+    label: "Fit score",
+    type: "NUMBER",
+    icon: "IconTargetArrow",
+    description:
+      "0-100: how worth a first message this school is (src/lib/funnel/score.ts). A >= 60, B >= 35, else C.",
+  },
+  {
+    name: "scoredAt",
+    label: "Scored at",
+    type: "DATE_TIME",
+    icon: "IconCalendarStats",
+    description: "When fitScore was last computed.",
+  },
 ]
 
 export const FUNNEL_SCHEMA = {
