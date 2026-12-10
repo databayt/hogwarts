@@ -30,7 +30,10 @@
  *
  * WHAT EACH LANE ACTUALLY DOES
  *
- *   whatsapp  Flips stage → SHORTLISTED and stops. The Twenty workflow
+ *   whatsapp  With `--transport=line` (or SALES_LINE=1) it sends through the sales
+ *             line, gated (approved wave, hours, daily cap, jitter 3-7 min, `--no-jitter`
+ *             for tests); a 503 falls back to the card below. Otherwise:
+ *             Flips stage → SHORTLISTED and stops. The Twenty workflow
  *             ("School shortlisted → outreach") owns the rest: HTTP → Hermes →
  *             a Slack card with the opening message + wa.me link → a HUMAN
  *             sends and marks SENT. Refused unless that workflow has an ACTIVE
@@ -81,7 +84,10 @@ import {
 } from "./queue"
 import {
   fromFor as fromForBase,
+  jitterPause,
+  lineWanted,
   resolveTransport,
+  sendThroughLine,
   sendEmailTouch,
   WORKFLOW_NAME,
   workflowIsActive,
@@ -269,15 +275,27 @@ async function main() {
 
 
   if (LANE === "whatsapp") {
-    if (!(await workflowIsActive(t)))
-      throw new Error(
-        `workflow "${WORKFLOW_NAME}" has no ACTIVE version. Flipping stages now would strand ${batch.length} schools at SHORTLISTED with no Slack card and no message. Deploy + activate it over the API first (sequence + verifier: scripts/crm/workflow-spec.ts), then re-run.`
-      )
+    const useLine = lineWanted()
+    let lineDown = false // a 503: the rest of the batch goes by card
+    let stopped = false
+    let cardChecked = false
+    const needCard = async () => {
+      if (cardChecked) return
+      if (!(await workflowIsActive(t)))
+        throw new Error(
+          `workflow "${WORKFLOW_NAME}" has no ACTIVE version. Flipping stages now would strand ${batch.length} schools at SHORTLISTED with no Slack card and no message. Deploy + activate it over the API first (sequence + verifier: scripts/crm/workflow-spec.ts), then re-run.`
+        )
+      cardChecked = true
+    }
+    if (!useLine) await needCard()
     console.log(
-      `  Flipping ${batch.length} → SHORTLISTED (the workflow takes it from there):`
+      useLine
+        ? `  Sending ${batch.length} touch-1 WhatsApp messages through the sales line (gated; card fallback on 503):`
+        : `  Flipping ${batch.length} → SHORTLISTED (the workflow takes it from there):`
     )
     const done: string[] = []
     const rows: LedgerRow[] = []
+    let lineSent = 0
     for (const r of batch) {
       const g = gate(r)
       if (!g.ok) {
@@ -285,6 +303,51 @@ async function main() {
         continue
       }
       const m = pick(r)
+      if (useLine && !lineDown) {
+        if (lineSent > 0) await jitterPause()
+        const out = await sendThroughLine({
+          wave: WAVE,
+          companyId: r.id,
+          variantId: m.v.id,
+          touch: 1,
+          to: r.to,
+          text: m.text,
+          bodyHash: proposal?.approved?.bodyHashes[m.v.id] ?? "",
+          approval: g,
+        })
+        if (out.kind === "refused") {
+          refuse(r, out.why)
+          if (out.scope === "run") {
+            stopped = true
+            break
+          }
+          continue
+        }
+        if (out.kind === "sent") {
+          await t.rest("PATCH", `companies/${r.id}`, {
+            stage: "CONTACTED",
+            outreachStatus: "SENT",
+            lastOutreachAt: new Date().toISOString(),
+            outreachWave: WAVE,
+            outreachVariant: m.v.id,
+            outreachMessage: m.text,
+          })
+          console.log(`    ✓ [${r.seg}] ${r.name.slice(0, 48)}  (${m.v.id}, line ${out.messageId})`)
+          done.push(r.id)
+          lineSent++
+          const row = ledgerRow(r, m.v.id, "sent")
+          rows.push({
+            ...row,
+            messageId: out.messageId,
+            transport: "line",
+            events: row.events.map((e) => ({ ...e, messageId: out.messageId, transport: "line" as const })),
+          })
+          continue
+        }
+        lineDown = true
+        console.log(`    ! the line is down (${out.why}) — falling back to the wa.me card for the rest`)
+      }
+      await needCard()
       // `r.to` IS the verified E.164 mobile in this lane — write it back so the
       // card's wa.me link is built from a dialable number, not the raw import.
       // outreachMessage rides the same PATCH: the trigger fires on `stage`,
@@ -301,12 +364,13 @@ async function main() {
         outreachVariant: m.v.id,
         outreachMessage: m.text,
       })
-      console.log(`    ✓ [${r.seg}] ${r.name.slice(0, 48)}  (${m.v.id})`)
+      console.log(`    ✓ [${r.seg}] ${r.name.slice(0, 48)}  (${m.v.id}, card)`)
       done.push(r.id)
       rows.push(ledgerRow(r, m.v.id, "queued"))
     }
+    if (stopped) console.log("    ■ stopped: the rest of the batch waits (see the refusal above)")
     receipt(LANE, batch, done)
-    console.log(`  ledger → ${appendRows(WAVE, rows)}`)
+    if (rows.length) console.log(`  ledger → ${appendRows(WAVE, rows)}`)
   } else if (LANE === "email") {
     if (!REPLY_TO || !emailOf(REPLY_TO))
       throw new Error(

@@ -48,6 +48,10 @@ export interface Variant {
 
 export type EventKind =
   | "delivered"
+  /** WhatsApp line receipt: the recipient opened it. */
+  | "read"
+  /** WhatsApp line receipt: the line could not deliver it. */
+  | "failed"
   | "bounced"
   | "complained"
   | "replied"
@@ -72,6 +76,9 @@ export interface LedgerEvent {
   touch?: number
   /** Login of the person who logged it (Machine `log --by`). */
   by?: string
+  /** The sales line's message id, when this touch went through it. */
+  messageId?: string
+  transport?: "line"
 }
 
 export interface LedgerRow {
@@ -85,6 +92,9 @@ export interface LedgerRow {
   at: string
   status: "sent" | "queued" | "failed"
   resendId?: string
+  /** Sales line (hogwarts#597): the id its receipts are matched by. */
+  messageId?: string
+  transport?: "line"
   events: LedgerEvent[]
 }
 

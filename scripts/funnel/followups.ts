@@ -41,7 +41,15 @@ import {
 import { twentyClient } from "../crm/twenty-rest"
 import { argv, DECK_URL, flag, loadEnv, waLink } from "./lib"
 import { defaultMailbox } from "./mailbox"
-import { fromFor, resolveTransport, sendEmailTouch, workflowIsActive } from "./send"
+import {
+  fromFor,
+  jitterPause,
+  lineWanted,
+  resolveTransport,
+  sendEmailTouch,
+  sendThroughLine,
+  workflowIsActive,
+} from "./send"
 import {
   addEvent,
   loadAllLedgers,
@@ -197,7 +205,11 @@ export async function runFollowups(): Promise<void> {
   )
   console.log(`  touch-2 due: ${due.length}${due.length > room && APPLY ? ` (cap lets ${room} through)` : ""}`)
 
-  const waOk = APPLY && due.some((d) => d.row.lane === "whatsapp") ? await workflowIsActive(t) : true
+  const useLine = lineWanted()
+  let lineDown = false
+  let lineSent = 0
+  // The card needs its workflow; with the line it is only the 503 fallback, checked then.
+  let waOk = APPLY && !useLine && due.some((d) => d.row.lane === "whatsapp") ? await workflowIsActive(t) : true
   let sent = 0
   let refused = 0
   for (const d of due) {
@@ -225,6 +237,7 @@ export async function runFollowups(): Promise<void> {
       console.log(`    … cap reached — the rest waits for tomorrow`)
       break
     }
+    let lineMsg: string | undefined
     try {
       if (row.lane === "email") {
         if (!REPLY_TO) throw new Error("--reply-to / FUNNEL_MAILBOX missing")
@@ -235,18 +248,56 @@ export async function runFollowups(): Promise<void> {
         })
         console.log(`    ✓ [${wave}] ${row.companyId} ${g.variant.id} (${resolveTransport()} ${id})`)
       } else {
-        if (!waOk) throw new Error(`workflow "School shortlisted → outreach" has no ACTIVE version`)
-        await t.rest("PATCH", `companies/${row.companyId}`, {
-          stage: "SHORTLISTED",
-          outreachStatus: "NOT_STARTED",
-          outreachMessage: m.text,
-        })
-        console.log(`    ✓ [${wave}] ${row.companyId} ${g.variant.id} (card queued)`)
+        let via: { messageId: string } | null = null
+        if (useLine && !lineDown) {
+          if (lineSent > 0) await jitterPause()
+          const prop = loadProposal(wave)
+          const out = await sendThroughLine({
+            wave,
+            companyId: row.companyId,
+            variantId: g.variant.id,
+            touch: act.n,
+            to: row.to,
+            text: m.text,
+            bodyHash: prop?.approved?.bodyHashes[g.variant.id] ?? "",
+            approval: { ok: true },
+          })
+          if (out.kind === "refused") {
+            console.log(`    ✗ REFUSED [${wave}] ${row.companyId} — ${out.why}`)
+            if (out.scope === "run") break
+            continue
+          }
+          if (out.kind === "sent") {
+            via = out
+            lineSent++
+          } else {
+            lineDown = true
+            console.log(`    ! the line is down (${out.why}) — falling back to the wa.me card`)
+            waOk = await workflowIsActive(t)
+          }
+        }
+        if (via) {
+          await t.rest("PATCH", `companies/${row.companyId}`, {
+            outreachStatus: "SENT",
+            lastOutreachAt: now.toISOString(),
+          })
+          console.log(`    ✓ [${wave}] ${row.companyId} ${g.variant.id} (line ${via.messageId})`)
+          lineMsg = via.messageId
+        } else {
+          if (!waOk) throw new Error(`workflow "School shortlisted → outreach" has no ACTIVE version`)
+          await t.rest("PATCH", `companies/${row.companyId}`, {
+            stage: "SHORTLISTED",
+            outreachStatus: "NOT_STARTED",
+            outreachMessage: m.text,
+          })
+          console.log(`    ✓ [${wave}] ${row.companyId} ${g.variant.id} (card queued)`)
+        }
       }
       addEvent(wave, row.companyId, {
         at: new Date().toISOString(),
         kind: "touch",
         touch: act.n,
+        ...(lineMsg ? { messageId: lineMsg, transport: "line" as const } : {}),
       })
       // Best effort — the live workspace may lack these columns.
       await t

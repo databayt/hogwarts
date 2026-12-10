@@ -10,6 +10,7 @@
 #
 # Every tick (0 tokens):   inbox --apply        hotmail replies → WARM / opt-out
 #                          delivery --apply     Resend delivered / bounced
+#                          receipts --apply     WhatsApp sales-line delivered / read / failed
 #                          sync-chatbot --apply prod chatbot leads → Twenty WARM
 #                          metrics              sales-metrics.json (funnel, stalls, pipeline)
 # Once a day:              crm:funnel-gates     the census kun's funnel-yield diffs
@@ -138,6 +139,8 @@ if [ "$HOUR" -ge 7 ] && [ "$HOUR" -le 23 ]; then
   run inbox pnpm exec tsx scripts/funnel/inbox.ts --apply
 fi
 run delivery pnpm exec tsx scripts/funnel/delivery.ts --apply
+# WhatsApp line receipts (delivered / read / failed); a no-op until a wave has gone through the line.
+run receipts pnpm exec tsx scripts/funnel/receipts.ts --apply
 [ -n "$PROD_DB" ] && run sync-chatbot env DATABASE_URL="$PROD_DB" pnpm exec tsx scripts/funnel/sync-chatbot.ts --apply
 
 # Follow-up pass over every approved wave. Dry-run (plan only) by default; it
