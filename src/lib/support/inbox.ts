@@ -130,6 +130,11 @@ export const inboxQuerySchema = z.object({
     .optional()
     .refine((v) => !v || !Number.isNaN(new Date(v).getTime()), "bad since"),
   limit: z.coerce.number().int().min(1).max(200).default(100),
+  /** "1" / "true": text and reply come back through the scrub (see the route). */
+  scrubbed: z
+    .enum(["1", "true", "0", "false"])
+    .optional()
+    .transform((v) => v === "1" || v === "true"),
 })
 
 export const inboxPatchSchema = z

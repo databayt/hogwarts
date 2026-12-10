@@ -5,6 +5,10 @@
  * The support inbox, for the engine Mac. Bearer SUPPORT_INBOX_TOKEN.
  *
  *   GET   ?since=<ISO>&limit=<1..200>  items updated after `since`, oldest first
+ *         &scrubbed=1  text and reply pass the scrub first: a clean one comes
+ *         back as is, one with a phone, email, code or PIN is withheld (the
+ *         scrub only judges, it never rewrites); attachments are dropped and
+ *         `scrubHits` lists the kinds. Default (unset) is unchanged.
  *   PATCH { id, status?, caseId?, issueNumber?, reply? }  reply is delivered once
  *
  * Cross-tenant on purpose (the engine reads every school's items); the token
@@ -20,6 +24,7 @@ import {
   inboxPatchSchema,
   inboxQuerySchema,
 } from "@/lib/support/inbox"
+import { scrub } from "@/lib/support/scrub"
 import { deliverSupportReply, type SupportDelivery } from "@/lib/support/reply"
 
 export const dynamic = "force-dynamic"
@@ -83,6 +88,28 @@ function shape(r: Row, attachments: unknown) {
   }
 }
 
+/** The scrubbed view of an item: unclean text or reply is withheld, evidence dropped. */
+function scrubbedShape(item: ReturnType<typeof shape>) {
+  const kinds = new Set<string>()
+  const clean = (value: string | null): string | null => {
+    if (!value) return value
+    const verdict = scrub(value)
+    if (verdict.ok) return value
+    for (const h of verdict.hits) kinds.add(h.kind)
+    return "[withheld: personal data]"
+  }
+  const text = clean(item.text) as string
+  const reply = clean(item.reply)
+  return {
+    ...item,
+    text,
+    reply,
+    attachments: [],
+    scrubbed: true as const,
+    scrubHits: [...kinds],
+  }
+}
+
 function gate(request: Request): NextResponse | null {
   const verdict = checkInboxToken(request)
   if (verdict === "unconfigured")
@@ -100,10 +127,11 @@ export async function GET(request: Request) {
   const parsed = inboxQuerySchema.safeParse({
     since: url.searchParams.get("since") ?? undefined,
     limit: url.searchParams.get("limit") ?? undefined,
+    scrubbed: url.searchParams.get("scrubbed") ?? undefined,
   })
   if (!parsed.success)
     return NextResponse.json({ error: "bad query" }, { status: 400 })
-  const { since, limit } = parsed.data
+  const { since, limit, scrubbed } = parsed.data
 
   const rows = (await db.supportItem.findMany({
     where: since ? { updatedAt: { gt: new Date(since) } } : {},
@@ -113,7 +141,11 @@ export async function GET(request: Request) {
   })) as Row[]
 
   const items = await Promise.all(
-    rows.map(async (r) => shape(r, await withEvidenceUrls(r.attachments)))
+    rows.map(async (r) => {
+      // Scrubbed mode never signs evidence links: it drops them.
+      const item = shape(r, scrubbed ? [] : await withEvidenceUrls(r.attachments))
+      return scrubbed ? scrubbedShape(item) : item
+    })
   )
   const cursor = items.length
     ? items[items.length - 1].updatedAt

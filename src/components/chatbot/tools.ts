@@ -6,8 +6,10 @@ import { tool, type ToolSet } from "ai"
 import { z } from "zod"
 
 import { recordSupportItem } from "@/lib/support/inbox"
+import { scrub } from "@/lib/support/scrub"
 
 import { liveKbEnabled, loadLiveEntries, toTopics } from "./knowledge"
+import { callKunTool, kunMcpEnabled } from "./kun-mcp"
 import codeIndex from "./support-code-index.json"
 import supportRoutes from "./support-routes.json"
 import { matchTopics, normalize, terms } from "./support"
@@ -22,6 +24,8 @@ import { matchTopics, normalize, terms } from "./support"
  *  - search_code  the build-time product map (routes and menu labels only —
  *                 never source text, env names or file contents)
  *  - open_case    hand the case to the support inbox
+ *  - ask_kun      (only with KUN_MCP_SUPPORT_TOKEN) the company support MCP's
+ *                 knowledge base + code map, for what search_kb did not find
  *
  * Every tool swallows its own failure and returns an empty result: a broken
  * tool must cost the answer a lookup, never the reply.
@@ -56,12 +60,19 @@ export interface ToolContext {
 
 /** Three or four lines for the system prompt when tools are on. */
 export function toolPrompt(): string {
-  return [
+  const lines = [
     "## Tools",
     "- search_kb: look up the guide or a solved case before saying you don't know. find_route / search_code: answer \"where do I find X\" with the page's name.",
     "- open_case: call it when you cannot answer, or the user reports a bug or a problem, then tell them the team will follow up.",
     "- Answer in the user's language. Never invent a feature, page, button or price: if the tools return nothing, say so.",
-  ].join("\n")
+  ]
+  if (kunMcpEnabled())
+    lines.splice(
+      3,
+      0,
+      "- ask_kun: only when search_kb found nothing, for a how-to or \"where is X\" in the wider support knowledge."
+    )
+  return lines.join("\n")
 }
 
 const ANSWER_CHARS = 600
@@ -175,8 +186,38 @@ async function safely<T>(name: string, empty: T, run: () => Promise<T> | T) {
   }
 }
 
+const ASK_KUN_CHARS = 1500
+
+/**
+ * search_kb then search_code on the company support MCP, as one compact text.
+ * The question leaves the building, so it goes only if the scrub finds no
+ * phone, email, code, PIN in it; otherwise (or with nothing found) the result
+ * is empty.
+ */
+export async function askKun(
+  ctx: ToolContext,
+  query: string,
+  signal?: AbortSignal
+): Promise<{ found: boolean; text: string }> {
+  void ctx
+  const q = query.trim()
+  if (!kunMcpEnabled() || !scrub(q).ok) return { found: false, text: "" }
+  const opts = { signal }
+  const [kb, code] = await Promise.all([
+    callKunTool("search_kb", { query: q }, opts),
+    callKunTool("search_code", { query: q }, opts),
+  ])
+  const parts = [
+    kb && `Knowledge:\n${kb}`,
+    code && `Code map:\n${code}`,
+  ].filter((p): p is string => Boolean(p))
+  return parts.length
+    ? { found: true, text: trim(parts.join("\n\n"), ASK_KUN_CHARS) }
+    : { found: false, text: "" }
+}
+
 export function buildTools(ctx: ToolContext): ToolSet {
-  return {
+  const tools: ToolSet = {
     search_kb: tool({
       description:
         "Search the support guides and solved cases for how to do something in Balqalam. Returns up to 5 {slug, title, answer, source}.",
@@ -211,4 +252,18 @@ export function buildTools(ctx: ToolContext): ToolSet {
         safely("open_case", { ok: false }, () => openCase(ctx, summary)),
     }),
   }
+  // Extra, and only with the company MCP's token: the other four stay as they are.
+  if (kunMcpEnabled())
+    tools.ask_kun = tool({
+      description:
+        "Search databayt's support knowledge and code map for a how-to or \"where is X\" when search_kb found nothing. Arabic or English. Returns {found, text}.",
+      inputSchema: z.object({
+        query: z.string().min(2).max(300).describe("The question, in the user's words"),
+      }),
+      execute: ({ query }, { abortSignal }) =>
+        safely("ask_kun", { found: false, text: "" }, () =>
+          askKun(ctx, query, abortSignal)
+        ),
+    })
+  return tools
 }

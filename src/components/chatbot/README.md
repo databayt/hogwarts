@@ -175,6 +175,7 @@ chatbot/
 ├── provider.ts            # server-only — the breaker in front of Claude
 ├── server.ts              # server-only — prepareChat, cached school read
 ├── fake-provider.ts       # CHATBOT_FAKE_PROVIDER=1 scripted answers for e2e (never prod)
+├── kun-mcp.ts             # server-only — JSON-RPC client for the company support MCP (never throws)
 ├── tools.ts               # server-only — the four lookup tools (search_kb, find_route, search_code, open_case), step cap, model allow-list
 ├── support-code-index.json # Build-time product map (routes + menu labels only) read by search_code / find_route
 ├── capture.ts             # Funnel capture — newest message → one Prospect, never regressed
@@ -224,6 +225,15 @@ committed because Workers have no file system.
   ends as `cut_off` like any mid-answer failure. Each tool swallows its own
   error and returns an empty result, so a broken lookup costs a lookup, not the
   reply.
+- **`ask_kun`** (2026-12-10, databayt/hogwarts#600, epic databayt/kun#341): a fifth,
+  extra tool, registered only when `KUN_MCP_SUPPORT_TOKEN` is set. For a how-to
+  or "where is X" that `search_kb` missed, it calls `search_kb` and `search_code`
+  on the company support MCP (`kun-mcp.ts`: JSON-RPC `tools/call` over POST to
+  `KUN_MCP_URL`, default `https://kun.databayt.org/api/mcp`, Bearer token, 4 s
+  timeout, null on any failure) and returns one compact text (1,500 chars). The
+  question is run through `scrub` first and never leaves with a phone, email,
+  code or PIN. It spends one of the 3 steps like any tool; no model call of its
+  own. Without the token the four tools and the prompt are exactly as before.
 - **Not covered**: the Claude lane has no tools (the ladder is Claude, then Groq
   with tools, then the guide's own answer).
 
@@ -235,9 +245,12 @@ sends an in-app notification when the user is known. With no thread left it
 falls back to the notification alone.
 
 Env vars: `SUPPORT_LIVE_KB` (`search_kb` reads LIVE entries; ships dark),
-`CHATBOT_TOOLS` (`0` = off), `GROQ_CHAT_MODEL` (must be on the allow-list for
+`CHATBOT_TOOLS` (`0` = off), `KUN_MCP_SUPPORT_TOKEN` (enables `ask_kun`; secret,
+Worker env only), `KUN_MCP_URL` (optional override), `GROQ_CHAT_MODEL` (must be on the allow-list for
 tools), `SUPPORT_INBOX_TOKEN` (the engine's side of the inbox; see
-`DEPLOYMENT.md`).
+`DEPLOYMENT.md`). The inbox GET also takes `scrubbed=1`: text and reply that the
+scrub flags come back as `[withheld: personal data]` with `scrubHits`, attachments
+are dropped; unset, the response is unchanged.
 
 ## Knowledge base
 

@@ -169,3 +169,7 @@ Plan: `~/.claude/plans/read-hogwarts-chatbot-idempotent-micali.md` (phases 3–6
   `open_case`; only the Groq fallback looks things up.
 - Groq tool steps are not recorded in spend (`spend.ts` ledgers Claude only),
   so the step count per answer is invisible.
+- `ask_kun` (hogwarts#600) is Groq-lane only and unproven on prod: it needs
+  `KUN_MCP_SUPPORT_TOKEN` in the Worker secrets (kun#341). The inbox `scrubbed=1`
+  mode has no roster, so a student's name alone is not caught (phone, email, code,
+  PIN are).
