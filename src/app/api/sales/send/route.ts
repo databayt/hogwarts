@@ -62,6 +62,13 @@ export async function POST(req: Request) {
     const dup = await findDuplicateTouch(existing.id, b.bodyHash, b.touch)
     if (dup)
       return NextResponse.json({ messageId: dup.evolutionId, duplicate: true })
+    // A school that answered is in a conversation: the agent or a person owns
+    // it now, and a scripted follow-up on top of their reply reads as a bot.
+    const replied = await db.salesMessage.count({
+      where: { chatId: existing.id, direction: "in" },
+    })
+    if (replied > 0)
+      return NextResponse.json({ error: "replied" }, { status: 409 })
   }
 
   const now = new Date()

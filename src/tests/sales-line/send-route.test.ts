@@ -13,7 +13,12 @@ import {
 } from "@/lib/sales-line/store"
 import { POST } from "@/app/api/sales/send/route"
 
-vi.mock("@/lib/db", () => ({ db: { salesChat: { findUnique: vi.fn() } } }))
+vi.mock("@/lib/db", () => ({
+  db: {
+    salesChat: { findUnique: vi.fn() },
+    salesMessage: { count: vi.fn(async () => 0) },
+  },
+}))
 vi.mock("@/lib/sales-line/store", () => ({
   getLine: vi.fn(),
   sentToday: vi.fn(),
@@ -152,6 +157,19 @@ describe("POST /api/sales/send", () => {
     } as never)
     const res = await call()
     expect(await res.json()).toEqual({ messageId: "EVO0", duplicate: true })
+    expect(sendLineText).not.toHaveBeenCalled()
+  })
+
+  it("a school that already replied gets no scripted touch (409 replied)", async () => {
+    vi.mocked(db.salesChat.findUnique).mockResolvedValue({
+      id: "c",
+      optedOut: false,
+    } as never)
+    vi.mocked(findDuplicateTouch).mockResolvedValue(null as never)
+    vi.mocked(db.salesMessage.count).mockResolvedValueOnce(1 as never)
+    const res = await call({ ...BODY, touch: 2 })
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ error: "replied" })
     expect(sendLineText).not.toHaveBeenCalled()
   })
 

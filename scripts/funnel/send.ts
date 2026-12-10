@@ -186,6 +186,13 @@ export class LineRefused extends Error {
   }
 }
 
+/** The line said no for this one school (409/422): skip it, keep the run. */
+export class LineRowRefused extends Error {
+  constructor(public reason: string) {
+    super(reason)
+  }
+}
+
 async function lineFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const secret = (process.env.SALES_LINE_SECRET ?? "").trim()
   if (!secret) throw new Error("SALES_LINE_SECRET is missing — the line refuses an unsigned call")
@@ -200,7 +207,11 @@ async function lineFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   const body = (await res.json().catch(() => ({}))) as { error?: string }
   if (res.status === 503) throw new LineDown(body.error ?? "line_down")
-  if (res.status === 423) throw new LineRefused(body.error ?? "refused")
+  if (res.status === 423 || res.status === 429)
+    throw new LineRefused(body.error ?? "refused")
+  // Per-school refusals (opted out, already replied, bad number): skip the row.
+  if (res.status === 409 || res.status === 422)
+    throw new LineRowRefused(body.error ?? "refused")
   if (!res.ok) throw new Error(`line ${path} ${res.status}: ${body.error ?? ""}`)
   return body as T
 }
@@ -258,6 +269,8 @@ export async function sendThroughLine(m: LineSend, now = new Date()): Promise<Li
     })
     return { kind: "sent", messageId }
   } catch (e) {
+    if (e instanceof LineRowRefused)
+      return { kind: "refused", why: `the line refused this school: ${e.reason}`, scope: "row" }
     if (e instanceof LineRefused) return { kind: "refused", why: `the line refused: ${e.reason}`, scope: "run" }
     if (e instanceof LineDown) return { kind: "down", why: e.message }
     throw e
