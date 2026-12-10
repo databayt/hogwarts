@@ -6,6 +6,7 @@ import {
   buildProposal,
   checkApproval,
   checkFollowUp,
+  supersedeProposal,
 } from "@/lib/funnel/proposal"
 import type { Variant } from "@/lib/funnel/waves"
 
@@ -91,5 +92,34 @@ describe("follow-up hashes", () => {
   it("a follow-up is never drawn as an opener", async () => {
     const { chooseVariant } = await import("@/lib/funnel/waves")
     expect(chooseVariant("c1", "whatsapp", all, new Map()).id).toBe("wa-ar@2")
+  })
+})
+
+describe("order, score and supersede", () => {
+  const e = env("https://v/1.mp4")
+  it("records the draw order (top by default) and keeps the row score", () => {
+    expect(buildProposal("w2", rows, [v], e).order).toBe("top")
+    const scored = [{ ...rows[0], score: 12 }]
+    const p = buildProposal("w2", scored, [v], e, new Date(), "bottom")
+    expect(p.order).toBe("bottom")
+    expect(p.rows[0].score).toBe(12)
+  })
+  it("score and order do not touch the approval hash", () => {
+    const a = approveProposal(
+      buildProposal("w2", [{ ...rows[0], score: 3 }], [v], e, new Date(), "spread"),
+      "owner"
+    )
+    expect(checkApproval(a, "c1", [v], e).ok).toBe(true)
+    expect(a.approved?.bodyHashes["wa-ar@2"]).toBe(bodyHash(v, e))
+  })
+  it("a superseded proposal cannot be approved, sent or followed up", () => {
+    const p = buildProposal("w2", rows, [v], e)
+    const a = approveProposal(p, "owner")
+    const s = supersedeProposal(a)
+    expect(s.superseded).toBe(true)
+    const g = checkApproval(s, "c1", [v], e)
+    expect(!g.ok && g.why).toMatch(/superseded/)
+    expect(checkFollowUp(s, "c1", 2, [v], e).ok).toBe(false)
+    expect(() => approveProposal(supersedeProposal(p), "owner")).toThrow(/superseded/)
   })
 })

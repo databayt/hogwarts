@@ -3,6 +3,12 @@
  *
  *   pnpm crm:funnel-next-wave                 plan wN+1 from the ledgers + queue
  *   pnpm crm:funnel-next-wave --size=20       override the wave size
+ *   pnpm crm:funnel-next-wave --lane=whatsapp --size=10   one lane only (a WhatsApp-only wave)
+ *   pnpm crm:funnel-next-wave --order=bottom|top|spread   which end of the fit-score ranking
+ *                                             to draw from (hogwarts#595): top = today's queue
+ *                                             head (default), bottom = lowest scores first,
+ *                                             spread = evenly across the ranking. Scores are
+ *                                             computed in-process, no --apply needed first.
  *
  * A wave is the shortlist: 10 schools in total across lanes, WhatsApp first
  * (D-20261202-sales-wave-yes). It steps up the ramp (10 → 20 → 30) only after
@@ -18,6 +24,7 @@
  *   --propose               write scripts/crm/.data/waves/<wN+1>.proposal.json
  *                           (ids + body hashes only; "approved": null)
  *   --propose --wave=w1     the same for an existing queued ledger
+ *   --supersede <wave>      mark a proposal replaced; it can no longer be approved or sent
  *   --approve <wave> --by <login>
  *                           stamp the proposal; tick --apply refuses every row
  *                           of a wave without it, or whose variant text / film
@@ -29,8 +36,10 @@
 import {
   approveProposal,
   buildProposal,
+  supersedeProposal,
   type ProposalRow,
 } from "@/lib/funnel/proposal"
+import { pickByOrder, type DrawOrder } from "@/lib/funnel/score"
 import {
   chooseVariant,
   langFor,
@@ -40,6 +49,7 @@ import {
 } from "@/lib/funnel/waves"
 
 import { twentyClient } from "../crm/twenty-rest"
+import { fitScores, type FitCompany } from "./fit"
 import { argv, DECK_URL, flag, loadEnv } from "./lib"
 import { buildQueue, isTarget, type Company, type QueueRow } from "./queue"
 import {
@@ -60,6 +70,13 @@ const RAMP = [10, 20, 30]
 
 const PROPOSE = flag("propose")
 
+const ORDER = (argv("order", "top") || "top") as DrawOrder
+if (!["top", "bottom", "spread"].includes(ORDER))
+  throw new Error(`--order=${ORDER}: use top, bottom or spread`)
+const LANE_ONLY = argv("lane")
+if (LANE_ONLY && LANE_ONLY !== "whatsapp" && LANE_ONLY !== "email")
+  throw new Error(`--lane=${LANE_ONLY}: use whatsapp or email`)
+
 /** `--name value` or `--name=value` — the Machine app uses the first form. */
 function opt(name: string): string {
   const args = process.argv.slice(2)
@@ -77,6 +94,8 @@ function approve() {
     throw new Error("usage: next-wave.ts --approve <wave> --by <login>")
   const p = loadProposal(wave)
   if (!p) throw new Error(`no proposal for ${wave} — run --propose first`)
+  if (p.superseded)
+    throw new Error(`proposal ${wave} is superseded — run --propose for a new wave`)
   // The owner approves what the proposal showed. If the copy, film or deck
   // link moved since it was drawn, refuse: re-propose, review, then approve.
   const fresh = buildProposal(wave, p.rows, loadVariants(), renderEnv(DECK_URL))
@@ -97,6 +116,15 @@ function approve() {
   console.log(
     `${wave} approved by ${by}: ${out.size} recipients, variants ${out.variants.map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ")}, follow-ups ${(out.followUps ?? []).map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ") || "none"}\n→ ${proposalFile(wave)}`
   )
+}
+
+function supersede() {
+  const wave = opt("supersede")
+  if (!wave) throw new Error("usage: next-wave.ts --supersede <wave>")
+  const p = loadProposal(wave)
+  if (!p) throw new Error(`no proposal for ${wave}`)
+  saveProposal(supersedeProposal(p))
+  console.log(`${wave} superseded — approve and the send gate now refuse it${p.approved ? " (it WAS approved)" : ""}`)
 }
 
 /** Propose an EXISTING queued ledger (e.g. w1): same recipients, today's active variants. */
@@ -136,7 +164,7 @@ async function proposeExisting(wave: string) {
   writeProposal(wave, rows)
 }
 
-function writeProposal(wave: string, rows: ProposalRow[]) {
+function writeProposal(wave: string, rows: ProposalRow[], order: DrawOrder = "top") {
   // The owner said yes to those schools and texts: never draw over it.
   const old = loadProposal(wave)
   if (old?.approved) {
@@ -145,7 +173,7 @@ function writeProposal(wave: string, rows: ProposalRow[]) {
     )
     return
   }
-  const p = buildProposal(wave, rows, loadVariants(), renderEnv(DECK_URL))
+  const p = buildProposal(wave, rows, loadVariants(), renderEnv(DECK_URL), new Date(), order)
   const f = saveProposal(p)
   console.log(
     `\nproposal ${wave}: ${p.size} recipients (${p.lane}), variants ${p.variants.map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ")}, follow-ups ${(p.followUps ?? []).map((v) => v.id).join(", ") || "none"}\n→ ${f}\nApprove: pnpm crm:funnel-next-wave --approve ${wave} --by <login>`
@@ -155,6 +183,8 @@ function writeProposal(wave: string, rows: ProposalRow[]) {
 async function main() {
   if (process.argv.some((x) => x === "--approve" || x.startsWith("--approve=")))
     return approve()
+  if (process.argv.some((x) => x === "--supersede" || x.startsWith("--supersede=")))
+    return supersede()
   if (PROPOSE && opt("wave")) return proposeExisting(opt("wave"))
   const ledgers: WaveLedger[] = loadAllLedgers().filter((l) =>
     /^w\d+$/.test(l.wave)
@@ -211,18 +241,24 @@ async function main() {
   // leaves the queue one school at a time).
   const elsewhere = new Set(
     loadProposals()
-      .filter((p) => p.wave !== next)
+      .filter((p) => p.wave !== next && !p.superseded)
       .flatMap((p) => p.rows.map((r) => r.companyId))
   )
-  const queue = buildQueue(
-    (await t.all("companies")) as unknown as Company[],
-    loadHold()
-  ).filter((r) => !elsewhere.has(r.id))
+  const allCompanies = (await t.all("companies")) as unknown as FitCompany[]
+  const hold = loadHold()
+  const fit = fitScores(allCompanies, hold)
+  const fitOf = (id: string) => fit.get(id)?.score ?? 0
+  const queue = buildQueue(allCompanies, hold).filter((r) => !elsewhere.has(r.id))
+  // top keeps today's queue order; bottom/spread rank by fit score, best first,
+  // then pickByOrder takes the tail or evenly spaced rows from that ranking.
+  const ranked = (rs: QueueRow[]) =>
+    ORDER === "top" ? rs : [...rs].sort((a, b) => fitOf(b.id) - fitOf(a.id))
 
   const picked: QueueRow[] = []
-  console.log(`\n═══ Next wave: ${next} — ${size} schools ═══\n`)
+  console.log(`\n═══ Next wave: ${next} — ${size} schools${LANE_ONLY ? `, ${LANE_ONLY} only` : ""}, order ${ORDER} ═══\n`)
   let left = size
   for (const lane of ["whatsapp", "email"] as const) {
+    if (LANE_ONLY && lane !== LANE_ONLY) continue
     const q = queue.filter((r) => r.lane === lane)
     const laneSize = Math.min(left, q.length)
     if (laneSize === 0) {
@@ -268,17 +304,20 @@ async function main() {
       )
     }
     console.log("")
-    if (PROPOSE)
-      for (const a of alloc.filter((x) => x.n > 0))
-        picked.push(
-          ...q.filter((r) => r.seg === a.seg).slice(0, a.n)
-        )
+    for (const a of alloc.filter((x) => x.n > 0))
+      picked.push(
+        ...pickByOrder(ranked(q.filter((r) => r.seg === a.seg)), a.n, ORDER)
+      )
     for (const a of alloc.filter((x) => x.n > 0))
       console.log(
         `    pnpm crm:funnel-tick --lane=${lane} --segment=${a.seg} --limit=${a.n} --wave=${next} --apply`
       )
     console.log("")
   }
+  if (ORDER !== "top" || LANE_ONLY)
+    console.log(
+      `  drawn (${picked.length}, ${ORDER}): ${picked.map((r) => `${r.id} [${fitOf(r.id)}]`).join(", ")}\n  (a proposal pins these ids: tick sends to the proposal's recipients, not the segment head)\n`
+    )
   if (PROPOSE) {
     const variants = loadVariants()
     const stats = variantStats(loadAllLedgers())
@@ -289,7 +328,9 @@ async function main() {
         lane: r.lane,
         segment: r.seg,
         variantId: chooseVariant(r.id, r.lane, variants, stats, r.lang).id,
-      }))
+        score: fitOf(r.id),
+      })),
+      ORDER
     )
   }
   console.log(

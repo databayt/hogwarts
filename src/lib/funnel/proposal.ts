@@ -12,6 +12,7 @@
  */
 import { createHash } from "node:crypto"
 
+import type { DrawOrder } from "./score"
 import { followUpVariant, type Lane, type Variant, type VideoAsset } from "./waves"
 
 export interface ProposalRow {
@@ -19,6 +20,8 @@ export interface ProposalRow {
   lane: Lane
   segment: string
   variantId: string
+  /** Fit score (0-100) at the time of the draw; informational, not hashed. */
+  score?: number
 }
 
 export interface Proposal {
@@ -26,6 +29,10 @@ export interface Proposal {
   createdAt: string
   lane: Lane | "mixed"
   size: number
+  /** How the draw ranked the queue (absent = top, the original behaviour). */
+  order?: DrawOrder
+  /** A newer proposal replaced this one: nothing in it may send. */
+  superseded?: boolean
   variants: { id: string; bodyHash: string }[]
   /**
    * The follow-up templates this wave may send (touch 2), hashed like the
@@ -90,7 +97,8 @@ export function buildProposal(
   rows: ProposalRow[],
   variants: Variant[],
   env: RenderEnv,
-  now = new Date()
+  now = new Date(),
+  order: DrawOrder = "top"
 ): Proposal {
   const ids = [...new Set(rows.map((r) => r.variantId))].sort()
   return {
@@ -98,6 +106,7 @@ export function buildProposal(
     createdAt: now.toISOString(),
     lane: laneOf(rows),
     size: rows.length,
+    order,
     variants: ids.map((id) => {
       const v = variants.find((x) => x.id === id)
       if (!v) throw new Error(`variant "${id}" is not in the registry`)
@@ -109,11 +118,18 @@ export function buildProposal(
   }
 }
 
+/** Mark a proposal replaced. Approved or not, nothing in it may send again. */
+export function supersedeProposal(p: Proposal): Proposal {
+  return { ...p, superseded: true }
+}
+
 export function approveProposal(
   p: Proposal,
   by: string,
   now = new Date()
 ): Proposal {
+  if (p.superseded)
+    throw new Error(`proposal ${p.wave} is superseded — draw a new one`)
   return {
     ...p,
     approved: {
@@ -137,6 +153,8 @@ export function checkApproval(
   env: RenderEnv
 ): { ok: true; variantId: string } | { ok: false; why: string } {
   if (!p) return { ok: false, why: "no proposal file for this wave" }
+  if (p.superseded)
+    return { ok: false, why: `wave ${p.wave} was superseded by a newer proposal` }
   if (!p.approved)
     return { ok: false, why: `wave ${p.wave} has no approval (approved: null)` }
   const row = p.rows.find((r) => r.companyId === companyId)
@@ -171,6 +189,8 @@ export function checkFollowUp(
   | { ok: true; variant: Variant }
   | { ok: false; why: string } {
   if (!p) return { ok: false, why: "no proposal file for this wave" }
+  if (p.superseded)
+    return { ok: false, why: `wave ${p.wave} was superseded by a newer proposal` }
   if (!p.approved)
     return { ok: false, why: `wave ${p.wave} has no approval (approved: null)` }
   const row = p.rows.find((r) => r.companyId === companyId)
