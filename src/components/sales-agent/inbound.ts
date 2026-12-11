@@ -36,6 +36,15 @@ export interface InboundDeps extends AnswerDeps {
   now?: () => Date
 }
 
+/**
+ * The line can sit on a person's own WhatsApp (12-11: Abdout's number). Then a
+ * stranger, a friend or the family is not a lead: only chats the line opened
+ * (a school we wrote to) are answered or recorded. SALES_LINE_ANSWER_UNKNOWN=1
+ * turns a dedicated company number back into an inbound-lead line.
+ */
+export const answersUnknown = () =>
+  (process.env.SALES_LINE_ANSWER_UNKNOWN ?? "").trim() === "1"
+
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** A message someone typed on the phone itself: the agent steps out of that chat. */
@@ -55,6 +64,8 @@ async function handleFromMe(m: EvoMessage, deps: InboundDeps) {
     return
   }
   let chat = await findChatByAddress(phone, lid)
+  // A personal chat typed on the phone is none of the line's business.
+  if (!chat && !answersUnknown()) return
   if (!chat && phone) chat = await createInboundChat(phone, lid, "human")
   if (!chat) return
   const text = messageText(m.message) || ATTACHMENT_TEXT
@@ -84,6 +95,8 @@ async function handleInbound(m: EvoMessage, deps: InboundDeps) {
   const now = deps.now ?? (() => new Date())
   const { phone, lid } = resolveAddresses(key)
   let chat = await findChatByAddress(phone, lid)
+  // Not a school the line wrote to: on a personal number, leave it alone.
+  if (!chat && !answersUnknown()) return
   if (!chat) {
     if (!phone) {
       // A hidden number we have never seen: nothing to answer to; a person looks.

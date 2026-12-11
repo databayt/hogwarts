@@ -65,6 +65,7 @@ const upsert = (
 beforeEach(() => {
   vi.clearAllMocks()
   process.env.SALES_LINE_SECRET = SECRET
+  delete process.env.SALES_LINE_ANSWER_UNKNOWN
   vi.mocked(getLine).mockResolvedValue({ instance: "balqalam-sales" } as never)
   vi.mocked(findChatByAddress).mockResolvedValue({
     id: "chat1",
@@ -169,14 +170,31 @@ describe("inbound matching", () => {
     expect(answerChat).toHaveBeenCalledWith("chat1", expect.anything())
   })
 
-  it("an unknown number is an inbound lead: a chat with no company, still answered", async () => {
+  it("on a personal line (the default) an unknown number is left alone: no chat, no answer, no card", async () => {
+    vi.mocked(findChatByAddress).mockResolvedValue(null)
+    await handleDelivery(upsert(), deps)
+    await handleDelivery(upsert({}, { id: "MSG2", remoteJid: "9988776655@lid" }), deps)
+    expect(createInboundChat).not.toHaveBeenCalled()
+    expect(recordInbound).not.toHaveBeenCalled()
+    expect(answerChat).not.toHaveBeenCalled()
+    expect(postSalesCard).not.toHaveBeenCalled()
+  })
+
+  it("status updates are not chats", async () => {
+    await handleDelivery(upsert({}, { remoteJid: "status@broadcast" }), deps)
+    expect(findChatByAddress).not.toHaveBeenCalled()
+  })
+
+  it("with SALES_LINE_ANSWER_UNKNOWN=1 an unknown number is an inbound lead: a chat with no company, still answered", async () => {
+    process.env.SALES_LINE_ANSWER_UNKNOWN = "1"
     vi.mocked(findChatByAddress).mockResolvedValue(null)
     await handleDelivery(upsert(), deps)
     expect(createInboundChat).toHaveBeenCalledWith("+249900000001", null)
     expect(answerChat).toHaveBeenCalledWith("chatNew", expect.anything())
   })
 
-  it("a hidden number we have never seen is a card for a person, not a guess", async () => {
+  it("with SALES_LINE_ANSWER_UNKNOWN=1 a hidden number we have never seen is a card for a person, not a guess", async () => {
+    process.env.SALES_LINE_ANSWER_UNKNOWN = "1"
     vi.mocked(findChatByAddress).mockResolvedValue(null)
     await handleDelivery(upsert({}, { remoteJid: "9988776655@lid" }), deps)
     expect(createInboundChat).not.toHaveBeenCalled()
@@ -311,7 +329,16 @@ describe("a person typing on the phone", () => {
     expect(answerChat).not.toHaveBeenCalled()
   })
 
-  it("a person writing to a number we have no chat for opens it already in human mode", async () => {
+  it("on a personal line, typing in a chat that is not a school's records nothing", async () => {
+    vi.mocked(findChatByAddress).mockResolvedValue(null)
+    await handleDelivery(fromMe(), deps)
+    expect(createInboundChat).not.toHaveBeenCalled()
+    expect(recordOut).not.toHaveBeenCalled()
+    expect(db.salesChat.update).not.toHaveBeenCalled()
+  })
+
+  it("with SALES_LINE_ANSWER_UNKNOWN=1 a person writing to a number we have no chat for opens it already in human mode", async () => {
+    process.env.SALES_LINE_ANSWER_UNKNOWN = "1"
     vi.mocked(findChatByAddress).mockResolvedValue(null)
     vi.mocked(createInboundChat).mockResolvedValue({
       id: "chatH",
