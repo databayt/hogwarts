@@ -41,6 +41,12 @@ export interface Proposal {
    */
   followUps?: { id: string; touch: number; bodyHash: string }[]
   rows: ProposalRow[]
+  /** Rolling queue: this wave is a cohort (c1, c2, …) drawn by `tick --rolling`. */
+  cohort?: boolean
+  /** Rolling queue: the standing policy that stood in for the per-wave yes. */
+  policy?: { approvedBy: string; approvedAt: string }
+  /** Rolling queue: the person who read the digest and let the next cohort draw. */
+  checkpoint?: { resumedBy: string; resumedAt: string }
   approved: null | {
     by: string
     at: string

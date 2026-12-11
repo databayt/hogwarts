@@ -32,6 +32,7 @@ import type {
   Payment,
   SchoolInstalments,
 } from "@/lib/funnel/metrics"
+import type { Policy } from "@/lib/funnel/cohort"
 import type { Proposal, RenderEnv } from "@/lib/funnel/proposal"
 import type {
   LedgerEvent,
@@ -140,8 +141,26 @@ export function saveLedger(l: WaveLedger): string {
 export function loadAllLedgers(): WaveLedger[] {
   if (!existsSync(WAVES_DIR)) return []
   return readdirSync(WAVES_DIR)
-    .filter((f) => f.endsWith(".json") && !f.endsWith(".proposal.json"))
+    .filter(
+      (f) =>
+        f.endsWith(".json") && !f.endsWith(".proposal.json") && f !== "policy.json"
+    )
     .map((f) => JSON.parse(readFileSync(join(WAVES_DIR, f), "utf8")))
+}
+
+/** The standing rolling-queue approval (ids + hashes only). Missing = none. */
+export const POLICY_FILE = join(WAVES_DIR, "policy.json")
+
+export function loadPolicy(): Policy | null {
+  return existsSync(POLICY_FILE)
+    ? (JSON.parse(readFileSync(POLICY_FILE, "utf8")) as Policy)
+    : null
+}
+
+export function savePolicy(p: Policy): string {
+  mkdirSync(WAVES_DIR, { recursive: true })
+  writeFileSync(POLICY_FILE, JSON.stringify(p, null, 2) + "\n")
+  return POLICY_FILE
 }
 
 /** Add rows to a wave, replacing any earlier row for the same school. */

@@ -25,6 +25,11 @@
  *                           (ids + body hashes only; "approved": null)
  *   --propose --wave=w1     the same for an existing queued ledger
  *   --supersede <wave>      mark a proposal replaced; it can no longer be approved or sent
+ *   --approve-policy --by <login>
+ *                           ROLLING QUEUE: one standing yes (order bottom, whatsapp, cohorts of
+ *                           10, the variants' hashes) for tick --rolling; stales on a template change
+ *   --resume <cN> --by <login>
+ *                           the checkpoint after a cohort's 10 first touches
  *   --approve <wave> --by <login>
  *                           stamp the proposal; tick --apply refuses every row
  *                           of a wave without it, or whose variant text / film
@@ -39,7 +44,8 @@ import {
   supersedeProposal,
   type ProposalRow,
 } from "@/lib/funnel/proposal"
-import { pickByOrder, type DrawOrder } from "@/lib/funnel/score"
+import { buildPolicy, checkPolicy, isComplete, resumeCohort, sentCount, COHORT_ID, COHORT_SIZE } from "@/lib/funnel/cohort"
+import type { DrawOrder } from "@/lib/funnel/score"
 import {
   chooseVariant,
   langFor,
@@ -49,18 +55,20 @@ import {
 } from "@/lib/funnel/waves"
 
 import { twentyClient } from "../crm/twenty-rest"
-import { fitScores, type FitCompany } from "./fit"
+import { drawWave } from "./draw"
 import { argv, DECK_URL, flag, loadEnv } from "./lib"
-import { buildQueue, isTarget, type Company, type QueueRow } from "./queue"
+import { isTarget, type Company } from "./queue"
 import {
   loadAllLedgers,
   loadHold,
   loadLedger,
+  loadPolicy,
   loadProposal,
   loadProposals,
   loadVariants,
   proposalFile,
   renderEnv,
+  savePolicy,
   saveProposal,
 } from "./store"
 
@@ -116,6 +124,33 @@ function approve() {
   console.log(
     `${wave} approved by ${by}: ${out.size} recipients, variants ${out.variants.map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ")}, follow-ups ${(out.followUps ?? []).map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ") || "none"}\n→ ${proposalFile(wave)}`
   )
+}
+
+/** ROLLING QUEUE: one standing yes for ten-school cohorts (c1, c2, …). */
+function approvePolicy() {
+  const by = opt("by")
+  if (!by) throw new Error("usage: next-wave.ts --approve-policy --by <login>")
+  const pol = buildPolicy(loadVariants(), renderEnv(DECK_URL), by)
+  const f = savePolicy(pol)
+  console.log(
+    `policy approved by ${by}: order ${pol.order}, lane ${pol.lane}, cohorts of ${pol.cohortSize}\n  variants ${pol.variants.map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ")}\n  follow-ups ${pol.followUps.map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ") || "none"}\n  cap + quiet hours: ${pol.cap}; ${pol.quietHours}\n  a changed template, film or deck link stales it: re-run this command\n→ ${f}`
+  )
+}
+
+/** The checkpoint: a person read the cohort digest and lets the next cohort draw. */
+function resume() {
+  const wave = opt("resume")
+  const by = opt("by")
+  if (!wave || !by || !COHORT_ID.test(wave))
+    throw new Error("usage: next-wave.ts --resume <cN> --by <login>")
+  const p = loadProposal(wave)
+  if (!p || !p.cohort) throw new Error(`${wave} is not a rolling cohort`)
+  if (p.superseded) throw new Error(`cohort ${wave} is superseded`)
+  const sent = sentCount(loadLedger(wave).rows)
+  if (!isComplete({ id: wave, target: Math.min(p.size, COHORT_SIZE), sent, resumed: false }))
+    throw new Error(`${wave} has ${sent} of ${p.size} sent — nothing to resume yet`)
+  saveProposal(resumeCohort(p, by))
+  console.log(`${wave} resumed by ${by}: the next cohort may draw (tick --rolling).`)
 }
 
 function supersede() {
@@ -183,6 +218,9 @@ function writeProposal(wave: string, rows: ProposalRow[], order: DrawOrder = "to
 async function main() {
   if (process.argv.some((x) => x === "--approve" || x.startsWith("--approve=")))
     return approve()
+  if (process.argv.includes("--approve-policy")) return approvePolicy()
+  if (process.argv.some((x) => x === "--resume" || x.startsWith("--resume=")))
+    return resume()
   if (process.argv.some((x) => x === "--supersede" || x.startsWith("--supersede=")))
     return supersede()
   if (PROPOSE && opt("wave")) return proposeExisting(opt("wave"))
@@ -215,109 +253,13 @@ async function main() {
       )
   }
 
-  // Smoothed reply rate per segment from every real wave.
-  const rows: LedgerRow[] = ledgers.flatMap((l) => l.rows)
-  const seg = new Map<string, { reached: number; replied: number }>()
-  for (const r of rows) {
-    if (r.status === "failed") continue
-    // Drawn but never messaged is not a school that did not answer.
-    if (
-      r.status === "queued" &&
-      !r.events.some((e) => e.kind === "sent" || e.kind === "touch")
-    )
-      continue
-    const s = seg.get(r.seg) ?? { reached: 0, replied: 0 }
-    if (!r.events.some((e) => e.kind === "bounced")) s.reached++
-    if (r.events.some((e) => e.kind === "replied")) s.replied++
-    seg.set(r.seg, s)
-  }
-  const score = (k: string) => {
-    const s = seg.get(k) ?? { reached: 0, replied: 0 }
-    return (s.replied + 1) / (s.reached + 2)
-  }
-
-  const t = twentyClient()
-  // A school waiting in another wave is not drawn twice (a wave sent by hand
-  // leaves the queue one school at a time).
-  const elsewhere = new Set(
-    loadProposals()
-      .filter((p) => p.wave !== next && !p.superseded)
-      .flatMap((p) => p.rows.map((r) => r.companyId))
-  )
-  const allCompanies = (await t.all("companies")) as unknown as FitCompany[]
-  const hold = loadHold()
-  const fit = fitScores(allCompanies, hold)
-  const fitOf = (id: string) => fit.get(id)?.score ?? 0
-  const queue = buildQueue(allCompanies, hold).filter((r) => !elsewhere.has(r.id))
-  // top keeps today's queue order; bottom/spread rank by fit score, best first,
-  // then pickByOrder takes the tail or evenly spaced rows from that ranking.
-  const ranked = (rs: QueueRow[]) =>
-    ORDER === "top" ? rs : [...rs].sort((a, b) => fitOf(b.id) - fitOf(a.id))
-
-  const picked: QueueRow[] = []
-  console.log(`\n═══ Next wave: ${next} — ${size} schools${LANE_ONLY ? `, ${LANE_ONLY} only` : ""}, order ${ORDER} ═══\n`)
-  let left = size
-  for (const lane of ["whatsapp", "email"] as const) {
-    if (LANE_ONLY && lane !== LANE_ONLY) continue
-    const q = queue.filter((r) => r.lane === lane)
-    const laneSize = Math.min(left, q.length)
-    if (laneSize === 0) {
-      console.log(`  ${lane}: ${q.length ? "wave already full" : "queue empty"}`)
-      continue
-    }
-    const segs = [...new Set(q.map((r) => r.seg))]
-      // tier A/B before C: C is the long tail, and a first impression spent
-      // there teaches least. Sudan itself is nearly all C (no student counts
-      // yet), so its C stays: a wave reaches schools in Sudan and outside it.
-      .filter(
-        (s) =>
-          !s.endsWith("-C") ||
-          s.startsWith("sd-") ||
-          q.filter((r) => /-(A|B)$/.test(r.seg)).length < laneSize
-      )
-    if (!segs.length) {
-      console.log(`  ${lane}: queue empty`)
-      continue
-    }
-    const total = segs.reduce((a, s) => a + score(s), 0)
-    let alloc = segs.map((s) => ({
-      seg: s,
-      avail: q.filter((r) => r.seg === s).length,
-      n: Math.max(1, Math.round((score(s) / total) * laneSize)),
-    }))
-    alloc = alloc.map((a) => ({ ...a, n: Math.min(a.n, a.avail) }))
-    // Trim or fill to the lane size, best-scoring segments first.
-    alloc.sort((a, b) => score(b.seg) - score(a.seg))
-    let sum = alloc.reduce((a, x) => a + x.n, 0)
-    for (const a of [...alloc].reverse()) {
-      while (sum > laneSize && a.n > 1) (a.n--, sum--)
-    }
-    for (const a of alloc) {
-      while (sum < laneSize && a.n < a.avail) (a.n++, sum++)
-    }
-    left -= sum
-    console.log(`  ${lane} (${sum} of ${q.length} queued):`)
-    for (const a of alloc.filter((x) => x.n > 0)) {
-      const s = seg.get(a.seg)
-      console.log(
-        `    ${a.seg.padEnd(8)} ${String(a.n).padStart(3)}   (history: ${s ? `${s.replied}/${s.reached} replied` : "unmeasured"})`
-      )
-    }
-    console.log("")
-    for (const a of alloc.filter((x) => x.n > 0))
-      picked.push(
-        ...pickByOrder(ranked(q.filter((r) => r.seg === a.seg)), a.n, ORDER)
-      )
-    for (const a of alloc.filter((x) => x.n > 0))
-      console.log(
-        `    pnpm crm:funnel-tick --lane=${lane} --segment=${a.seg} --limit=${a.n} --wave=${next} --apply`
-      )
-    console.log("")
-  }
-  if (ORDER !== "top" || LANE_ONLY)
-    console.log(
-      `  drawn (${picked.length}, ${ORDER}): ${picked.map((r) => `${r.id} [${fitOf(r.id)}]`).join(", ")}\n  (a proposal pins these ids: tick sends to the proposal's recipients, not the segment head)\n`
-    )
+  const { picked, fitOf } = await drawWave({
+    next,
+    size,
+    order: ORDER,
+    laneOnly: LANE_ONLY,
+    ledgers,
+  })
   if (PROPOSE) {
     const variants = loadVariants()
     const stats = variantStats(loadAllLedgers())

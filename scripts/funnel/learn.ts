@@ -5,6 +5,7 @@
  *   pnpm crm:funnel-learn --propose     + one `claude -p` session writes ≤2 NEW
  *                                         variants (inactive) — only once a lane
  *                                         has MIN_SAMPLE sends
+ *   pnpm crm:funnel-learn --cohort c1   the rolling-queue checkpoint digest → .data/learn/cohort-c1.md
  *   pnpm crm:funnel-learn --post        + summary card to #hogwarts-funnel
  *
  * The /bench shape with a human at the end: hypothesis → variant → measure →
@@ -27,7 +28,8 @@ import {
   type WaveLedger,
 } from "@/lib/funnel/waves"
 
-import { flag } from "./lib"
+import { writeCohortDigest } from "./cohort-digest"
+import { argv, flag, loadEnv } from "./lib"
 import { postCard } from "./notify"
 import { loadAllLedgers, loadVariants, VARIANTS_FILE } from "./store"
 
@@ -281,4 +283,21 @@ If the numbers do not support a change, write nothing to the registry and say so
   }
 }
 
-main()
+const COHORT = argv("cohort") || (() => {
+  const i = process.argv.indexOf("--cohort")
+  return i >= 0 ? (process.argv[i + 1] ?? "") : ""
+})()
+if (COHORT) {
+  loadEnv()
+  writeCohortDigest(COHORT).then(
+    (r) => {
+      console.log(r.issue)
+      console.log(`\ncohort digest → ${r.path}`)
+      process.exit(0)
+    },
+    (e) => {
+      console.error(e instanceof Error ? e.message : e)
+      process.exit(1)
+    }
+  )
+} else main()

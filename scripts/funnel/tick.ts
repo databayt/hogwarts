@@ -62,7 +62,16 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { stopReason } from "@/lib/funnel/followup"
-import { checkApproval } from "@/lib/funnel/proposal"
+import {
+  checkPolicy,
+  COHORT_ID,
+  COHORT_SIZE,
+  nextCohortAction,
+  sentCount,
+  stampCohort,
+  type CohortInfo,
+} from "@/lib/funnel/cohort"
+import { buildProposal, checkApproval, type Proposal } from "@/lib/funnel/proposal"
 import {
   chooseVariant,
   renderVariant,
@@ -73,6 +82,8 @@ import {
 
 import { twentyClient, type TwentyClient } from "../crm/twenty-rest"
 import { argv, DECK_URL, emailOf, flag, loadEnv, waLink } from "./lib"
+import { writeCohortDigest } from "./cohort-digest"
+import { drawWave } from "./draw"
 import { defaultMailbox } from "./mailbox"
 import { runFollowups } from "./followups"
 import {
@@ -98,20 +109,24 @@ import {
   loadHold,
   loadLedger,
   loadMedia,
+  loadPolicy,
   loadProposal,
+  loadProposals,
   loadVariants,
   renderEnv,
+  saveProposal,
 } from "./store"
 
 loadEnv()
 
 const APPLY = flag("apply")
+const ROLLING = flag("rolling")
 const LANE = argv("lane") // whatsapp | email | '' (dry shows both)
-const SEGMENT = argv("segment")
-const LIMIT = parseInt(argv("limit", "0"), 10) || 0
+let SEGMENT = argv("segment")
+let LIMIT = parseInt(argv("limit", "0"), 10) || 0
 // The mailbox inbox.ts reads — from the central .env, never hardcoded (public repo).
 const REPLY_TO = argv("reply-to", defaultMailbox())
-const WAVE = argv("wave")
+let WAVE = argv("wave")
 const ONLY_ID = argv("id")
 // TEST: every message is rendered "to" this one number and NOTHING is written —
 // no Twenty PATCH, no ledger, no Resend. A dry run you can read as the school.
@@ -136,11 +151,19 @@ async function main() {
     throw new Error(
       "--apply needs --lane=whatsapp|email — one lane per deliberate act."
     )
-  if ((APPLY || TEST_TO) && !WAVE)
+  if (ROLLING && LANE !== "whatsapp")
+    throw new Error("--rolling needs --lane=whatsapp (the rolling queue is the WhatsApp lane).")
+  if (ROLLING && APPLY && !lineWanted())
+    throw new Error(
+      "--rolling --apply needs --transport=line: a cohort counts only openers the line sent, and a card is sent by a person."
+    )
+  if (ROLLING && (TEST_TO || ONLY_ID || argv("wave") || SEGMENT))
+    throw new Error("--rolling picks the cohort and its recipients itself: no --wave, --segment, --id or --test.")
+  if ((APPLY || TEST_TO) && !WAVE && !ROLLING)
     throw new Error(
       "--apply needs --wave=<id> (w1, w2, …). A send outside a wave is a send nobody can learn from."
     )
-  if ((APPLY || TEST_TO) && !SEGMENT)
+  if ((APPLY || TEST_TO) && !SEGMENT && !ROLLING)
     throw new Error(
       "--apply needs --segment (e.g. --segment=sd-A or --segment=gulf-*). An unsegmented blast erases the reason this lane exists."
     )
@@ -150,8 +173,6 @@ async function main() {
   const rows = (await t.all("companies")) as unknown as Company[]
   let queue = buildQueue(rows, loadHold())
 
-  const segRe = SEGMENT ? globToRe(SEGMENT) : null
-  if (segRe) queue = queue.filter((r) => segRe.test(r.seg))
   const variants = loadVariants()
   const stats = variantStats(loadAllLedgers())
   const media = loadMedia()
@@ -159,7 +180,17 @@ async function main() {
   // THE WAVE GATE. A wave's recipients and exact bodies are approved once
   // (`next-wave --approve`); with a proposal on disk the roll sends to ITS
   // recipients with ITS variants, never a fresh draw.
-  const proposal = WAVE ? loadProposal(WAVE) : null
+  let proposal: Proposal | null = WAVE ? loadProposal(WAVE) : null
+  if (ROLLING) {
+    const r = await rollingSetup(variants, env)
+    if (!r) return
+    proposal = r.proposal
+    WAVE = r.proposal.wave
+    SEGMENT = "*"
+    LIMIT = Math.min(LIMIT || r.remaining, r.remaining)
+  }
+  const segRe = SEGMENT ? globToRe(SEGMENT) : null
+  if (segRe) queue = queue.filter((r) => segRe.test(r.seg))
   if (proposal) {
     const ids = new Set(proposal.rows.map((x) => x.companyId))
     queue = queue.filter((r) => ids.has(r.id))
@@ -429,6 +460,7 @@ async function main() {
   } else {
     throw new Error(`unknown --lane=${LANE}`)
   }
+  if (ROLLING) await checkpointIfDone(WAVE, proposal)
   if (refused) {
     console.log(
       `\n  ${refused} row(s) REFUSED by the wave gate — see above. Approve with: pnpm crm:funnel-next-wave --approve ${WAVE} --by=<login>`
@@ -437,6 +469,92 @@ async function main() {
   }
   console.log(
     `\n  Re-measure: pnpm crm:funnel-gates  (the yield ledger diffs the artifact)\n`
+  )
+}
+
+// ── the rolling queue ───────────────────────────────────────────────────────
+
+/**
+ * Where the rolling queue stands and what this run does: continue the open
+ * cohort, draw the next one (policy-approved, bottom of the fit ranking), or
+ * stop at the checkpoint. Dry runs draw in memory and write nothing.
+ */
+async function rollingSetup(
+  variants: ReturnType<typeof loadVariants>,
+  env: ReturnType<typeof renderEnv>
+): Promise<{ proposal: Proposal; remaining: number } | null> {
+  const policy = loadPolicy()
+  const check = checkPolicy(policy, variants, env)
+  const props = loadProposals().filter((p) => COHORT_ID.test(p.wave))
+  const infos: CohortInfo[] = props.map((p) => ({
+    id: p.wave,
+    target: Math.min(p.size, policy?.cohortSize ?? COHORT_SIZE),
+    sent: sentCount(loadLedger(p.wave).rows),
+    resumed: !!p.checkpoint,
+    superseded: p.superseded,
+  }))
+  console.log(`\n═══ Rolling queue — cohorts of ${policy?.cohortSize ?? COHORT_SIZE}, whatsapp, bottom of the fit ranking ═══`)
+  for (const i of infos.sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true })))
+    console.log(
+      `  ${i.id}: ${i.sent}/${i.target} sent${i.superseded ? " (superseded)" : i.resumed ? ", checkpoint resumed" : ""}`
+    )
+  if (!infos.length) console.log("  no cohort yet")
+  const act = nextCohortAction(infos, check)
+  if (act.kind === "refuse") {
+    console.log(`\n  ■ ${act.why}`)
+    if (act.id) console.log(`    digest: scripts/crm/.data/learn/cohort-${act.id}.md`)
+    process.exitCode = 2
+    return null
+  }
+  if (act.kind === "continue") {
+    const p = props.find((x) => x.wave === act.id)!
+    console.log(`\n  ▶ continue ${act.id}: ${act.remaining} first touch(es) still owed`)
+    return { proposal: p, remaining: act.remaining }
+  }
+  // draw the next cohort
+  console.log(`\n  ▶ draw ${act.id}`)
+  const real = loadAllLedgers().filter((l) => !l.wave.startsWith("e2e"))
+  const { picked, fitOf } = await drawWave({
+    next: act.id,
+    size: policy!.cohortSize,
+    order: policy!.order,
+    laneOnly: policy!.lane,
+    ledgers: real,
+    commands: false,
+  })
+  if (!picked.length) {
+    console.log("  ■ the queue is empty: nothing to draw.")
+    return null
+  }
+  const stats = variantStats(loadAllLedgers())
+  const draft = buildProposal(
+    act.id,
+    picked.map((r) => ({
+      companyId: r.id,
+      lane: r.lane,
+      segment: r.seg,
+      variantId: chooseVariant(r.id, r.lane, variants, stats, r.lang).id,
+      score: fitOf(r.id),
+    })),
+    variants,
+    env,
+    new Date(),
+    policy!.order
+  )
+  const stamped = stampCohort(draft, policy!)
+  if (APPLY) console.log(`  proposal → ${saveProposal(stamped)} (approved by policy:${policy!.approvedBy})`)
+  else console.log(`  (dry: ${act.id} would be written, ${stamped.size} recipients, approved by policy:${policy!.approvedBy})`)
+  return { proposal: stamped, remaining: stamped.size }
+}
+
+/** The cohort's 10th opener just went out: write the digest and stop the roll. */
+async function checkpointIfDone(wave: string, p: Proposal | null) {
+  if (!p || !APPLY) return
+  const target = Math.min(p.size, COHORT_SIZE)
+  if (sentCount(loadLedger(wave).rows) < target) return
+  const { path } = await writeCohortDigest(wave)
+  console.log(
+    `\n  Checkpoint ${wave}: ${target} sent — read ${path}, then \`pnpm crm:funnel-next-wave --resume ${wave} --by abdout\``
   )
 }
 
