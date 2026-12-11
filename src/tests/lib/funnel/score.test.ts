@@ -32,6 +32,10 @@ describe("scoreSchool signals", () => {
     ["good name", base, "name", 10],
     ["too short", { ...base, name: "Al" }, "name", 0],
     ["junk", { ...base, junk: true }, "name", 0],
+    ["no google data", base, "google", 0],
+    ["nine google reviews", { ...base, googleReviews: 9, googleRating: 3 }, "google", 3],
+    ["google reviews + stars", { ...base, googleReviews: 99, googleRating: 4.6 }, "google", 8],
+    ["a lone 5.0 earns no stars", { ...base, googleReviews: 1, googleRating: 5 }, "google", 1],
   ])("%s", (_, c, signal, pts) => {
     expect(scoreSchool(c).signals[signal]).toBe(pts)
   })
@@ -41,6 +45,12 @@ describe("scoreSchool signals", () => {
     expect(scoreSchool(base, { branches: b }).signals.branches).toBe(15)
     expect(scoreSchool({ ...base, name: "Beta School" }, { branches: b }).signals.branches).toBe(0)
     expect(scoreSchool({ ...base, name: "Gamma School" }, { branches: b }).signals.branches).toBe(0)
+  })
+
+  it("google reviews lift the total but never past 100, and never when held", () => {
+    const plain = scoreSchool(base).score
+    expect(scoreSchool({ ...base, googleReviews: 99, googleRating: 4.6 }).score).toBe(plain + 8)
+    expect(scoreSchool({ ...base, googleReviews: 99, googleRating: 4.6, held: true }).score).toBe(0)
   })
 
   it("on-hold chain scores 0", () => {

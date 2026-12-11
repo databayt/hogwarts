@@ -407,6 +407,44 @@ export const COMPANY_FUNNEL_FIELDS: FieldDef[] = [
     icon: "IconCalendarStats",
     description: "When fitScore was last computed.",
   },
+  // hogwarts#606 — Google Places enrichment (scripts/crm/places-enrich.ts --apply).
+  {
+    name: "googlePlaceId",
+    label: "Google place ID",
+    type: "TEXT",
+    icon: "IconMapPin",
+    description:
+      "The Google Places id this school was matched to (name + country + type, rejected when ambiguous).",
+  },
+  {
+    name: "googleRating",
+    label: "Google rating",
+    type: "NUMBER",
+    icon: "IconStar",
+    description: "Stars out of 5 on Google Maps, when the place has any.",
+  },
+  {
+    name: "googleReviews",
+    label: "Google reviews",
+    type: "NUMBER",
+    icon: "IconMessages",
+    description:
+      "How many people rated it on Google Maps. A fit-score signal (src/lib/funnel/score.ts).",
+  },
+  {
+    name: "googleMapsUrl",
+    label: "Google Maps URL",
+    type: "TEXT",
+    icon: "IconMap",
+    description: "The place's own Google Maps link.",
+  },
+  {
+    name: "googleCheckedAt",
+    label: "Google checked at",
+    type: "DATE_TIME",
+    icon: "IconCalendarStats",
+    description: "When the Place Details lookup ran. A school is looked up once, ever.",
+  },
 ]
 
 export const FUNNEL_SCHEMA = {

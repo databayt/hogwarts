@@ -15,10 +15,16 @@
  *   city      10  Khartoum / Omdurman / Port Sudan in the name or the address
  *   facebook   5  a Facebook page: the school is alive online
  *   name      10  a name worth pasting into an opener (not debris, not a stub)
+ *   google     8  Google reviews (hogwarts#606): log-scaled count up to 6 plus a
+ *                 rating term up to 2, from src/lib/crm/places.ts. A bonus ABOVE the
+ *                 100: the total is capped at 100, so it can lift a school that has
+ *                 little else but never changes a school with no Google data.
  * An on-hold chain (already talking to us) scores 0 — nobody cold-opens it.
  *
  * Tier: A >= 60, B >= 35, else C.
  */
+
+import { GOOGLE_POINTS, googleSignal } from "@/lib/crm/places"
 
 export interface ScoreInput {
   name?: string | null
@@ -29,6 +35,9 @@ export interface ScoreInput {
   facebook?: { primaryLinkUrl?: string | null } | null
   address?: { addressCity?: string | null; addressState?: string | null } | null
   addressText?: string | null
+  /** Google Places (hogwarts#606): userRatingCount and rating, when looked up. */
+  googleReviews?: number | null
+  googleRating?: number | null
   /** Derived by the caller (needs the phone/email parsers). */
   hasMobile?: boolean
   hasEmail?: boolean
@@ -59,6 +68,7 @@ export const WEIGHTS = {
   city: 10,
   facebook: 5,
   name: 10,
+  google: GOOGLE_POINTS,
 } as const
 
 const PAYS = /خاص|مدارس|عالمي|international|private/i
@@ -123,6 +133,7 @@ export function scoreSchool(c: ScoreInput, ctx: ScoreContext = {}): ScoreResult 
     city: BIG_CITY.test(where) ? WEIGHTS.city : 0,
     facebook: fb ? WEIGHTS.facebook : 0,
     name: nameOk ? WEIGHTS.name : 0,
+    google: googleSignal(c.googleReviews, c.googleRating),
   }
   const score = Math.min(
     100,

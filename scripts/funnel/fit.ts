@@ -15,6 +15,8 @@ import { emailOf, isMobile, toE164 } from "./lib"
 import { isHeld, isJunkName, type Company } from "./queue"
 
 export type FitCompany = Company & {
+  googleRating?: number | null
+  googleReviews?: number | null
   facebook?: { primaryLinkUrl?: string | null } | null
   address?: { addressCity?: string | null; addressState?: string | null } | null
 }
@@ -28,6 +30,8 @@ export function fitInput(c: FitCompany, hold: readonly string[] = []): ScoreInpu
     sourceReference: c.sourceReference,
     facebook: c.facebook,
     address: c.address,
+    googleReviews: c.googleReviews,
+    googleRating: c.googleRating,
     hasMobile: !!e164 && isMobile(e164),
     hasEmail: !!emailOf(c.principalContact),
     junk: isJunkName(c.name ?? ""),
