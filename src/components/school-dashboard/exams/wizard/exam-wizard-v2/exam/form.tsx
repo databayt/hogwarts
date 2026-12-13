@@ -48,6 +48,7 @@ export const ExamForm = forwardRef<WizardFormRef, ExamFormProps>(
         subjectId: initialData?.subjectId || "",
         examDate: initialData?.examDate,
         startTime: initialData?.startTime || "09:00",
+        endTime: initialData?.endTime || "",
         duration: initialData?.duration ?? 60,
         totalMarks: initialData?.totalMarks ?? 100,
         passingMarks: initialData?.passingMarks ?? 40,
@@ -137,6 +138,16 @@ export const ExamForm = forwardRef<WizardFormRef, ExamFormProps>(
             <InputField
               name="startTime"
               label={t?.startTime ?? "Start Time"}
+              type="time"
+              disabled={isPending}
+            />
+            <InputField
+              name="endTime"
+              label={t?.availableUntil ?? "Open until (optional)"}
+              description={
+                t?.availableUntilHint ??
+                "Students can start any time until then; each gets the full duration."
+              }
               type="time"
               disabled={isPending}
             />

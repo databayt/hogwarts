@@ -7446,6 +7446,8 @@
             "subject": "المادة",
             "examDate": "تاريخ الامتحان",
             "startTime": "وقت البدء",
+            "availableUntil": "متاح حتى (اختياري)",
+            "availableUntilHint": "يقدر الطالب يبدأ أي وقت لحد الوقت ده، وكل طالب ياخد المدة كاملة.",
             "duration": "المدة (دقيقة)",
             "totalMarks": "الدرجة الكلية",
             "passingMarks": "درجة النجاح",
@@ -7462,7 +7464,7 @@
               "ORDERING": "ترتيب",
               "MULTI_SELECT": "متعدد"
             },
-            "empty": "لا توجد أسئلة متاحة. أضف أسئلة إلى بنك الأسئلة أولاً.",
+            "empty": "لا توجد أسئلة بعد. أضف أسئلة الامتحان من الزر تحت.",
             "selectedCount": "{selected} من {total} محدد",
             "points": "نقطة",
             "selectAtLeastOne": "اختر سؤالاً واحداً على الأقل",
@@ -7475,6 +7477,8 @@
           },
           "template": {
             "empty": "لا توجد قوالب متاحة. أنشئ قالب امتحان أولاً.",
+            "blank": "بدون قالب",
+            "blankHint": "ابدأ من الصفر واختر أسئلتك بنفسك في خطوة الأسئلة.",
             "questionCount": "{count} سؤال",
             "durationMinutes": "{count} دقيقة",
             "marksCount": "{count} درجة",

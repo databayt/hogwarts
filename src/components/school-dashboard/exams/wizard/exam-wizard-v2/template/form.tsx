@@ -10,7 +10,7 @@ import React, {
   useState,
   useTransition,
 } from "react"
-import { Clock, FileText, Hash } from "lucide-react"
+import { Clock, FilePlus, Hash } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -20,6 +20,9 @@ import type { WizardFormRef } from "@/components/form/wizard"
 import { useDictionary } from "@/components/internationalization/use-dictionary"
 
 import { getAvailableTemplates, selectTemplate } from "./actions"
+
+/** The "no template" choice: the exam is built from questions the teacher picks. */
+export const BLANK = "__blank__"
 
 interface TemplateOption {
   id: string
@@ -55,6 +58,11 @@ export const TemplateForm = forwardRef<WizardFormRef, TemplateFormProps>(
         if (result.success && result.data) {
           setTemplates(result.data)
         }
+        // A school with no templates (most of them) starts blank — the step
+        // used to dead-end on "create a template first" with Next disabled.
+        if (!result.success || !result.data?.length) {
+          setSelectedId((prev) => prev ?? BLANK)
+        }
         setIsLoadingTemplates(false)
       })
       return () => {
@@ -77,6 +85,10 @@ export const TemplateForm = forwardRef<WizardFormRef, TemplateFormProps>(
           if (!selectedId) {
             ErrorToast(td?.selectTemplate ?? "Select a template")
             reject(new Error("No template selected"))
+            return
+          }
+          if (selectedId === BLANK) {
+            resolve()
             return
           }
           startTransition(async () => {
@@ -110,20 +122,29 @@ export const TemplateForm = forwardRef<WizardFormRef, TemplateFormProps>(
       )
     }
 
-    if (templates.length === 0) {
-      return (
-        <div className="flex flex-col items-center justify-center py-12">
-          <FileText className="text-muted-foreground mb-4 h-10 w-10" />
-          <p className="text-muted-foreground text-sm">
-            {td?.empty ??
-              "No templates available. Create an exam template first."}
-          </p>
-        </div>
-      )
-    }
-
     return (
       <div className="grid gap-4 sm:grid-cols-2">
+        <Card
+          className={`cursor-pointer transition-colors ${
+            selectedId === BLANK
+              ? "border-primary ring-primary/20 ring-2"
+              : "hover:border-primary/50"
+          } ${isPending ? "pointer-events-none opacity-50" : ""}`}
+          onClick={() => handleSelect(BLANK)}
+        >
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <FilePlus className="h-4 w-4" />
+              {td?.blank ?? "No template"}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-muted-foreground text-sm">
+              {td?.blankHint ??
+                "Start from scratch and pick your own questions in the Questions step."}
+            </p>
+          </CardContent>
+        </Card>
         {templates.map((t) => (
           <Card
             key={t.id}

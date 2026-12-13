@@ -5,6 +5,7 @@ import { NextResponse } from "next/server"
 
 import { isAuthorizedCron } from "@/lib/cron-auth"
 import { db } from "@/lib/db"
+import { examInstant } from "@/components/school-dashboard/exams/lib/window"
 import { finalizeAbandonedSessions } from "@/components/school-dashboard/exams/take/finalize-session"
 
 export const dynamic = "force-dynamic"
@@ -25,21 +26,13 @@ export const maxDuration = 60
  * has no session in a cron. Objective results land instantly on submit; exams
  * with subjective questions surface as COMPLETED for the one-click AI finalize.
  *
- * Times: examDate is a DATETIME; startTime/endTime are "HH:MM" strings applied
- * with setHours — mirrors `exams/lib/security.ts` so the window matches the
- * student-facing access check exactly.
+ * Times: examDate is the exam's calendar day; startTime/endTime are "HH:MM" on
+ * the SCHOOL's clock (School.timezone), converted with `examInstant` — never
+ * setHours, which reads them as UTC on the server and opened exams 2 h late.
  *
  * Auth: shared CRON_SECRET bearer via `@/lib/cron-auth`.
  */
 
-function combine(examDate: Date, time: string | null): Date | null {
-  if (!time) return null
-  const [h, m] = time.split(":").map(Number)
-  if (Number.isNaN(h)) return null
-  const d = new Date(examDate)
-  d.setHours(h, Number.isNaN(m) ? 0 : m, 0, 0)
-  return d
-}
 
 export async function GET(request: Request) {
   if (!isAuthorizedCron(request, "exam-lifecycle")) {
@@ -70,12 +63,22 @@ export async function GET(request: Request) {
       },
     })
 
+    const zones = new Map(
+      (
+        await db.school.findMany({
+          where: { id: { in: [...new Set(candidates.map((c) => c.schoolId))] } },
+          select: { id: true, timezone: true },
+        })
+      ).map((s) => [s.id, s.timezone || "Africa/Khartoum"])
+    )
+
     const toOpen: string[] = []
     const toClose: string[] = []
 
     for (const exam of candidates) {
-      const start = combine(exam.examDate, exam.startTime)
-      const end = combine(exam.examDate, exam.endTime)
+      const tz = zones.get(exam.schoolId) ?? "Africa/Khartoum"
+      const start = examInstant(exam.examDate, exam.startTime, tz)
+      const end = examInstant(exam.examDate, exam.endTime, tz)
       const graceMs = (exam.lateSubmitMinutes || 0) * 60 * 1000
       const closesAt = end ? new Date(end.getTime() + graceMs) : null
 

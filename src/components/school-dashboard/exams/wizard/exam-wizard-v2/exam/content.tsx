@@ -13,6 +13,7 @@ import { useLocale } from "@/components/internationalization/use-locale"
 import { getStepLabel } from "../labels"
 import { useExamGenerateWizard } from "../use-exam-generate-wizard"
 import { ExamForm } from "./form"
+import { examWindowEnd } from "./window"
 
 export default function ExamContent() {
   const params = useParams()
@@ -48,6 +49,13 @@ export default function ExamContent() {
                   subjectId: data.templateSubjectId || data.examSubjectId,
                   examDate: data.examDate,
                   startTime: data.examStartTime,
+                  // shown only when the teacher set it; the default window is start + duration
+                  endTime:
+                    data.examEndTime &&
+                    data.examEndTime !==
+                      examWindowEnd(data.examStartTime, data.examDuration)
+                      ? data.examEndTime
+                      : undefined,
                   duration: data.examDuration,
                   totalMarks: data.examTotalMarks,
                   passingMarks: data.examPassingMarks,

@@ -23,6 +23,7 @@ import { useDictionary } from "@/components/internationalization/use-dictionary"
 
 import { getAvailableQuestions, updateSelectedQuestions } from "./actions"
 import { autoGenerateExamQuestions } from "./auto-generate"
+import { QuickAddQuestion } from "./quick-add"
 
 interface QuestionOption {
   id: string
@@ -106,7 +107,7 @@ export const QuestionsForm = forwardRef<WizardFormRef, QuestionsFormProps>(
           }
         })
         .finally(() => setIsAutoGenerating(false))
-    }, [generatedExamId, t])
+    }, [generatedExamId, t, dictionary])
 
     // Load questions
     useEffect(() => {
@@ -127,6 +128,15 @@ export const QuestionsForm = forwardRef<WizardFormRef, QuestionsFormProps>(
     useEffect(() => {
       onValidChange?.(selectedIds.size > 0)
     }, [selectedIds.size, onValidChange])
+
+    const handleAdded = useCallback((q: QuestionOption) => {
+      setQuestions((prev) => [q, ...prev])
+      setSelectedIds((prev) => new Set(prev).add(q.id))
+    }, [])
+
+    const quickAdd = subjectId ? (
+      <QuickAddQuestion subjectId={subjectId} onAdded={handleAdded} />
+    ) : null
 
     const handleToggle = useCallback((questionId: string) => {
       setSelectedIds((prev) => {
@@ -184,12 +194,15 @@ export const QuestionsForm = forwardRef<WizardFormRef, QuestionsFormProps>(
 
     if (questions.length === 0) {
       return (
-        <div className="flex flex-col items-center justify-center py-12">
-          <FileQuestion className="text-muted-foreground mb-4 h-10 w-10" />
-          <p className="text-muted-foreground text-sm">
-            {t?.empty ??
-              "No questions available. Add questions to the Question Bank first."}
-          </p>
+        <div className="space-y-4">
+          <div className="flex flex-col items-center justify-center py-8">
+            <FileQuestion className="text-muted-foreground mb-4 h-10 w-10" />
+            <p className="text-muted-foreground text-center text-sm">
+              {t?.empty ??
+                "No questions available. Add questions to the Question Bank first."}
+            </p>
+          </div>
+          {quickAdd}
         </div>
       )
     }
@@ -217,6 +230,7 @@ export const QuestionsForm = forwardRef<WizardFormRef, QuestionsFormProps>(
               : (t?.autoGenerate ?? "Auto-generate from template")}
           </Button>
         </div>
+        {quickAdd}
         <div className="space-y-2">
           {questions.map((q) => (
             <div

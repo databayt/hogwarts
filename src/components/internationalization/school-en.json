@@ -7430,6 +7430,8 @@
             "subject": "Subject",
             "examDate": "Exam Date",
             "startTime": "Start Time",
+            "availableUntil": "Open until (optional)",
+            "availableUntilHint": "Students can start any time until then; each gets the full duration.",
             "duration": "Duration (min)",
             "totalMarks": "Total Marks",
             "passingMarks": "Passing Marks",
@@ -7446,7 +7448,7 @@
               "ORDERING": "Order",
               "MULTI_SELECT": "Multi"
             },
-            "empty": "No questions available. Add questions to the Question Bank first.",
+            "empty": "No questions yet. Add the exam's questions with the button below.",
             "selectedCount": "{selected} of {total} selected",
             "points": "pts",
             "selectAtLeastOne": "Select at least one question",
@@ -7459,6 +7461,8 @@
           },
           "template": {
             "empty": "No templates available. Create an exam template first.",
+            "blank": "No template",
+            "blankHint": "Start from scratch and pick your own questions in the Questions step.",
             "questionCount": "{count} Q",
             "durationMinutes": "{count} min",
             "marksCount": "{count} marks",

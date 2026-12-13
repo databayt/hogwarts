@@ -34,6 +34,7 @@ export interface ExamGenerateWizardData {
   examSubjectId: string
   examDate: Date
   examStartTime: string
+  examEndTime: string | null
   examDuration: number
   examTotalMarks: number
   examPassingMarks: number

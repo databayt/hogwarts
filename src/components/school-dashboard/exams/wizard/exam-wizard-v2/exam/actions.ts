@@ -12,6 +12,7 @@ import { getTenantContext } from "@/lib/tenant-context"
 import { resolveTeachingScope } from "@/components/school-dashboard/teaching-scope/resolve"
 
 import { examDetailsSchema, type ExamDetailsFormData } from "./validation"
+import { examWindowEnd } from "./window"
 
 /** Update the linked Exam record with details */
 export async function updateExamDetails(
@@ -44,13 +45,11 @@ export async function updateExamDetails(
     if (!resolved.ok) return actionError(resolved.code)
     const { scope } = resolved
 
-    // Calculate endTime from startTime + duration
-    const [hours, minutes] = parsed.startTime.split(":").map(Number)
-    const startMinutes = hours * 60 + minutes
-    const endMinutes = startMinutes + parsed.duration
-    const endHours = Math.floor(endMinutes / 60) % 24
-    const endMins = endMinutes % 60
-    const endTime = `${String(endHours).padStart(2, "0")}:${String(endMins).padStart(2, "0")}`
+    const endTime = examWindowEnd(
+      parsed.startTime,
+      parsed.duration,
+      parsed.endTime
+    )
 
     await db.schoolExam.updateMany({
       where: { id: genExam.examId, schoolId },
