@@ -17,6 +17,8 @@ describe("schoolName", () => {
     ["اكاديمية السيسي الدامر", "أكاديمية السيسي الدامر"],
     ["مدرسة الجزيرة الخاصة‎", "مدرسة الجزيرة الخاصة"],
     ["مدارس القمة", "مدارس القمة"],
+    ["مدارس Cambridge الدولية", "مدارس Cambridge الدولية"],
+    ["Khartoum School for Girls Bahri branch", "Khartoum School for Girls Bahri branch"],
   ])("%s", (raw, said) => {
     expect(schoolName(raw, "ar")).toBe(said)
   })

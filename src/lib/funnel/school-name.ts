@@ -49,8 +49,8 @@ function translated(name: string): string | null {
   const at = words.findIndex((w) => w in KINDS)
   if (at < 0) return null
   const rest = words.slice(at + 1)
-  // After "school" only a branch may follow, and a branch is not part of the name.
-  if (rest.length && !["branch", "campus"].includes(rest[rest.length - 1]))
+  // After "school" only a branch may follow ("Alfayha branch"): a branch is not part of the name, anything longer is.
+  if (rest.length && !(rest.length <= 2 && /^(branch|campus)$/.test(rest[rest.length - 1])))
     return null
   const own = words.slice(0, at).map((w) => WORDS[w])
   if (!own.length || own.some((w) => !w)) return null
@@ -62,11 +62,14 @@ export function schoolName(raw: string, lang: "ar" | "en"): string {
   const branch = /\s+(?:[-–—]\s*)?[A-Za-z]+\s+(?:branch|campus)$/i
   if (lang === "en") return tidy(name.replace(branch, "")) || raw
   if (!ARABIC.test(name)) return translated(name) ?? name
-  const arabic = tidy(
+  // A Latin name before or after the Arabic one repeats it; inside it, it is part of the name.
+  const edged = tidy(
     name
-      .replace(/[A-Za-z][A-Za-z'.&]*/g, " ")
-      .replace(/\s+[-–—]?\s*فرع\s.*$/, "")
+      .replace(/^[^\u0600-\u06FF]*[A-Za-z][^\u0600-\u06FF]*/, "")
+      .replace(/[^\u0600-\u06FF]*[A-Za-z][^\u0600-\u06FF]*$/, "")
   )
+  const arabic = (edged.split(" ").length >= 2 ? edged : name)
+    .replace(/\s+[-–—]?\s*فرع\s.*$/, "")
     .replace(/(^|\s)مدراس(?=\s|$)/g, "$1مدارس")
     .replace(/(^|\s)اكاديمية(?=\s|$)/g, "$1أكاديمية")
   return arabic || name
