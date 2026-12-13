@@ -15,6 +15,8 @@
  * variant for the same school.
  */
 
+import { schoolName } from "./school-name"
+
 export type Lane = "whatsapp" | "email"
 
 export interface VideoAsset {
@@ -127,7 +129,7 @@ export function renderVariant(
   const video = ctx.video ?? v.video?.url ?? ""
   const fill = (s: string) =>
     s
-      .replaceAll("{school}", ctx.school)
+      .replaceAll("{school}", schoolName(ctx.school, v.lang))
       .replaceAll("{deck}", ctx.deck)
       .replaceAll("{video}", video)
   return {
