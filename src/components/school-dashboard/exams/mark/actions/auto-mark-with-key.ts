@@ -23,6 +23,7 @@ import {
   parseQuestionOptions,
 } from "../utils"
 import type { ActionResponse, AutoGradeResult } from "./types"
+import { isTrueSelection } from "../../lib/true-false"
 
 // ============================================================================
 // TYPES
@@ -262,7 +263,9 @@ export async function autoGradeWithKey(
           correctAnswer = options.find((opt) => opt.isCorrect)?.text === "True"
         }
 
-        const studentSelection = studentAnswer.selectedOptionIds[0] === "0"
+        const studentSelection = isTrueSelection(
+          studentAnswer.selectedOptionIds[0]
+        )
         const gradeResult = gradeTrueFalse(studentSelection, correctAnswer)
 
         const maxPoints = keyEntry?.points || Number(question.points)

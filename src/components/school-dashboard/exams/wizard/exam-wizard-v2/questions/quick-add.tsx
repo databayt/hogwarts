@@ -98,8 +98,10 @@ export function QuickAddQuestion({
     const opts =
       kind === "TRUE_FALSE"
         ? [
-            { text: t.trueL, isCorrect: correct === "true" },
-            { text: t.falseL, isCorrect: correct === "false" },
+            // stored as "True"/"False", True first: the grader and the answer
+            // key read these exact words; the player translates them on screen
+            { text: "True", isCorrect: correct === "true" },
+            { text: "False", isCorrect: correct === "false" },
           ]
         : options
             .map((o, i) => ({

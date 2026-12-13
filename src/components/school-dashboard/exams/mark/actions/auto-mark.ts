@@ -22,6 +22,7 @@ import type {
   AutoGradeResult,
   StudentAnswerWithDetails,
 } from "./types"
+import { isTrueSelection } from "../../lib/true-false"
 
 /**
  * Auto-grade a student's answer based on question type
@@ -95,7 +96,9 @@ export async function autoGradeAnswer(
         const options = parseQuestionOptions(question.options)
         const correctAnswer =
           options.find((opt) => opt.isCorrect)?.text === "True"
-        const studentSelection = studentAnswer.selectedOptionIds[0] === "0"
+        const studentSelection = isTrueSelection(
+          studentAnswer.selectedOptionIds[0]
+        )
 
         const gradeResult = gradeTrueFalse(studentSelection, correctAnswer)
 

@@ -4,6 +4,13 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { db } from "@/lib/db"
+import {
+  normalizeMobileAnswer,
+  objectivePoints,
+  type MobileAnswer,
+  type MobileQuestion,
+} from "@/components/school-dashboard/exams/lib/mobile-answers"
+import { persistAndSubmit } from "@/components/school-dashboard/exams/take/finalize-session"
 
 import { authenticate, isAuthError } from "../../../lib/authenticate"
 
@@ -64,111 +71,78 @@ export async function POST(
       )
     }
 
-    // Get questions for auto-grading MCQ
+    // The paper, with each question's points and options (never sent to the app).
     const generatedExam = await db.generatedExam.findFirst({
       where: { examId, schoolId: auth.schoolId },
       select: {
         questions: {
           select: {
+            points: true,
             question: {
               select: {
                 id: true,
                 questionType: true,
                 options: true,
-                sampleAnswer: true,
+                points: true,
               },
             },
           },
         },
       },
     })
-
-    const questionMap = new Map(
-      (generatedExam?.questions || []).map((q) => [q.question.id, q.question])
+    const questionMap = new Map<string, MobileQuestion>(
+      (generatedExam?.questions || []).map((q) => [
+        q.question.id,
+        {
+          id: q.question.id,
+          questionType: q.question.questionType,
+          options: q.question.options,
+          points: Number(q.points) || Number(q.question.points) || 1,
+        },
+      ])
     )
 
-    // Create StudentAnswer records
+    // Same answer shape as the web player (option index, "true"/"false"), so
+    // the teacher's auto-mark grades app students exactly like web students.
+    const normalized = (answers as MobileAnswer[])
+      .filter((a) => a && typeof a.question_id === "string")
+      .map((a) => normalizeMobileAnswer(questionMap.get(a.question_id), a))
+
     let autoGradedScore = 0
-    let answeredCount = 0
-
-    for (const ans of answers as Array<{
-      question_id: string
-      answer: string | string[]
-      time_spent?: number
-    }>) {
-      const selectedOptions = Array.isArray(ans.answer)
-        ? ans.answer
-        : [ans.answer]
-
-      await db.studentAnswer.upsert({
-        where: {
-          examId_questionId_studentId: {
-            examId,
-            questionId: ans.question_id,
-            studentId: student.id,
-          },
-        },
-        create: {
-          schoolId: auth.schoolId,
-          examId,
-          questionId: ans.question_id,
-          studentId: student.id,
-          submissionType: "DIGITAL",
-          selectedOptionIds: selectedOptions,
-          answerText: Array.isArray(ans.answer)
-            ? ans.answer.join(",")
-            : ans.answer,
-          submittedAt: new Date(),
-        },
-        update: {
-          selectedOptionIds: selectedOptions,
-          answerText: Array.isArray(ans.answer)
-            ? ans.answer.join(",")
-            : ans.answer,
-          submittedAt: new Date(),
-        },
-      })
-
-      answeredCount++
-
-      // Auto-grade objective questions (MCQ, TRUE_FALSE)
-      const question = questionMap.get(ans.question_id)
-      if (
-        question &&
-        (question.questionType === "MULTIPLE_CHOICE" ||
-          question.questionType === "TRUE_FALSE")
-      ) {
-        const correctAnswer = question.sampleAnswer
-        const studentAnswer = Array.isArray(ans.answer)
-          ? ans.answer[0]
-          : ans.answer
-
-        if (
-          correctAnswer &&
-          studentAnswer &&
-          correctAnswer.trim().toLowerCase() ===
-            studentAnswer.trim().toLowerCase()
-        ) {
-          autoGradedScore++
-        }
-      }
+    let objectiveTotal = 0
+    for (const a of normalized) {
+      const q = questionMap.get(a.questionId)
+      const pts = q ? objectivePoints(q, a.selectedOptionIds) : null
+      if (pts !== null) autoGradedScore += pts
+    }
+    for (const q of questionMap.values()) {
+      if (objectivePoints(q, []) !== null) objectiveTotal += q.points
     }
 
-    // Update session status to SUBMITTED
-    await db.examSession.update({
-      where: { id: session_id },
-      data: {
-        status: "SUBMITTED",
-        submittedAt: new Date(),
-        lastActivityAt: new Date(),
-      },
+    // The web's own submit: status-guarded on IN_PROGRESS, one transaction.
+    // Instant publish needs the web session (finalizeStudentExam reads auth()),
+    // so app attempts are published by the teacher's "Auto-mark & publish".
+    const { submitted } = await persistAndSubmit({
+      schoolId: auth.schoolId,
+      examId,
+      sessionId: session_id,
+      studentId: student.id,
+      answers: normalized,
+      instantGrade: false,
     })
+    if (!submitted) {
+      return NextResponse.json(
+        { error: "Exam session is not in progress" },
+        { status: 400 }
+      )
+    }
 
     return NextResponse.json({
       submitted: true,
-      auto_graded_score: autoGradedScore > 0 ? autoGradedScore : null,
+      auto_graded_score: autoGradedScore,
+      objective_total: objectiveTotal,
       total_questions: questionMap.size,
-      answered_count: answeredCount,
+      answered_count: normalized.length,
     })
   } catch (error) {
     console.error("Mobile exam answers error:", error)

@@ -12,9 +12,9 @@ export const examDetailsSchema = z.object({
   startTime: z.string().default("09:00"),
   /** Last moment a student may START (HH:MM, school clock); empty = start + duration. */
   endTime: z.string().optional(),
-  duration: z.number().min(5).max(480),
-  totalMarks: z.number().min(1),
-  passingMarks: z.number().min(0),
+  duration: z.coerce.number().min(5).max(480),
+  totalMarks: z.coerce.number().min(1),
+  passingMarks: z.coerce.number().min(0),
 })
 
 export type ExamDetailsFormData = z.infer<typeof examDetailsSchema>
