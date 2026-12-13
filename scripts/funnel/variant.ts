@@ -5,11 +5,15 @@
  *   pnpm crm:funnel-variant show <id>        print the full text
  *   pnpm crm:funnel-variant activate <id>    adopt a proposal from the learner
  *   pnpm crm:funnel-variant retire <id>      stop sending it (history is kept)
+ *   pnpm crm:funnel-variant edit <id> --body=<base64>
+ *                                            a person's new words for it (the
+ *                                            Machine app); prints one JSON line
  *
  * The learner only ever writes INACTIVE variants; turning one on is the
  * human's act. Nothing is deleted — a retired variant's sends stay
  * attributable in the ledgers.
  */
+import { editVariant } from "@/lib/funnel/edit"
 import {
   renderVariant,
   replyRate,
@@ -18,7 +22,15 @@ import {
 } from "@/lib/funnel/waves"
 
 import { DECK_URL } from "./lib"
-import { loadAllLedgers, loadMedia, loadVariants, saveVariants } from "./store"
+import {
+  loadAllLedgers,
+  loadMedia,
+  loadProposals,
+  loadVariants,
+  renderEnv,
+  saveProposal,
+  saveVariants,
+} from "./store"
 
 const [cmd = "list", id] = process.argv
   .slice(2)
@@ -65,9 +77,41 @@ if (cmd === "list") {
   console.log(
     `${v.id} → ${v.active ? "ACTIVE" : "retired"}. Active in ${v.lane}: ${live.map((x) => x.id).join(", ") || "NONE — this lane cannot send"}`
   )
+} else if (cmd === "edit") {
+  const raw = process.argv.find((a) => a.startsWith("--body="))?.slice(7)
+  try {
+    if (!id || !raw) throw new Error("usage: edit <id> --body=<base64>")
+    const out = editVariant({
+      id,
+      text: Buffer.from(raw, "base64").toString("utf8"),
+      variants,
+      proposals: loadProposals(),
+      sent: new Set([...stats].filter(([, s]) => s.sent > 0).map(([k]) => k)),
+      env: renderEnv(DECK_URL),
+    })
+    // The registry first: a proposal must never name a version that is not there.
+    saveVariants(out.variants)
+    for (const p of out.proposals) saveProposal(p)
+    console.log(
+      JSON.stringify({
+        ok: true,
+        variantId: out.variantId,
+        waves: out.proposals.map((p) => p.wave),
+        kept: out.kept,
+      })
+    )
+  } catch (e) {
+    console.log(
+      JSON.stringify({
+        ok: false,
+        error: e instanceof Error ? e.message : "failed",
+      })
+    )
+    process.exit(1)
+  }
 } else {
   console.error(
-    `unknown command "${cmd}" — list | show <id> | activate <id> | retire <id>`
+    `unknown command "${cmd}" — list | show <id> | activate <id> | retire <id> | edit <id> --body=<base64>`
   )
   process.exit(1)
 }
