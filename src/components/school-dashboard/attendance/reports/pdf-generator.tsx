@@ -25,7 +25,8 @@ const styles = StyleSheet.create({
   page: {
     padding: 30,
     fontSize: 10,
-    fontFamily: "Helvetica",
+    // Arabic names can appear on English pages too; Rubik covers both scripts.
+    fontFamily: "Rubik",
   },
   header: {
     marginBottom: 20,
