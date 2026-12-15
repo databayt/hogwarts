@@ -20,6 +20,8 @@ export async function getMockExams(filters?: {
   const where: Record<string, unknown> = {
     status: "PUBLISHED",
     examType: { in: MOCK_EXAM_TYPES },
+    // Many catalog exams carry a question count but no questions.
+    examQuestions: { some: {} },
   }
 
   if (filters?.catalogSubjectId) {
@@ -73,6 +75,7 @@ export async function getSubjectsForMockFilter(
         some: {
           status: "PUBLISHED",
           examType: { in: MOCK_EXAM_TYPES },
+          examQuestions: { some: {} },
         },
       },
     },

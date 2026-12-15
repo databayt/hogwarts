@@ -24,6 +24,8 @@ export function buildQuizWhere(filters?: QuizFilters): Record<string, unknown> {
   const where: Record<string, unknown> = {
     status: "PUBLISHED",
     examType: { in: QUIZ_EXAM_TYPES },
+    // Many catalog quizzes carry a question count but no questions.
+    examQuestions: { some: {} },
   }
   if (filters?.catalogSubjectId) {
     where.subjectId = filters.catalogSubjectId

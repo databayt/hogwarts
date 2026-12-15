@@ -42,6 +42,7 @@ describe("quiz query builder", () => {
     expect(buildQuizWhere({ enrolledSubjectIds: ["a", "b"] })).toEqual({
       status: "PUBLISHED",
       examType: { in: ["quiz", "diagnostic"] },
+      examQuestions: { some: {} },
       subjectId: { in: ["a", "b"] },
     })
   })

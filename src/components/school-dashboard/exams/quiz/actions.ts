@@ -156,6 +156,7 @@ export async function getSubjectsForQuizFilter(
         some: {
           status: "PUBLISHED",
           examType: { in: QUIZ_EXAM_TYPES },
+          examQuestions: { some: {} },
         },
       },
     },

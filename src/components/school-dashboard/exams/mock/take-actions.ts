@@ -56,6 +56,8 @@ export async function getExamForTaking(
       where: {
         id: catalogExamId,
         status: "PUBLISHED",
+        // An exam with no questions opened as a blank page with a timer.
+        examQuestions: { some: {} },
       },
       include: {
         subject: { select: { name: true } },
