@@ -8,6 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Icons } from "@/components/icons"
 import { useDictionaryFallback } from "@/components/internationalization/use-dictionary"
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 interface ErrorProps {
   error: Error & { digest?: string }
@@ -15,6 +16,8 @@ interface ErrorProps {
 }
 
 export default function AssignmentsError({ error, reset }: ErrorProps) {
+  useReportDigest(error)
+
   const dictionary = useDictionaryFallback()
   const t = (dictionary?.school?.assignments as any)?.errors ?? {}
   useEffect(() => {
@@ -27,7 +30,10 @@ export default function AssignmentsError({ error, reset }: ErrorProps) {
         <Icons.alertCircle className="h-4 w-4" />
         <AlertTitle>{t.listTitle ?? "Unable to load assignments"}</AlertTitle>
         <AlertDescription className="mt-2 space-y-2">
-          <p>{t.listBody ?? "An unexpected error occurred while loading assignments."}</p>
+          <p>
+            {t.listBody ??
+              "An unexpected error occurred while loading assignments."}
+          </p>
           {error.digest && (
             <p className="text-muted-foreground text-xs">
               {t.reference ?? "Error reference"}: {error.digest}

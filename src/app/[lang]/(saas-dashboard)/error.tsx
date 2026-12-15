@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Icons } from "@/components/icons"
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 export default function OperatorError({
   error,
@@ -21,6 +22,8 @@ export default function OperatorError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  useReportDigest(error)
+
   useEffect(() => {
     // Log the error to an error reporting service
     console.error("Operator lab error:", error)

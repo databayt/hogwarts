@@ -6,6 +6,7 @@ import { useEffect } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Icons } from "@/components/icons"
+import { setReportDigest } from "@/components/report-issue/context"
 
 interface ErrorProps {
   error: Error & { digest?: string }
@@ -14,6 +15,8 @@ interface ErrorProps {
 
 export default function SubdomainError({ error, reset }: ErrorProps) {
   useEffect(() => {
+    // So a report sent from this page carries the reference the page shows.
+    setReportDigest(error.digest)
     if (process.env.NODE_ENV === "production") {
       // Sentry.captureException(error)
     } else {

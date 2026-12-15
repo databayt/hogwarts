@@ -8,6 +8,7 @@ import Link from "next/link"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Icons } from "@/components/icons"
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 interface ErrorProps {
   error: Error & { digest?: string }
@@ -15,6 +16,8 @@ interface ErrorProps {
 }
 
 export default function SiteError({ error, reset }: ErrorProps) {
+  useReportDigest(error)
+
   useEffect(() => {
     // Log error to monitoring service in production
     if (process.env.NODE_ENV === "production") {

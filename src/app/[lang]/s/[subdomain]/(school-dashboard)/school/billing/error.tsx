@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Icons } from "@/components/icons"
 import { useDictionaryFallback } from "@/components/internationalization/use-dictionary"
 import { useLocale } from "@/components/internationalization/use-locale"
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 interface ErrorProps {
   error: Error & { digest?: string }
@@ -16,6 +17,8 @@ interface ErrorProps {
 }
 
 export default function BillingError({ error, reset }: ErrorProps) {
+  useReportDigest(error)
+
   const { locale } = useLocale()
   const dictionary = useDictionaryFallback()
   const t = dictionary.schoolConsole.billing.error

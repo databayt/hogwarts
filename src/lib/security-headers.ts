@@ -129,6 +129,8 @@ export function getCSPHeader(nonce?: string) {
       "https://api.stripe.com",
       "wss://*.pusher.com",
       "https://*.pusher.com",
+      // "Report an issue" puts its evidence straight into the report service.
+      "https://report.databayt.org",
       process.env.NODE_ENV === "development" ? "ws://localhost:*" : "",
     ],
     // The marketing homepage's video is served from the CDN.

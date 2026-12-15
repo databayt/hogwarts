@@ -10,6 +10,7 @@ import { useEffect } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Icons } from "@/components/icons"
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 interface ErrorProps {
   error: Error & { digest?: string }
@@ -17,6 +18,8 @@ interface ErrorProps {
 }
 
 export default function CertificatesError({ error, reset }: ErrorProps) {
+  useReportDigest(error)
+
   useEffect(() => {
     console.error("Certificates error:", error)
   }, [error])

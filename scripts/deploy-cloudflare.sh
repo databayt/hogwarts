@@ -28,7 +28,10 @@ BUILD_DIR=${CF_BUILD_DIR:-${TMPDIR:-/tmp}/hogwarts-cf-build}
 IMAGE=hogwarts-cf:local
 
 build() {
-  local SOURCE=${CF_SOURCE:-head}
+  local SOURCE=${CF_SOURCE:-head} COMMIT
+  # Shown by /api/health and on every user report, so "which code is live" has an answer. "-dirty" means more than that commit.
+  if [[ "$SOURCE" == "worktree" || "$SOURCE" == "head" ]]; then COMMIT=$(git rev-parse --short=9 HEAD); else COMMIT=$(git rev-parse --short=9 "$SOURCE"); fi
+  if [[ "$SOURCE" == "worktree" || -n "${CF_OVERLAY:-}" ]]; then COMMIT="$COMMIT-dirty"; fi
   rm -rf "$BUILD_DIR"; mkdir -p "$BUILD_DIR"
   if [[ "$SOURCE" == "worktree" ]]; then
     echo "==> copying the WORKING TREE ($(git rev-parse --short HEAD) + uncommitted changes) to $BUILD_DIR"
@@ -64,6 +67,7 @@ build() {
   find node_modules/.pnpm -path "*/.prisma/client/libquery_engine*" -maxdepth 6 | sed -E 's#.*/##; s/^/    engine: /'
 
   echo "==> next build (standalone) with $ENV_FILE"
+  export NEXT_PUBLIC_BUILD_COMMIT=$COMMIT
   export CF_CONTAINER=1 NODE_OPTIONS="--max-old-space-size=${CF_HEAP_MB:-3072}" NEXT_TELEMETRY_DISABLED=1 NEXT_BUILD_CPUS=${NEXT_BUILD_CPUS:-2}
   node cf/env-split.mjs "$ENV_FILE" run -- pnpm exec next build
   [[ -f .next/standalone/server.js ]] || { echo "ABORT: .next/standalone/server.js missing"; exit 1; }

@@ -26,6 +26,7 @@ import { AnalyticsProvider } from "@/components/monitoring/analytics-provider"
 import { WebVitals } from "@/components/monitoring/web-vitals"
 import { DirectionProvider } from "@/components/providers/direction-provider"
 import { ServiceWorkerProvider } from "@/components/providers/service-worker-provider"
+import { ReportCollector } from "@/components/report-issue/collector"
 import { UserThemeProvider } from "@/components/theme/theme-provider"
 
 // Rubik is NOT declared here. It was — with the same subsets, weights and
@@ -188,6 +189,7 @@ export default async function LocaleLayout({
                 <AnalyticsProvider />
                 <WebVitals />
                 <ServiceWorkerProvider />
+                <ReportCollector />
               </UserThemeProvider>
             </ThemeProvider>
           </NuqsAdapter>

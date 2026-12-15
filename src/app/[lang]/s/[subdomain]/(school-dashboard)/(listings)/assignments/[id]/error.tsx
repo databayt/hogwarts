@@ -9,6 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Icons } from "@/components/icons"
 import { useDictionaryFallback } from "@/components/internationalization/use-dictionary"
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 interface ErrorProps {
   error: Error & { digest?: string }
@@ -16,6 +17,8 @@ interface ErrorProps {
 }
 
 export default function AssignmentDetailError({ error, reset }: ErrorProps) {
+  useReportDigest(error)
+
   const dictionary = useDictionaryFallback()
   const t = (dictionary?.school?.assignments as any)?.errors ?? {}
   useEffect(() => {
@@ -26,7 +29,9 @@ export default function AssignmentDetailError({ error, reset }: ErrorProps) {
     <div className="grid gap-8">
       <Alert variant="destructive">
         <Icons.alertCircle className="h-4 w-4" />
-        <AlertTitle>{t.detailTitle ?? "Unable to load assignment details"}</AlertTitle>
+        <AlertTitle>
+          {t.detailTitle ?? "Unable to load assignment details"}
+        </AlertTitle>
         <AlertDescription className="mt-2 space-y-2">
           <p>
             {t.detailBody ??

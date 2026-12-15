@@ -47,6 +47,7 @@ import * as React from "react"
 import { useParams } from "next/navigation"
 import { Bug, Check, Loader2, X } from "lucide-react"
 
+import type { ReportClientContext } from "@/lib/report-service/client-context"
 import { REPORT_LIMITS } from "@/lib/report/limits"
 import { sanitizePageUrl } from "@/lib/report/sanitize"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -66,6 +67,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 
+import { collectReportContext } from "./context"
 import {
   REPORT_DICTIONARY,
   type ReportDict,
@@ -94,7 +96,8 @@ type Status = "idle" | "loading" | "success" | "error"
 export interface ReportIssueSubmitInput {
   description: string
   pageUrl: string
-  category: ReportCategory
+  /** Not asked of the reporter: omitted, and the service classifies by the words. */
+  category?: ReportCategory
   reproSteps?: string
   expected?: string
   actual?: string
@@ -102,8 +105,14 @@ export interface ReportIssueSubmitInput {
   viewport: string
   direction: "ltr" | "rtl"
   browser: string
-  hasScreenshot: false
+  /** True when a picture or a screen recording is attached. */
+  hasScreenshot: boolean
   captchaToken?: string
+  /** The dialog's active language. */
+  locale?: string
+  /** What the page knows by itself (see ./context.ts). */
+  context?: ReportClientContext
+  consoleErrors?: string[]
   /** Uploaded evidence keys (signed-in users only). */
   attachments?: EvidenceAttachment[]
 }
@@ -214,6 +223,9 @@ export function ReportIssueDialog({
       }
     }
 
+    // Never blocks the send: a failure here is an empty context.
+    const meta = await collectReportContext()
+
     const payload: ReportIssueSubmitInput = {
       description,
       // Origin and path only. This dialog is also on the pages an emailed
@@ -223,16 +235,20 @@ export function ReportIssueDialog({
         typeof window !== "undefined"
           ? sanitizePageUrl(window.location.href)
           : "",
-      category: "other",
       viewport:
         typeof window !== "undefined"
           ? `${window.innerWidth}x${window.innerHeight}`
           : "0x0",
       direction: dir,
       browser: typeof navigator !== "undefined" ? navigator.userAgent : "",
-      hasScreenshot: false,
+      hasScreenshot:
+        attachments?.some((a) => a.kind === "image" || a.kind === "video") ??
+        false,
       captchaToken: captchaToken ?? undefined,
       attachments,
+      locale: effectiveLang,
+      context: meta.context,
+      consoleErrors: meta.consoleErrors,
     }
 
     try {
@@ -267,6 +283,7 @@ export function ReportIssueDialog({
     captchaToken,
     description,
     dir,
+    effectiveLang,
     evidence,
     hasSession,
     isMobile,

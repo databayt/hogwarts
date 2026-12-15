@@ -6,6 +6,7 @@ import { useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 export default function OnboardingStepError({
   error,
@@ -14,6 +15,8 @@ export default function OnboardingStepError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  useReportDigest(error)
+
   const router = useRouter()
   const params = useParams()
   const id = params.id as string

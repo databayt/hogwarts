@@ -2,6 +2,7 @@
 
 // Copyright (c) 2025-present databayt
 // Licensed under SSPL-1.0 -- see LICENSE for details
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 export default function PricingError({
   error,
@@ -10,6 +11,8 @@ export default function PricingError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  useReportDigest(error)
+
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-6 p-8">
       <div className="space-y-4 text-center">

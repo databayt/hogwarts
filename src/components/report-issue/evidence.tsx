@@ -164,27 +164,42 @@ export function useEvidence(enabled: boolean, t: ReportDict) {
         : []),
     ]
     const out: EvidenceAttachment[] = []
-    for (const item of items) {
-      const presign = await fetch("/api/support/presign", {
+    const presign = async (item: (typeof items)[number], store?: "s3") => {
+      const res = await fetch("/api/support/presign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           filename: item.name,
           contentType: item.mime,
           size: item.blob.size,
+          ...(store ? { store } : {}),
         }),
       })
-      if (!presign.ok) throw new Error("presign")
-      const { presignedUrl, key } = (await presign.json()) as {
-        presignedUrl: string
-        key: string
+      if (!res.ok) throw new Error("presign")
+      return (await res.json()) as { presignedUrl: string; key: string }
+    }
+    const put = async (url: string, item: (typeof items)[number]) => {
+      try {
+        const res = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": item.mime },
+          body: item.blob,
+        })
+        return res.ok
+      } catch {
+        return false
       }
-      const put = await fetch(presignedUrl, {
-        method: "PUT",
-        headers: { "Content-Type": item.mime },
-        body: item.blob,
-      })
-      if (!put.ok) throw new Error("put")
+    }
+    for (const item of items) {
+      let { presignedUrl, key } = await presign(item)
+      let stored = await put(presignedUrl, item)
+      // The report service's upload URL is another origin: if the browser or
+      // the service refuses it, the same file goes to our own bucket instead.
+      if (!stored && key.startsWith("uploads/")) {
+        ;({ presignedUrl, key } = await presign(item, "s3"))
+        stored = await put(presignedUrl, item)
+      }
+      if (!stored) throw new Error("put")
       out.push({
         kind: kindOf(item.mime),
         key,

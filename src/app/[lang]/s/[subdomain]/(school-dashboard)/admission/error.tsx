@@ -7,6 +7,7 @@ import { useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Icons } from "@/components/icons"
 import { useDictionary } from "@/components/internationalization/use-dictionary"
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 export default function AdmissionError({
   error,
@@ -15,6 +16,8 @@ export default function AdmissionError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  useReportDigest(error)
+
   const { dictionary } = useDictionary()
   const t = (dictionary as any)?.errors as Record<string, string> | undefined
 

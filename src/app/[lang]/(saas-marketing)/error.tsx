@@ -2,6 +2,9 @@
 
 // Copyright (c) 2025-present databayt
 // Licensed under SSPL-1.0 -- see LICENSE for details
+import { useEffect } from "react"
+
+import { setReportDigest } from "@/components/report-issue/context"
 
 export default function MarketingError({
   error,
@@ -10,6 +13,11 @@ export default function MarketingError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  useEffect(() => {
+    // So a report sent from this page carries the reference the page shows.
+    setReportDigest(error.digest)
+  }, [error])
+
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-6 p-8">
       <div className="space-y-4 text-center">

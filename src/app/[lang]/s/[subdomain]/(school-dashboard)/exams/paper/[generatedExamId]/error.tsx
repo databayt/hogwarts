@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Icons } from "@/components/icons"
 import { useDictionary } from "@/components/internationalization/use-dictionary"
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 export default function Error({
   error,
@@ -16,6 +17,8 @@ export default function Error({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  useReportDigest(error)
+
   const { dictionary } = useDictionary()
 
   useEffect(() => {

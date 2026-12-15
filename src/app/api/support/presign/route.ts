@@ -6,17 +6,22 @@
  *
  *   POST { filename, contentType, size }  → { presignedUrl, key, expiresIn }
  *
- * Signed-in users only — anonymous reports stay text-only (401). The object
- * lands under the private `support/` prefix and no public URL is returned:
- * the engine reads it later through /api/support/inbox (presigned GET).
+ * Signed-in users only — anonymous reports stay text-only (401). The URL
+ * comes from the shared report service (POST /v1/uploads/ticket): the file
+ * lands in its private store under `uploads/hogwarts/` and rides the report as
+ * `evidence`. When the service is not configured or refuses, the object lands
+ * under the private `support/` prefix of our own bucket as before, and the
+ * engine reads it through /api/support/inbox (presigned GET). No public URL is
+ * ever returned.
  */
 
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 
 import { rateLimit } from "@/lib/rate-limit"
+import { requestUploadTicket } from "@/lib/report-service/ticket"
 import { getTenantContext } from "@/lib/tenant-context"
-import { presignUpload } from "@/lib/upload/presign"
+import { presignUpload, supportEvidenceCap } from "@/lib/upload/presign"
 
 export const dynamic = "force-dynamic"
 
@@ -47,7 +52,34 @@ export async function POST(request: NextRequest) {
       filename?: unknown
       contentType?: unknown
       size?: unknown
+      /** "s3": the browser could not use the service's URL; use our bucket. */
+      store?: unknown
     }
+    const contentType =
+      typeof body.contentType === "string" ? body.contentType : ""
+    const size = typeof body.size === "number" ? body.size : 0
+    // The service decides what it accepts; this only keeps an obviously
+    // oversized or malformed ask from costing a round trip.
+    if (
+      body.store !== "s3" &&
+      contentType &&
+      Number.isInteger(size) &&
+      size > 0 &&
+      size <= supportEvidenceCap(contentType).maxBytes
+    ) {
+      const ticket = await requestUploadTicket(
+        { contentType, size },
+        { ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() }
+      )
+      if (ticket.ok) {
+        return NextResponse.json({
+          presignedUrl: ticket.presignedUrl,
+          key: ticket.key,
+          expiresIn: ticket.expiresIn,
+        })
+      }
+    }
+
     const out = await presignUpload({
       kind: "support_evidence",
       schoolId,

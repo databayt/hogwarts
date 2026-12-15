@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Icons } from "@/components/icons"
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 export default function MyProfileError({
   error,
@@ -22,6 +23,8 @@ export default function MyProfileError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  useReportDigest(error)
+
   useEffect(() => {
     console.error("Library profile error:", error)
   }, [error])

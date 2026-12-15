@@ -9,6 +9,7 @@ import { useParams } from "next/navigation"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Icons } from "@/components/icons"
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 interface Props {
   error: Error & { digest?: string }
@@ -16,6 +17,8 @@ interface Props {
 }
 
 export default function LumosPaymentCancelError({ error, reset }: Props) {
+  useReportDigest(error)
+
   const params = useParams()
   const lang = (params?.lang as string) || "en"
   const subdomain = params?.subdomain as string

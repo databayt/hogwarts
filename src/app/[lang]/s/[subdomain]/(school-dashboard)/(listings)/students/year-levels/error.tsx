@@ -8,6 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Icons } from "@/components/icons"
 import { useDictionary } from "@/components/internationalization/use-dictionary"
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 interface ErrorProps {
   error: Error & { digest?: string }
@@ -15,6 +16,8 @@ interface ErrorProps {
 }
 
 export default function StudentsYearLevelsError({ error, reset }: ErrorProps) {
+  useReportDigest(error)
+
   const { dictionary } = useDictionary()
   const d = (dictionary?.school as any)?.students?.errorBoundary
 

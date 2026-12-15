@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card"
 import { Icons } from "@/components/icons"
 import { useDictionary } from "@/components/internationalization/use-dictionary"
+import { useReportDigest } from "@/components/report-issue/use-digest"
 
 export default function BankingError({
   error,
@@ -23,6 +24,8 @@ export default function BankingError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  useReportDigest(error)
+
   const { dictionary } = useDictionary()
   const c = dictionary?.finance?.common
 

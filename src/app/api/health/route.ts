@@ -57,6 +57,8 @@ interface HealthCheck {
   status: "healthy" | "unhealthy" | "degraded"
   timestamp: string
   version: string
+  /** The commit this build came from (NEXT_PUBLIC_BUILD_COMMIT); omitted when unset. */
+  commit?: string
   environment: string
   uptime: number
   /** Which container instance answered (cf/worker.js CONTAINER_NAME) — proves a switch reached it. */
@@ -69,6 +71,11 @@ interface HealthCheck {
     whatsappBridge: HealthCheckResult
     livekit: HealthCheckResult
   }
+}
+
+function buildCommit(): { commit?: string } {
+  const commit = process.env.NEXT_PUBLIC_BUILD_COMMIT?.trim()
+  return commit ? { commit } : {}
 }
 
 interface HealthCheckResult {
@@ -293,6 +300,7 @@ export async function GET(request: NextRequest) {
       status: overallStatus,
       timestamp: new Date().toISOString(),
       version: process.env.npm_package_version || "1.0.0",
+      ...buildCommit(),
       environment: process.env.NODE_ENV || "unknown",
       uptime: process.uptime ? Math.round(process.uptime()) : 0,
       container: process.env.CONTAINER_NAME?.trim() || "main",
@@ -357,6 +365,7 @@ export async function GET(request: NextRequest) {
       status: "unhealthy",
       timestamp: new Date().toISOString(),
       version: process.env.npm_package_version || "1.0.0",
+      ...buildCommit(),
       environment: process.env.NODE_ENV || "unknown",
       uptime: process.uptime ? Math.round(process.uptime()) : 0,
       container: process.env.CONTAINER_NAME?.trim() || "main",
