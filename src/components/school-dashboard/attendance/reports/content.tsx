@@ -59,6 +59,7 @@ interface ReportRecord {
 interface Props {
   dictionary?: Dictionary
   locale?: string
+  schoolName?: string
   initialFilters?: {
     sectionId?: string
     studentId?: string
@@ -103,6 +104,7 @@ const fill = (tpl: string, vars: Record<string, string | number>) =>
 export function ReportsContent({
   dictionary,
   locale = "ar",
+  schoolName,
   initialFilters,
 }: Props) {
   const lang = locale
@@ -280,6 +282,7 @@ export function ReportsContent({
               from: dates.from.toISOString(),
               to: dates.to.toISOString(),
             }}
+            schoolName={schoolName}
             sectionName={
               section !== "all"
                 ? sections.find((s) => s.id === section)?.name

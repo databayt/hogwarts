@@ -5,6 +5,8 @@ import { type Metadata } from "next"
 import { auth } from "@/auth"
 import { SearchParams } from "nuqs/server"
 
+import { db } from "@/lib/db"
+import { getTenantContext } from "@/lib/tenant-context"
 import { type Locale } from "@/components/internationalization/config"
 import { getDictionary } from "@/components/internationalization/dictionaries"
 import { AttendanceAccessDenied } from "@/components/school-dashboard/attendance/atom/access-denied"
@@ -42,10 +44,22 @@ export default async function Page({ params, searchParams }: Props) {
     return <AttendanceAccessDenied lang={lang} />
   }
 
+  // The school's name heads the exported PDF/Excel.
+  const { schoolId } = await getTenantContext()
+  const school = schoolId
+    ? await db.school.findUnique({
+        where: { id: schoolId },
+        select: { name: true, nameEn: true },
+      })
+    : null
+  const schoolName =
+    lang === "en" ? school?.nameEn || school?.name : school?.name
+
   return (
     <ReportsContent
       dictionary={dictionary}
       locale={lang}
+      schoolName={schoolName}
       initialFilters={{
         sectionId: sp.sectionId as string | undefined,
         studentId: sp.studentId as string | undefined,

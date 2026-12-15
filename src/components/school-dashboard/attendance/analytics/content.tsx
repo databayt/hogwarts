@@ -50,6 +50,7 @@ type RangeKey = "week" | "month" | "term"
 interface AnalyticsContentProps {
   dictionary?: Dictionary
   locale?: string
+  schoolName?: string
   /** The active term's dates (ISO), when the school has one. */
   term?: { from: string; to: string } | null
 }
@@ -92,6 +93,7 @@ function rangeFor(key: RangeKey, term?: { from: string; to: string } | null) {
 export default function AnalyticsContent({
   dictionary,
   locale = "ar",
+  schoolName,
   term,
 }: AnalyticsContentProps) {
   const lang = locale
@@ -220,6 +222,7 @@ export default function AnalyticsContent({
               from: dates.from.toISOString(),
               to: dates.to.toISOString(),
             }}
+            schoolName={schoolName}
             sectionName={selectedSectionName}
             locale={lang}
           />

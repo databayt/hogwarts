@@ -4,6 +4,7 @@
 import { type Metadata } from "next"
 import { auth } from "@/auth"
 
+import { db } from "@/lib/db"
 import { resolveActiveTerm } from "@/lib/term-resolver"
 import { type Locale } from "@/components/internationalization/config"
 import { getDictionary } from "@/components/internationalization/dictionaries"
@@ -42,10 +43,20 @@ export default async function Page({ params }: Props) {
     ? await resolveActiveTerm(schoolId).catch(() => ({ term: null }))
     : { term: null }
 
+  const school = schoolId
+    ? await db.school.findUnique({
+        where: { id: schoolId },
+        select: { name: true, nameEn: true },
+      })
+    : null
+  const schoolName =
+    lang === "en" ? school?.nameEn || school?.name : school?.name
+
   return (
     <AnalyticsContent
       dictionary={dictionary}
       locale={lang}
+      schoolName={schoolName}
       term={
         term
           ? {
