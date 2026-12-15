@@ -58,8 +58,11 @@ build() {
   echo "==> installing for darwin + linux/x64 (sharp, swc binaries for the image)"
   node -e '
     const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json","utf8"));
-    p.pnpm={...(p.pnpm||{}),supportedArchitectures:{os:["current","linux"],cpu:["current","x64"],libc:["current","glibc"]}};
-    fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
+    const settings={...(p.pnpm||{}),supportedArchitectures:{os:["current","linux"],cpu:["current","x64"],libc:["current","glibc"]}};
+    // pnpm 11+ no longer reads "pnpm" in package.json: the install refused the lockfile, and would have left the linux
+    // binaries out of the image. Both places are written (JSON is YAML), so either pnpm gets them.
+    p.pnpm=settings;fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n");
+    fs.writeFileSync("pnpm-workspace.yaml",JSON.stringify({packages:["."],...settings},null,2)+"\n")'
   pnpm install --frozen-lockfile --prefer-offline --silent
   node scripts/fetch-thmanyah.mjs                 # woff2 are gitignored, fetch-only license
 
@@ -80,8 +83,8 @@ build() {
   echo "==> assembling: baked non-secret config, sharp + prisma checks"
   node cf/env-split.mjs "$ENV_FILE" config > .next/standalone/env.json
   echo "    env.json: $(node -e 'console.log(Object.keys(require("./.next/standalone/env.json")).length)') config vars; $(node cf/env-split.mjs "$ENV_FILE" secrets | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(Object.keys(JSON.parse(s)).length))') secrets stay with the Worker"
-  ls -d .next/standalone/node_modules/.pnpm/@img+sharp-linux-x64* >/dev/null 2>&1 && echo "    sharp linux-x64: ok" || echo "    WARN: sharp linux-x64 not in standalone output"
-  find .next/standalone -name "libquery_engine-debian-openssl-3.0.x.so.node" | head -1 | grep -q . && echo "    prisma debian engine: ok" || echo "    WARN: prisma debian engine not in standalone output"
+  ls -d .next/standalone/node_modules/.pnpm/@img+sharp-linux-x64* >/dev/null 2>&1 && echo "    sharp linux-x64: ok" || { echo "ABORT: sharp linux-x64 not in standalone output: no image would load"; exit 1; }
+  find .next/standalone -name "libquery_engine-debian-openssl-3.0.x.so.node" | head -1 | grep -q . && echo "    prisma debian engine: ok" || { echo "ABORT: prisma debian engine not in standalone output: no query would run"; exit 1; }
   du -sh .next/standalone .next/static public | sed 's/^/    /'
 
   # Performance gate: what this build makes a phone download before it can
