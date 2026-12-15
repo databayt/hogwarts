@@ -64,7 +64,8 @@ export function PreviewClient({ data, error, locale }: PreviewClientProps) {
   const TemplateComponent = templateEntry.component
 
   return (
-    <PDFViewer width="100%" height="100%" showToolbar>
+    // A fixed height: the page gives no height to fill, so 100% was a 150px strip.
+    <PDFViewer width="100%" style={{ height: "80vh" }} showToolbar>
       <TemplateComponent data={data} />
     </PDFViewer>
   )

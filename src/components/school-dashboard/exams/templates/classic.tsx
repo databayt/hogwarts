@@ -9,11 +9,12 @@
  */
 
 import React from "react"
-import { Document, Font, Page, StyleSheet, View } from "@react-pdf/renderer"
+import { Document, Page, StyleSheet, View } from "@react-pdf/renderer"
 
 import { OmrAnswerSheet, StandardAnswerSheet } from "./answer-sheet"
 import { getThemePreset, PAGE_MARGINS, withLocale } from "./config"
 import { StandardCover, TableOfContents } from "./cover"
+import { ensureFontsRegistered } from "./fonts"
 import { StandardFooter } from "./footer"
 import { StandardHeader } from "./header"
 import { StandardInstructions } from "./instructions"
@@ -22,43 +23,7 @@ import { StandardStudentInfo } from "./student-info"
 import type { ExamPaperData } from "./types"
 
 // Font Registration (shared across templates)
-Font.register({
-  family: "Rubik",
-  fonts: [
-    {
-      src: "https://fonts.gstatic.com/s/rubik/v28/iJWZBXyIfDnIV5PNhY1KTN7Z-Yh-B4i1UE80V4bVkA.ttf",
-      fontWeight: "normal",
-    },
-    {
-      src: "https://fonts.gstatic.com/s/rubik/v28/iJWZBXyIfDnIV5PNhY1KTN7Z-Yh-B4iFUk80V4bVkA.ttf",
-      fontWeight: 500,
-    },
-    {
-      src: "https://fonts.gstatic.com/s/rubik/v28/iJWZBXyIfDnIV5PNhY1KTN7Z-Yh-B4hAVU80V4bVkA.ttf",
-      fontWeight: "bold",
-    },
-  ],
-})
-
-Font.register({
-  family: "Inter",
-  fonts: [
-    {
-      src: "https://fonts.gstatic.com/s/inter/v13/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuLyfAZ9hjp-Ek-_EeA.woff2",
-      fontWeight: "normal",
-    },
-    {
-      src: "https://fonts.gstatic.com/s/inter/v13/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuI6fAZ9hjp-Ek-_EeA.woff2",
-      fontWeight: 500,
-    },
-    {
-      src: "https://fonts.gstatic.com/s/inter/v13/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuFuYAZ9hjp-Ek-_EeA.woff2",
-      fontWeight: "bold",
-    },
-  ],
-})
-
-Font.registerHyphenationCallback((word) => [word])
+ensureFontsRegistered()
 
 interface ClassicTemplateProps {
   data: ExamPaperData
