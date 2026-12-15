@@ -2,7 +2,7 @@
 title: "Exams"
 description: Create an exam, build it from the question bank, mark it and publish the results.
 summary: "Creating an exam, the question bank, marking and publishing results"
-keywords: ["exam", "exams", "test", "quiz", "midterm", "final exam", "question bank", "qbank", "questions", "exam paper", "mark exam", "marking", "correct", "enter marks", "publish results", "online exam", "mock", "timed exam", "exam timer", "time ran out"]
+keywords: ["exam", "exams", "create exam", "no template", "test", "quiz", "midterm", "final exam", "question bank", "qbank", "questions", "exam paper", "mark exam", "marking", "correct", "enter marks", "publish results", "online exam", "mock", "timed exam", "exam timer", "time ran out"]
 roles: ["admin", "teacher"]
 flow: create-exam
 routes: ["/exams"]
@@ -12,12 +12,13 @@ routes: ["/exams"]
 
 ## Steps
 
-1. Open **Exams** from the sidebar. Click **Create Exam** on the overview, or the round **+** button in **Manage**.
-2. Choose how to start: **Start from a template** (fastest), **Generate with AI**, or **Or schedule a blank exam**.
-3. Fill in the exam: **Basic Information** (title, class, subject, type), **Schedule & Marks** (date, duration, total and passing marks), then **Instructions & Details**.
-4. Keep your questions in **Qbank**: click **Add Question**, or import them, tagged by subject, type and difficulty.
-5. After the exam, open **Mark**. Multiple choice, true/false and fill-in-the-blank mark themselves; type the rest under **Enter marks** and click **Save Marks**, or use **Import CSV**.
-6. Click **Auto-mark & publish**. Students are notified and the marks go into the gradebook.
+1. Open **Exams** from the sidebar, then the **Generate** tab → **Generate Exam**.
+2. On the first step choose **No template** (or a template, if your school has one), then **Next**.
+3. Fill in the exam: **Exam Title**, **Class** and **Subject**, **Exam Date**, **Start Time** and **Duration** (each student's own timer). To keep the exam open all day, fill in **Open until** (8 pm, for example): a student can start any time until then and still gets the full duration.
+4. Under **Questions** click **Add a question**: multiple choice or true/false. Write the question and its options, mark the correct answer, then **Save question**. Each question you add is selected for the exam automatically. You can also pick questions from **Qbank**.
+5. Click **Next** until **Generate Exam**.
+6. The exam opens for students by itself at the start time, on the school's clock, and closes after **Open until**.
+7. Multiple choice, true/false and fill-in-the-blank are marked and shown to the student on submission. For essay questions open **Mark** and click **Auto-mark & publish**.
 
 ## Good to know
 
@@ -29,6 +30,7 @@ routes: ["/exams"]
 
 ## Troubleshooting
 
+- **"How do I create an exam without a template or a question bank?"** — you need neither. Choose **No template** on the first step, then write your questions in the exam itself with **Add a question**.
 - **"Marks cannot exceed …"** — the mark is above the exam's total. Fix the mark, or raise **Total Marks** on the exam.
 - **A student is missing from the marks list** — the student must be in the exam's class. Check the student's grade and section, then reload **Mark**.
 - **The paper has fewer questions than planned** — the question bank is short for that type or difficulty. Add questions in **Qbank**, then generate again.
