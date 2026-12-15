@@ -272,7 +272,7 @@
       "id": "wa-ar@6",
       "lane": "whatsapp",
       "lang": "ar",
-      "active": true,
+      "active": false,
       "parent": "wa-ar@2",
       "createdAt": "2026-12-08",
       "hypothesis": "The film opens the message and the text is its caption; it names Sudanese schools, in Sudan and abroad (Abdout, 2026-12-08). Replaces @2 and @3, which were never sent.",
@@ -291,6 +291,29 @@
         "هل نجهّزها لكم؟",
         "",
         "فريق «بالقلم»"
+      ]
+    },
+    {
+      "id": "wa-ar@7",
+      "lane": "whatsapp",
+      "lang": "ar",
+      "active": true,
+      "parent": "wa-ar@6",
+      "createdAt": "2026-12-15",
+      "hypothesis": "Shorter than @6: who is writing and what it does in one sentence (Abdout's line, 2026-12-15: one system runs the school's work and teaching), then the film, one offer with one yes/no ask, and a way to stop. @6 was never sent.",
+      "body": [
+        "السلام عليكم ورحمة الله وبركاته",
+        "",
+        "إلى إدارة {school}،",
+        "",
+        "معكم فريق «بالقلم»: نظام واحد يدير أعمال المدرسة والتعليم معًا، للمدارس السودانية داخل السودان وخارجه.",
+        "",
+        "الحضور والرسوم والنتائج والتواصل مع أولياء الأمور في مكان واحد. الفكرة في دقيقتين:",
+        "{video}",
+        "",
+        "الشهر الأول مجاني وبلا التزام. هل نجهّز لكم نسخة باسم مدرستكم؟",
+        "",
+        "وإن لم ترغبوا في رسائلنا، يكفي الرد بكلمة «إيقاف»."
       ]
     },
     {
