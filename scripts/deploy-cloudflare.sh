@@ -61,6 +61,9 @@ build() {
     const settings={...(p.pnpm||{}),supportedArchitectures:{os:["current","linux"],cpu:["current","x64"],libc:["current","glibc"]}};
     // pnpm 11+ no longer reads "pnpm" in package.json: the install refused the lockfile, and would have left the linux
     // binaries out of the image. Both places are written (JSON is YAML), so either pnpm gets them.
+    // The version is pinned too, and pnpm switches itself to it: 12 ends the install with an error over build scripts that
+    // 10 only skips, and no image was ever built with it. Raise it here, after one build and smoke run.
+    p.packageManager="pnpm@10.24.0";
     p.pnpm=settings;fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n");
     fs.writeFileSync("pnpm-workspace.yaml",JSON.stringify({packages:["."],...settings},null,2)+"\n")'
   pnpm install --frozen-lockfile --prefer-offline --silent
@@ -131,7 +134,8 @@ smoke() {
 deploy() {
   cd "$BUILD_DIR"
   echo "==> wrangler deploy (builds + pushes the image; needs Workers Paid)"
-  pnpm exec wrangler deploy
+  # not `pnpm exec`: it may check the install first, and a refusal here comes when the release already counts as sent
+  node_modules/.bin/wrangler deploy
 }
 
 case "$MODE" in
