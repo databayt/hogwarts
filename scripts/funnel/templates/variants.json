@@ -201,7 +201,13 @@
         "التجربة شهر كامل مجاناً وبدون التزام، ونجهّز النسخة باسم مدرستكم.",
         "",
         "هل أجهّزها لكم؟"
-      ]
+      ],
+      "video": {
+        "id": "promo-ar@v2-720",
+        "url": "https://cdn.databayt.org/balqalam/introduction.mp4",
+        "poster": "https://cdn.databayt.org/balqalam/promo/balqalam-promo-ar.jpg",
+        "seconds": 120
+      }
     },
     {
       "id": "email-ar-f2@1",
@@ -300,21 +306,26 @@
       "active": true,
       "parent": "wa-ar@6",
       "createdAt": "2026-12-15",
-      "hypothesis": "Shorter than @6: who is writing and what it does in one sentence (Abdout's line, 2026-12-15: one system runs the school's work and teaching), then the film, one offer with one yes/no ask, and a way to stop. @6 was never sent.",
+      "hypothesis": "Abdout's words, 2026-12-16: who is writing and what it does in one sentence, the price per student, the free month, then the film (a 3.6 MB copy), the brochure and the site. @6 was never sent.",
       "body": [
         "السلام عليكم ورحمة الله وبركاته",
         "",
         "إلى إدارة {school}،",
         "",
-        "معكم فريق «بالقلم»: نظام واحد يدير أعمال المدرسة والتعليم معًا، للمدارس السودانية داخل السودان وخارجه.",
+        "معكم فريق «بالقلم»: نظام واحد يدير أعمال المدرسة والتعليم معًا.",
         "",
-        "الحضور والرسوم والنتائج والتواصل مع أولياء الأمور في مكان واحد. الفكرة في دقيقتين:",
-        "{video}",
+        "24 ريال للطالب في السنة. الشهر الأول مجاني.",
         "",
-        "الشهر الأول مجاني وبلا التزام. هل نجهّز لكم نسخة باسم مدرستكم؟",
-        "",
-        "وإن لم ترغبوا في رسائلنا، يكفي الرد بكلمة «إيقاف»."
-      ]
+        "فيديو من دقيقتين: {video}",
+        "البروشور: https://cdn.databayt.org/balqalam/brochure",
+        "المنصة: https://balqalam.com"
+      ],
+      "video": {
+        "id": "promo-ar@v2-720",
+        "url": "https://cdn.databayt.org/balqalam/introduction.mp4",
+        "poster": "https://cdn.databayt.org/balqalam/promo/balqalam-promo-ar.jpg",
+        "seconds": 120
+      }
     },
     {
       "id": "email-ar@3",
