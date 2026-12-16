@@ -204,7 +204,7 @@
       ],
       "video": {
         "id": "promo-ar@v2-720",
-        "url": "https://cdn.databayt.org/balqalam/introduction.mp4",
+        "url": "https://cdn.databayt.org/balqalam/film.mp4",
         "poster": "https://cdn.databayt.org/balqalam/promo/balqalam-promo-ar.jpg",
         "seconds": 120
       }
@@ -322,7 +322,7 @@
       ],
       "video": {
         "id": "promo-ar@v2-720",
-        "url": "https://cdn.databayt.org/balqalam/introduction.mp4",
+        "url": "https://cdn.databayt.org/balqalam/film.mp4",
         "poster": "https://cdn.databayt.org/balqalam/promo/balqalam-promo-ar.jpg",
         "seconds": 120
       }
