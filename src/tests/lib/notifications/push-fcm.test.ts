@@ -88,6 +88,63 @@ describe("push-fcm", () => {
     delete process.env.FIREBASE_PROJECT_ID
     delete process.env.FIREBASE_CLIENT_EMAIL
     delete process.env.FIREBASE_PRIVATE_KEY
+    delete process.env.FIREBASE_SECONDARY_SERVICE_ACCOUNT_KEY
+  })
+
+  describe("second project (Google Play installs)", () => {
+    const mismatch = () =>
+      json(403, {
+        error: {
+          status: "PERMISSION_DENIED",
+          details: [{ errorCode: "SENDER_ID_MISMATCH" }],
+        },
+      })
+
+    const withSecondProject = () => {
+      process.env.FIREBASE_SECONDARY_SERVICE_ACCOUNT_KEY = JSON.stringify({
+        project_id: "proj-2",
+        client_email: "svc@proj-2.iam.gserviceaccount.com",
+        private_key: privateKey,
+      })
+    }
+
+    const answer = (second: () => unknown) =>
+      fetchMock.mockImplementation(async (url: string) => {
+        if (String(url).includes("oauth2")) return tokenOk()
+        return String(url).includes("/proj-1/") ? mismatch() : second()
+      })
+
+    it("retries a mismatched token there and keeps it active", async () => {
+      withSecondProject()
+      answer(() => json(200, { name: "m" }))
+
+      const res = await processPendingPushNotifications(10)
+
+      expect(res).toMatchObject({ succeeded: 1, deactivated: 0 })
+      expect(
+        fcmCalls().filter((c) => String(c[0]).includes("/proj-2/"))
+      ).toHaveLength(2)
+      expect(db.notificationSubscription.updateMany).not.toHaveBeenCalled()
+    })
+
+    it("deactivates a token both projects refuse", async () => {
+      withSecondProject()
+      answer(mismatch)
+
+      const res = await processPendingPushNotifications(10)
+
+      expect(res).toMatchObject({ succeeded: 0, deactivated: 2 })
+    })
+
+    it("behaves as before when the value is not JSON", async () => {
+      process.env.FIREBASE_SECONDARY_SERVICE_ACCOUNT_KEY = "not-json"
+      vi.spyOn(console, "error").mockImplementation(() => {})
+      answer(mismatch)
+
+      const res = await processPendingPushNotifications(10)
+
+      expect(res).toMatchObject({ deactivated: 2 })
+    })
   })
 
   it("is a clean no-op without credentials", async () => {

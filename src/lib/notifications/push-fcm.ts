@@ -14,6 +14,12 @@
  *   FIREBASE_CLIENT_EMAIL
  *   FIREBASE_PRIVATE_KEY   — literal `\n` sequences are normalised to newlines
  *
+ * Optional second project: FIREBASE_SECONDARY_SERVICE_ACCOUNT_KEY, a whole
+ * service-account JSON. The Google Play build registers with the company's
+ * `balqalam` project while the school APKs stay on the first one. A device
+ * token doesn't say which project minted it, so a SENDER_ID_MISMATCH from the
+ * first project is retried against the second.
+ *
  * Device tokens live in `NotificationSubscription(entityType: "fcm_device[:android|:ios]",
  * entityId: <token>)` (api/mobile/notifications/register). A token FCM says is
  * gone is deactivated, never deleted.
@@ -91,6 +97,46 @@ export function isFcmConfigured(): boolean {
 
 // ── OAuth2 access token ─────────────────────────────────────────────
 
+interface FcmAccount {
+  projectId: string
+  clientEmail: string
+  privateKey: string
+}
+
+function primaryAccount(): FcmAccount {
+  return {
+    projectId: process.env.FIREBASE_PROJECT_ID!.trim(),
+    clientEmail: process.env.FIREBASE_CLIENT_EMAIL!.trim(),
+    privateKey: process.env.FIREBASE_PRIVATE_KEY!,
+  }
+}
+
+/** The second project, if configured; a malformed value never breaks the first. */
+function secondaryAccount(): FcmAccount | null {
+  const raw = process.env.FIREBASE_SECONDARY_SERVICE_ACCOUNT_KEY?.trim()
+  if (!raw) return null
+  try {
+    const key = JSON.parse(raw) as {
+      project_id?: string
+      client_email?: string
+      private_key?: string
+    }
+    if (key.project_id && key.client_email && key.private_key) {
+      return {
+        projectId: key.project_id,
+        clientEmail: key.client_email,
+        privateKey: key.private_key,
+      }
+    }
+  } catch {
+    // Falls through to the log below; the value itself is never printed.
+  }
+  console.error(
+    "[push-fcm] FIREBASE_SECONDARY_SERVICE_ACCOUNT_KEY is not a service-account JSON"
+  )
+  return null
+}
+
 function normalisePrivateKey(raw: string): string {
   return raw.trim().replace(/^"|"$/g, "").replace(/\\n/g, "\n")
 }
@@ -99,11 +145,11 @@ function b64url(input: string | Buffer): string {
   return Buffer.from(input).toString("base64url")
 }
 
-function buildJwt(nowSec: number): string {
+function buildJwt(account: FcmAccount, nowSec: number): string {
   const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }))
   const claims = b64url(
     JSON.stringify({
-      iss: process.env.FIREBASE_CLIENT_EMAIL!.trim(),
+      iss: account.clientEmail,
       scope: FCM_SCOPE,
       aud: TOKEN_URL,
       iat: nowSec,
@@ -113,33 +159,39 @@ function buildJwt(nowSec: number): string {
   const unsigned = `${header}.${claims}`
   const signature = createSign("RSA-SHA256")
     .update(unsigned)
-    .sign(normalisePrivateKey(process.env.FIREBASE_PRIVATE_KEY!))
+    .sign(normalisePrivateKey(account.privateKey))
   return `${unsigned}.${b64url(signature)}`
 }
 
-let cachedToken: { value: string; expiresAt: number } | null = null
-let inflightToken: Promise<string> | null = null
+// Both keyed by the service account's email.
+const cachedTokens = new Map<string, { value: string; expiresAt: number }>()
+const inflightTokens = new Map<string, Promise<string>>()
 
-/** Test hook — forget the cached access token. */
+/** Test hook — forget the cached access tokens. */
 export function resetFcmAccessToken(): void {
-  cachedToken = null
-  inflightToken = null
+  cachedTokens.clear()
+  inflightTokens.clear()
 }
 
-export async function getFcmAccessToken(): Promise<string> {
+export async function getFcmAccessToken(
+  account: FcmAccount = primaryAccount()
+): Promise<string> {
+  const id = account.clientEmail
   const now = Date.now()
-  if (cachedToken && cachedToken.expiresAt - TOKEN_REFRESH_MARGIN_MS > now) {
-    return cachedToken.value
+  const cached = cachedTokens.get(id)
+  if (cached && cached.expiresAt - TOKEN_REFRESH_MARGIN_MS > now) {
+    return cached.value
   }
-  if (inflightToken) return inflightToken
+  const pending = inflightTokens.get(id)
+  if (pending) return pending
 
-  inflightToken = (async () => {
+  const request = (async () => {
     const res = await fetch(TOKEN_URL, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-        assertion: buildJwt(Math.floor(now / 1000)),
+        assertion: buildJwt(account, Math.floor(now / 1000)),
       }).toString(),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
@@ -151,15 +203,16 @@ export async function getFcmAccessToken(): Promise<string> {
       expires_in?: number
     }
     if (!json.access_token) throw new Error("FCM OAuth response had no token")
-    cachedToken = {
+    cachedTokens.set(id, {
       value: json.access_token,
       expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000,
-    }
-    return cachedToken.value
+    })
+    return json.access_token
   })().finally(() => {
-    inflightToken = null
+    inflightTokens.delete(id)
   })
-  return inflightToken
+  inflightTokens.set(id, request)
+  return request
 }
 
 // ── Message ─────────────────────────────────────────────────────────
@@ -225,16 +278,30 @@ export type FcmSendOutcome =
   | { kind: "retry"; detail: string }
   | { kind: "fatal"; detail: string }
 
+type AccountSendOutcome = FcmSendOutcome & { senderMismatch?: boolean }
+
 /** Send one message to one device token; never throws. */
 export async function sendFcmMessage(
   token: string,
   n: FcmNotificationInput
 ): Promise<FcmSendOutcome> {
+  const { senderMismatch, ...first } = await sendAs(primaryAccount(), token, n)
+  const second = senderMismatch ? secondaryAccount() : null
+  if (!second) return first
+  const { senderMismatch: _, ...outcome } = await sendAs(second, token, n)
+  return outcome
+}
+
+async function sendAs(
+  account: FcmAccount,
+  token: string,
+  n: FcmNotificationInput
+): Promise<AccountSendOutcome> {
   try {
-    const access = await getFcmAccessToken()
+    const access = await getFcmAccessToken(account)
     const res = await fetch(
       `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(
-        process.env.FIREBASE_PROJECT_ID!.trim()
+        account.projectId
       )}/messages:send`,
       {
         method: "POST",
@@ -271,11 +338,15 @@ export async function sendFcmMessage(
         status === "INVALID_ARGUMENT" &&
         /token|registration/i.test(message))
     ) {
-      return { kind: "invalid_token", detail }
+      return {
+        kind: "invalid_token",
+        detail,
+        senderMismatch: codes.includes("SENDER_ID_MISMATCH"),
+      }
     }
     if (res.status === 401) {
       // Our cached access token was refused: mint a fresh one next time.
-      cachedToken = null
+      cachedTokens.delete(account.clientEmail)
       return { kind: "retry", detail }
     }
     if (res.status === 429 || res.status >= 500) {

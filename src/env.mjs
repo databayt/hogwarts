@@ -57,6 +57,8 @@ export const env = createEnv({
     FIREBASE_PROJECT_ID: z.string().min(1).optional(),
     FIREBASE_CLIENT_EMAIL: z.string().min(1).optional(),
     FIREBASE_PRIVATE_KEY: z.string().min(1).optional(),
+    // Second FCM project (the Google Play build): service-account JSON.
+    FIREBASE_SECONDARY_SERVICE_ACCOUNT_KEY: z.string().min(1).optional(),
 
     // Web Push (VAPID). Optional so the push cron no-ops when unset; the
     // public key is also NEXT_PUBLIC_ for the browser's subscribe() call.
@@ -219,6 +221,8 @@ export const env = createEnv({
     FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID,
     FIREBASE_CLIENT_EMAIL: process.env.FIREBASE_CLIENT_EMAIL,
     FIREBASE_PRIVATE_KEY: process.env.FIREBASE_PRIVATE_KEY,
+    FIREBASE_SECONDARY_SERVICE_ACCOUNT_KEY:
+      process.env.FIREBASE_SECONDARY_SERVICE_ACCOUNT_KEY,
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
     VAPID_SUBJECT: process.env.VAPID_SUBJECT,
     NEXT_PUBLIC_STRIPE_PRO_MONTHLY_PLAN_ID:
