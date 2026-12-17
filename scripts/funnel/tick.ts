@@ -66,10 +66,11 @@ import {
   checkPolicy,
   COHORT_ID,
   COHORT_SIZE,
+  cohortInfo,
+  isComplete,
   nextCohortAction,
   sentCount,
   stampCohort,
-  type CohortInfo,
 } from "@/lib/funnel/cohort"
 import { buildProposal, checkApproval, type Proposal } from "@/lib/funnel/proposal"
 import {
@@ -299,6 +300,19 @@ async function main() {
   }
 
   const batch = laneQueue(LANE).slice(0, LIMIT)
+  if (!batch.length && ROLLING && proposal && rows.length) {
+    // Someone moved the last schools on in the CRM: settle them, or the cohort never ends.
+    const known = new Set(loadLedger(WAVE).rows.map((r) => r.companyId))
+    const gone = proposal.rows.filter((r) => !known.has(r.companyId))
+    const nameOf = new Map(rows.map((c) => [c.id, c.name ?? ""]))
+    appendRows(
+      WAVE,
+      gone.map((r) => skippedRow({ id: r.companyId, name: nameOf.get(r.companyId) ?? "", lane: r.lane, seg: r.segment, to: "" }, r.variantId, "left the queue before its opener"))
+    )
+    console.log(`  ${gone.length} school(s) of ${WAVE} left the queue: skipped`)
+    await checkpointIfDone(WAVE, proposal)
+    return
+  }
   if (!batch.length)
     throw new Error(
       `nothing in the ${LANE} lane for segment ${SEGMENT} — nothing sent.`
@@ -352,7 +366,14 @@ async function main() {
             stopped = true
             break
           }
+          if (ROLLING) appendRows(WAVE, [skippedRow(r, m.v.id, out.why)])
           continue
+        }
+        if (out.kind === "down" && ROLLING) {
+          // The clock tries again in a few minutes. A card would hand the school to a person.
+          console.log(`    ! the line is down (${out.why})`)
+          stopped = true
+          break
         }
         if (out.kind === "sent") {
           await t.rest("PATCH", `companies/${r.id}`, {
@@ -367,12 +388,15 @@ async function main() {
           done.push(r.id)
           lineSent++
           const row = ledgerRow(r, m.v.id, "sent")
-          rows.push({
-            ...row,
-            messageId: out.messageId,
-            transport: "line",
-            events: row.events.map((e) => ({ ...e, messageId: out.messageId, transport: "line" as const })),
-          })
+          // Written now, not after the batch: a crash in the pause must not forget a message that left.
+          appendRows(WAVE, [
+            {
+              ...row,
+              messageId: out.messageId,
+              transport: "line",
+              events: row.events.map((e) => ({ ...e, messageId: out.messageId, transport: "line" as const })),
+            },
+          ])
           continue
         }
         lineDown = true
@@ -486,14 +510,10 @@ async function rollingSetup(
   const policy = loadPolicy()
   const check = checkPolicy(policy, variants, env)
   const props = loadProposals().filter((p) => COHORT_ID.test(p.wave))
-  const infos: CohortInfo[] = props.map((p) => ({
-    id: p.wave,
-    target: Math.min(p.size, policy?.cohortSize ?? COHORT_SIZE),
-    sent: sentCount(loadLedger(p.wave).rows),
-    resumed: !!p.checkpoint,
-    superseded: p.superseded,
-  }))
-  console.log(`\n═══ Rolling queue — cohorts of ${policy?.cohortSize ?? COHORT_SIZE}, whatsapp, bottom of the fit ranking ═══`)
+  const infos = props.map((p) => cohortInfo(p, loadLedger(p.wave).rows))
+  // The loop settings' "digest every N" (the clock passes it); the policy approves texts, not a size.
+  const size = parseInt(argv("cohort", "0"), 10) || policy?.cohortSize || COHORT_SIZE
+  console.log(`\n═══ Rolling queue — cohorts of ${size}, whatsapp, bottom of the fit ranking ═══`)
   for (const i of infos.sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true })))
     console.log(
       `  ${i.id}: ${i.sent}/${i.target} sent${i.superseded ? " (superseded)" : i.resumed ? ", checkpoint resumed" : ""}`
@@ -516,7 +536,7 @@ async function rollingSetup(
   const real = loadAllLedgers().filter((l) => !l.wave.startsWith("e2e"))
   const { picked, fitOf } = await drawWave({
     next: act.id,
-    size: policy!.cohortSize,
+    size,
     order: policy!.order,
     laneOnly: policy!.lane,
     ledgers: real,
@@ -550,12 +570,32 @@ async function rollingSetup(
 /** The cohort's 10th opener just went out: write the digest and stop the roll. */
 async function checkpointIfDone(wave: string, p: Proposal | null) {
   if (!p || !APPLY) return
-  const target = Math.min(p.size, COHORT_SIZE)
-  if (sentCount(loadLedger(wave).rows) < target) return
+  const rows = loadLedger(wave).rows
+  if (!isComplete(cohortInfo(p, rows))) return
   const { path } = await writeCohortDigest(wave)
   console.log(
-    `\n  Checkpoint ${wave}: ${target} sent — read ${path}, then \`pnpm crm:funnel-next-wave --resume ${wave} --by abdout\``
+    `\n  Checkpoint ${wave}: ${sentCount(rows)} sent — digest ${path}. The clock resumes after its pause; by hand: \`pnpm crm:funnel-next-wave --resume ${wave} --by <login>\``
   )
+}
+
+/** A school that gets no opener: settled in the ledger, never a send in any rate. */
+function skippedRow(
+  r: Pick<QueueRow, "id" | "name" | "lane" | "seg" | "to">,
+  variant: string,
+  why: string
+): LedgerRow {
+  const at = new Date().toISOString()
+  return {
+    companyId: r.id,
+    name: r.name,
+    lane: r.lane,
+    seg: r.seg,
+    to: r.to,
+    variant,
+    at,
+    status: "failed",
+    events: [{ at, kind: "note", note: why }],
+  }
 }
 
 function ledgerRow(

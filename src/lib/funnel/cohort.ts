@@ -5,8 +5,9 @@
  * and the exact variants (body hashes, which cover the film and the deck link).
  * Outreach then rolls in COHORTS of ten (waves `c1`, `c2`, …): a cohort is
  * approved while the policy exists AND its hashes still match today's
- * templates. After ten first touches the roll stops at a CHECKPOINT until a
- * person reads the digest and resumes. Replies are never gated here.
+ * templates. After ten first touches the roll stops at a CHECKPOINT: the clock
+ * (clock.ts) writes the digest and resumes after its pause, or a person does.
+ * Replies are never gated here.
  *
  * Policy file (ids + hashes only): scripts/crm/.data/waves/policy.json
  */
@@ -151,6 +152,8 @@ export interface CohortInfo {
   target: number
   /** Openers that left (ledger rows with status "sent"). */
   sent: number
+  /** Schools the line refused for good (bad number, opted out, already replied) or that left the queue. */
+  skipped?: number
   resumed: boolean
   superseded?: boolean
 }
@@ -162,7 +165,10 @@ export type CohortAction =
 
 const num = (id: string) => Number(COHORT_ID.exec(id)?.[1] ?? 0)
 
-export const isComplete = (c: CohortInfo) => c.sent >= c.target
+/** A skipped school is settled too: without it one bad number would hold a cohort open for ever. */
+const settled = (c: CohortInfo) => c.sent + (c.skipped ?? 0)
+
+export const isComplete = (c: CohortInfo) => settled(c) >= c.target
 
 export function nextCohortId(all: { id: string }[]): string {
   return `c${Math.max(0, ...all.filter((c) => COHORT_ID.test(c.id)).map((c) => num(c.id))) + 1}`
@@ -179,7 +185,7 @@ export function nextCohortAction(
   const cur = live[live.length - 1]
   if (!cur) return { kind: "draw", id: nextCohortId(cohorts) }
   if (!isComplete(cur))
-    return { kind: "continue", id: cur.id, remaining: cur.target - cur.sent }
+    return { kind: "continue", id: cur.id, remaining: cur.target - settled(cur) }
   if (!cur.resumed)
     return {
       kind: "refuse",
@@ -191,6 +197,19 @@ export function nextCohortAction(
 
 export const sentCount = (rows: LedgerRow[]) =>
   rows.filter((r) => r.status === "sent").length
+
+export const skippedCount = (rows: LedgerRow[]) =>
+  rows.filter((r) => r.status === "failed").length
+
+/** Where one cohort stands, from its proposal and its ledger rows. */
+export const cohortInfo = (p: Proposal, rows: LedgerRow[]): CohortInfo => ({
+  id: p.wave,
+  target: p.size,
+  sent: sentCount(rows),
+  skipped: skippedCount(rows),
+  resumed: !!p.checkpoint,
+  superseded: p.superseded,
+})
 
 // ── the digest ───────────────────────────────────────────────────────────────
 

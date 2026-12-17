@@ -23,6 +23,10 @@ step "gates";   run $TSX scripts/funnel/gates.ts
 step "metrics"; run $TSX scripts/funnel/metrics.ts
 step "learn";   run $TSX scripts/funnel/learn.ts --propose
 
+# The clock (clock.ts) draws and sends on the standing policy: a weekly proposal would only
+# hold ten schools back from it and ask for a yes nobody needs (hogwarts#613).
+[ -f scripts/crm/.data/waves/policy.json ] && { echo; echo "the clock draws its own schools: no wave to propose"; exit 0; }
+
 step "next-wave --propose"
 if [ "$DRY" = 1 ]; then
   echo "  (dry-run) $TSX scripts/funnel/next-wave.ts   # plan only, no proposal file"

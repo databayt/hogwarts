@@ -44,7 +44,7 @@ import {
   supersedeProposal,
   type ProposalRow,
 } from "@/lib/funnel/proposal"
-import { buildPolicy, checkPolicy, isComplete, resumeCohort, sentCount, COHORT_ID, COHORT_SIZE } from "@/lib/funnel/cohort"
+import { buildPolicy, checkPolicy, cohortInfo, isComplete, resumeCohort, COHORT_ID } from "@/lib/funnel/cohort"
 import type { DrawOrder } from "@/lib/funnel/score"
 import {
   chooseVariant,
@@ -146,9 +146,9 @@ function resume() {
   const p = loadProposal(wave)
   if (!p || !p.cohort) throw new Error(`${wave} is not a rolling cohort`)
   if (p.superseded) throw new Error(`cohort ${wave} is superseded`)
-  const sent = sentCount(loadLedger(wave).rows)
-  if (!isComplete({ id: wave, target: Math.min(p.size, COHORT_SIZE), sent, resumed: false }))
-    throw new Error(`${wave} has ${sent} of ${p.size} sent — nothing to resume yet`)
+  const info = cohortInfo(p, loadLedger(wave).rows)
+  if (!isComplete(info))
+    throw new Error(`${wave} has ${info.sent} of ${p.size} sent — nothing to resume yet`)
   saveProposal(resumeCohort(p, by))
   console.log(`${wave} resumed by ${by}: the next cohort may draw (tick --rolling).`)
 }
