@@ -21,7 +21,8 @@ export interface LineStatus {
   quietStart: string
   quietEnd: string
   tz: string
-  waves: Record<string, { stopped: boolean }>
+  /** Waves stopped on the line: the field GET /api/sales/line returns. */
+  stoppedWaves: string[]
 }
 
 export interface LineReceipt {
@@ -96,7 +97,7 @@ export function checkSendGate(i: {
 }): GateResult {
   if (!i.approval.ok) return { ok: false, why: i.approval.why, scope: "row" }
   if (i.line.paused) return { ok: false, why: "the line is paused", scope: "run" }
-  if (i.line.waves[i.wave]?.stopped)
+  if (i.line.stoppedWaves.includes(i.wave))
     return { ok: false, why: `wave ${i.wave} is stopped on the line`, scope: "run" }
   if (!inSendWindow(i.now, i.line))
     return {

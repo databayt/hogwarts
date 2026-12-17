@@ -26,7 +26,7 @@ const line: LineStatus = {
   quietStart: "09:00",
   quietEnd: "20:00",
   tz: "Africa/Khartoum", // UTC+2, no DST
-  waves: { w9: { stopped: false } },
+  stoppedWaves: [],
 }
 // 10:00 UTC = 12:00 Khartoum
 const noon = new Date("2026-12-10T10:00:00Z")
@@ -56,13 +56,13 @@ describe("checkSendGate", () => {
   })
   it("refuses while paused, stopped, quiet or capped (run scope)", () => {
     expect(checkSendGate({ ...base, line: { ...line, paused: true } })).toMatchObject({ ok: false, scope: "run" })
-    expect(checkSendGate({ ...base, line: { ...line, waves: { w9: { stopped: true } } } })).toMatchObject({ ok: false, scope: "run" })
+    expect(checkSendGate({ ...base, line: { ...line, stoppedWaves: ["w9"] } })).toMatchObject({ ok: false, scope: "run" })
     expect(checkSendGate({ ...base, now: new Date("2026-12-10T19:00:00Z") })).toMatchObject({ ok: false, why: expect.stringMatching(/outside sending hours/) })
     expect(checkSendGate({ ...base, sentToday: 3 })).toMatchObject({ ok: false, why: expect.stringMatching(/daily cap/) })
     expect(checkSendGate({ ...base, sentToday: 2 }).ok).toBe(true)
   })
   it("another wave's stop does not stop this one", () =>
-    expect(checkSendGate({ ...base, line: { ...line, waves: { w1: { stopped: true } } } }).ok).toBe(true))
+    expect(checkSendGate({ ...base, line: { ...line, stoppedWaves: ["w1"] } }).ok).toBe(true))
 })
 
 describe("approval feeding the gate: approved, not superseded, hash unchanged", () => {
