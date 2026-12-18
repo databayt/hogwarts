@@ -66,8 +66,10 @@ export const fromFor = (lang: "ar" | "en", override = "") =>
 export type Transport = "smtp" | "resend"
 
 /**
- * `--transport=smtp|resend` wins; with no flag, smtp when the sales@ Keychain
- * password is present, else resend. Pure: the password check is injected.
+ * `--transport=smtp|resend` wins, then FUNNEL_TRANSPORT; with neither, smtp when
+ * the sales@ Keychain password is present, else resend. Pure: the password check
+ * is injected. The env pin exists because that password also opens IMAP: the
+ * mailbox can be readable while Private Email refuses to send from it.
  */
 export function chooseTransport(
   requested: string,
@@ -78,8 +80,12 @@ export function chooseTransport(
   return hasPassword ? "smtp" : "resend"
 }
 
-export const transportFlag = (argvList: string[] = process.argv): string =>
-  argvList.find((a) => a.startsWith("--transport="))?.split("=")[1] ?? ""
+export const transportFlag = (
+  argvList: string[] = process.argv,
+  env: NodeJS.ProcessEnv = process.env
+): string =>
+  argvList.find((a) => a.startsWith("--transport="))?.split("=")[1] ??
+  (env.FUNNEL_TRANSPORT ?? "").trim().toLowerCase()
 
 /** The transport this run would use (reads the Keychain only when needed). */
 let passwordPresent: boolean | undefined

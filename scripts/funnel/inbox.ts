@@ -55,6 +55,8 @@ loadEnv()
 const APPLY = flag("apply")
 const MAILBOX = argv("mailbox", defaultMailbox())
 const SOURCE = argv("source", isSalesMailbox(MAILBOX) ? "imap" : "mail-app")
+/** Each mailbox keeps its own cursor, so reading one never skips mail in the other. */
+const STATE = SOURCE === "imap" ? "inbox-imap" : "inbox"
 const BEFORE_WARM = new Set(["COLD", "PROSPECT", "SHORTLISTED", "CONTACTED"])
 
 function readMailApp(hours: number): Mail[] | string {
@@ -105,7 +107,7 @@ async function main() {
     console.log(NOT_CONNECTED)
     return
   }
-  const state = readState<{ last?: string; seen: string[] }>("inbox", {
+  const state = readState<{ last?: string; seen: string[] }>(STATE, {
     seen: [],
   })
   const hoursArg = Number(argv("hours", "0"))
@@ -229,7 +231,7 @@ async function main() {
   }
 
   if (APPLY)
-    writeState("inbox", {
+    writeState(STATE, {
       last: new Date().toISOString(),
       seen: [...seen].slice(-2000),
     })

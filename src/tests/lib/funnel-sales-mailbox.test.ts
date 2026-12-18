@@ -34,6 +34,12 @@ describe("funnel transport choice", () => {
     expect(resolveTransport(["x", "--transport=smtp"])).toBe("smtp")
   })
 
+  it("FUNNEL_TRANSPORT pins the route; an explicit flag still wins", () => {
+    const env = { FUNNEL_TRANSPORT: " Resend " } as unknown as NodeJS.ProcessEnv
+    expect(transportFlag(["x"], env)).toBe("resend")
+    expect(transportFlag(["x", "--transport=smtp"], env)).toBe("smtp")
+  })
+
   it("sends from sales@ with the bilingual display name", () => {
     expect(fromFor("ar")).toContain("<sales@databayt.org>")
     expect(fromFor("en")).toContain("<sales@databayt.org>")
