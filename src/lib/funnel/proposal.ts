@@ -13,7 +13,12 @@
 import { createHash } from "node:crypto"
 
 import type { DrawOrder } from "./score"
-import { followUpVariant, type Lane, type Variant, type VideoAsset } from "./waves"
+import {
+  followUpVariant,
+  type Lane,
+  type Variant,
+  type VideoAsset,
+} from "./waves"
 
 export interface ProposalRow {
   companyId: string
@@ -124,6 +129,20 @@ export function buildProposal(
   }
 }
 
+/**
+ * The next free wave id. A wave id is taken by a sent ledger or by any
+ * proposal, superseded ones included: a superseded wave keeps its id forever,
+ * so a new draw never lands on an old approval.
+ */
+export function nextWaveId(taken: Iterable<string>): string {
+  let max = 0
+  for (const id of taken) {
+    const m = /^w(\d+)$/.exec(id)
+    if (m) max = Math.max(max, Number(m[1]))
+  }
+  return `w${max + 1}`
+}
+
 /** Mark a proposal replaced. Approved or not, nothing in it may send again. */
 export function supersedeProposal(p: Proposal): Proposal {
   return { ...p, superseded: true }
@@ -160,7 +179,10 @@ export function checkApproval(
 ): { ok: true; variantId: string } | { ok: false; why: string } {
   if (!p) return { ok: false, why: "no proposal file for this wave" }
   if (p.superseded)
-    return { ok: false, why: `wave ${p.wave} was superseded by a newer proposal` }
+    return {
+      ok: false,
+      why: `wave ${p.wave} was superseded by a newer proposal`,
+    }
   if (!p.approved)
     return { ok: false, why: `wave ${p.wave} has no approval (approved: null)` }
   const row = p.rows.find((r) => r.companyId === companyId)
@@ -191,12 +213,13 @@ export function checkFollowUp(
   touch: number,
   variants: Variant[],
   env: RenderEnv
-):
-  | { ok: true; variant: Variant }
-  | { ok: false; why: string } {
+): { ok: true; variant: Variant } | { ok: false; why: string } {
   if (!p) return { ok: false, why: "no proposal file for this wave" }
   if (p.superseded)
-    return { ok: false, why: `wave ${p.wave} was superseded by a newer proposal` }
+    return {
+      ok: false,
+      why: `wave ${p.wave} was superseded by a newer proposal`,
+    }
   if (!p.approved)
     return { ok: false, why: `wave ${p.wave} has no approval (approved: null)` }
   const row = p.rows.find((r) => r.companyId === companyId)
@@ -205,10 +228,16 @@ export function checkFollowUp(
   const opener = variants.find((x) => x.id === row.variantId)
   const v = followUpVariant(variants, row.lane, opener?.lang ?? "ar", touch)
   if (!v)
-    return { ok: false, why: `no active touch-${touch} template for ${row.lane}` }
+    return {
+      ok: false,
+      why: `no active touch-${touch} template for ${row.lane}`,
+    }
   const approved = p.approved.bodyHashes[v.id]
   if (!approved)
-    return { ok: false, why: `follow-up ${v.id} was never approved with ${p.wave}` }
+    return {
+      ok: false,
+      why: `follow-up ${v.id} was never approved with ${p.wave}`,
+    }
   if (approved !== bodyHash(v, env))
     return {
       ok: false,

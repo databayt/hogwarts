@@ -41,6 +41,7 @@
 import {
   approveProposal,
   buildProposal,
+  nextWaveId,
   supersedeProposal,
   type ProposalRow,
 } from "@/lib/funnel/proposal"
@@ -228,7 +229,8 @@ async function main() {
     /^w\d+$/.test(l.wave)
   )
   const n = ledgers.length
-  const next = `w${n + 1}`
+  // A proposal holds its id even unsent or superseded: never draw over it.
+  const next = nextWaveId([...ledgers.map((l) => l.wave), ...loadProposals().map((p) => p.wave)])
   // Step up the ramp only on waves that delivered: ≥80% of rows not bounced
   // or failed. A burned number or a bad list keeps the next wave at 10.
   const delivered = ledgers.filter((l) => {

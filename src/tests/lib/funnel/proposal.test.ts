@@ -6,6 +6,7 @@ import {
   buildProposal,
   checkApproval,
   checkFollowUp,
+  nextWaveId,
   supersedeProposal,
 } from "@/lib/funnel/proposal"
 import type { Variant } from "@/lib/funnel/waves"
@@ -121,5 +122,18 @@ describe("order, score and supersede", () => {
     expect(!g.ok && g.why).toMatch(/superseded/)
     expect(checkFollowUp(s, "c1", 2, [v], e).ok).toBe(false)
     expect(() => approveProposal(supersedeProposal(p), "owner")).toThrow(/superseded/)
+  })
+})
+
+describe("nextWaveId", () => {
+  it("starts at w1", () => {
+    expect(nextWaveId([])).toBe("w1")
+  })
+  it("skips an id held by an unsent or superseded proposal", () => {
+    // w1 was sent; w2 was drafted, approved, then superseded without a ledger.
+    expect(nextWaveId(["w1", "w1", "w2"])).toBe("w3")
+  })
+  it("ignores cohort ids and test waves", () => {
+    expect(nextWaveId(["w1", "c1", "e2e-0928"])).toBe("w2")
   })
 })
