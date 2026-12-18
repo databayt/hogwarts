@@ -4,43 +4,17 @@
 // Licensed under SSPL-1.0 -- see LICENSE for details
 import {
   Document,
-  Font,
   Page,
   StyleSheet,
   Text,
   View,
 } from "@react-pdf/renderer"
 
+import { ensureFontsRegistered } from "@/components/school-dashboard/exams/templates/fonts"
+
 import { DAY_LABELS_AR, DAY_LABELS_EN, getSubjectHex } from "../config"
 
-// Register fonts for Arabic support
-Font.register({
-  family: "Rubik",
-  fonts: [
-    {
-      src: "https://fonts.gstatic.com/s/rubik/v28/iJWZBXyIfDnIV5PNhY1KTN7Z-Yh-B4i1UE80V4bVkA.ttf",
-      fontWeight: 400,
-    },
-    {
-      src: "https://fonts.gstatic.com/s/rubik/v28/iJWZBXyIfDnIV5PNhY1KTN7Z-Yh-B4hAVU80V4bVkA.ttf",
-      fontWeight: 700,
-    },
-  ],
-})
-
-Font.register({
-  family: "Inter",
-  fonts: [
-    {
-      src: "https://fonts.gstatic.com/s/inter/v13/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuLyfAZ9hjp-Ek-_EeA.ttf",
-      fontWeight: 400,
-    },
-    {
-      src: "https://fonts.gstatic.com/s/inter/v13/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuGKYAZ9hjp-Ek-_EeA.ttf",
-      fontWeight: 700,
-    },
-  ],
-})
+ensureFontsRegistered()
 
 interface TimetableSlot {
   id: string

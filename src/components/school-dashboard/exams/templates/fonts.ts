@@ -11,11 +11,14 @@ import { Font } from "@react-pdf/renderer"
 let registered = false
 
 /**
- * Served from our own /public, never a pinned fonts.gstatic.com file: Google
- * deletes old versions, and one 404 stops the whole PDF from rendering.
+ * Served from our own /public on the server and /fonts/pdf/ in the browser,
+ * never a pinned fonts.gstatic.com file: Google deletes old versions, and one
+ * 404 stops the whole PDF from rendering.
  */
 export function pdfFontSrc(family: string, weight: number): string {
-  return `/fonts/pdf/${family.toLowerCase()}-${weight}.ttf`
+  const address = `/fonts/pdf/${family.toLowerCase()}-${weight}.ttf`
+  if (typeof window !== "undefined") return address
+  return process.cwd() + "/public" + address
 }
 
 export function ensureFontsRegistered() {

@@ -9,7 +9,6 @@
 import React from "react"
 import {
   Document,
-  Font,
   Image,
   Page,
   StyleSheet,
@@ -17,39 +16,15 @@ import {
   View,
 } from "@react-pdf/renderer"
 
+import { ensureFontsRegistered } from "@/components/school-dashboard/exams/templates/fonts"
+
 import type { ReceiptData, TemplateStyle } from "./types"
 
 // ============================================================================
 // Font Registration
 // ============================================================================
 
-Font.register({
-  family: "Rubik",
-  fonts: [
-    {
-      src: "https://fonts.gstatic.com/s/rubik/v28/iJWZBXyIfDnIV5PNhY1KTN7Z-Yh-B4i1UE80V4bVkA.ttf",
-      fontWeight: "normal",
-    },
-    {
-      src: "https://fonts.gstatic.com/s/rubik/v28/iJWZBXyIfDnIV5PNhY1KTN7Z-Yh-B4hAVU80V4bVkA.ttf",
-      fontWeight: "bold",
-    },
-  ],
-})
-
-Font.register({
-  family: "Inter",
-  fonts: [
-    {
-      src: "https://fonts.gstatic.com/s/inter/v13/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuLyfAZ9hjp-Ek-_EeA.woff2",
-      fontWeight: "normal",
-    },
-    {
-      src: "https://fonts.gstatic.com/s/inter/v13/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuFuYAZ9hjp-Ek-_EeA.woff2",
-      fontWeight: "bold",
-    },
-  ],
-})
+ensureFontsRegistered()
 
 // ============================================================================
 // Styles
