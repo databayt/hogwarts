@@ -8,7 +8,7 @@
 #   bash scripts/funnel/loop.sh --pause       kill switch on
 #   bash scripts/funnel/loop.sh --resume      kill switch off
 #
-# Every tick (0 tokens):   inbox --apply        sales@ (+ the old mailbox) replies → WARM / opt-out
+# Every tick (0 tokens):   inbox --apply        replies, from both mailboxes → WARM / opt-out
 #                          delivery --apply     Resend delivered / bounced
 #                          receipts --apply     WhatsApp sales-line delivered / read / failed
 #                          sync-chatbot --apply prod chatbot leads → Twenty WARM
@@ -137,9 +137,9 @@ fi
 # a reply that waits until morning loses nothing a night-time read would win.
 if [ "$HOUR" -ge 7 ] && [ "$HOUR" -le 23 ]; then
   run inbox pnpm exec tsx scripts/funnel/inbox.ts --apply
-  # Waves sent before the switch to sales@ carry the old reply address; keep reading it too.
-  OLD_MAILBOX="$(sed -n 's/^FUNNEL_OLD_MAILBOX=//p' "$REPO/.env" 2>/dev/null | tr -d '"\r ')"
-  [ -n "$OLD_MAILBOX" ] && run inbox-old pnpm exec tsx scripts/funnel/inbox.ts --source=mail-app --mailbox="$OLD_MAILBOX" --apply
+  # Replies can land in a second mailbox (sales@ and the owner's, whichever is not the reply-to).
+  ALSO_READ="$(sed -n 's/^FUNNEL_ALSO_READ=//p' "$REPO/.env" 2>/dev/null | tr -d '"\r ')"
+  [ -n "$ALSO_READ" ] && run inbox-also pnpm exec tsx scripts/funnel/inbox.ts --mailbox="$ALSO_READ" --apply
 fi
 run delivery pnpm exec tsx scripts/funnel/delivery.ts --apply
 # WhatsApp line receipts (delivered / read / failed); a no-op until a wave has gone through the line.
