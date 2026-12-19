@@ -28,6 +28,7 @@ import {
 
 import type { TwentyClient } from "../crm/twenty-rest"
 import { keychainPassword, MAIL_HOST, SALES_MAILBOX } from "./mailbox"
+import { fileSentCopy } from "./sent-copy"
 import { loadAllLedgers } from "./store"
 
 export const WORKFLOW_NAME = "School shortlisted → outreach"
@@ -115,18 +116,18 @@ async function sendSmtp(
     secure: true,
     auth: { user: bareAddress(SALES_MAILBOX), pass },
   })
+  // Built once, so the copy in Sent is the message the school got, id included.
+  const built = await nodemailer
+    .createTransport({ streamTransport: true, buffer: true, newline: "windows" })
+    .sendMail({ from, to, replyTo, subject, text })
+  const raw = built.message as Buffer
   try {
-    const info = await transporter.sendMail({
-      from,
-      to,
-      replyTo,
-      subject,
-      text,
-    })
-    return info.messageId ?? "?"
+    await transporter.sendMail({ envelope: { from: bareAddress(from), to: [to] }, raw })
   } finally {
     transporter.close()
   }
+  await fileSentCopy(raw, pass)
+  return built.messageId ?? "?"
 }
 
 async function sendResend(

@@ -189,8 +189,16 @@ async function main() {
   let why = step.do === "wait" ? step.why : ""
   if (step.do === "digest") {
     if (!DRY) {
-      const { path } = await writeCohortDigest(step.cohort)
+      const { path, digest } = await writeCohortDigest(step.cohort)
       saveProposal(resumeCohort(loadProposal(step.cohort)!, "clock"))
+      const bounced = loadLedger(step.cohort).rows.filter((r) => r.events.some((e) => e.kind === "bounced")).length
+      postCard(
+        [
+          `${digest.sent} sent · ${bounced} bounced · ${digest.replied} replied · ${digest.optedOut} opted out · ${digest.failed} skipped`,
+          ...digest.changes.map((c) => `- ${c}`),
+        ].join("\n"),
+        `School emails ${step.cohort}`
+      )
       why = `${step.cohort} closed, digest ${path}`
     } else why = `would close ${step.cohort}`
   } else if (step.do === "send" && config && action.kind !== "refuse") {
