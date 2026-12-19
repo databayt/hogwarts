@@ -81,6 +81,25 @@ export interface SentTarget {
 }
 
 /**
+ * Which school's address does this bounce name? A bounce comes from a mail
+ * server, so `matchSender` never sees it. The address is looked for as a whole
+ * word; a "still trying" warning is not a bounce yet.
+ */
+export function matchBounce(
+  m: MailIn,
+  receivedAt: Date,
+  targets: SentTarget[]
+): SentTarget | null {
+  if (classifySchoolReply(m) !== "bounce") return null
+  if (/delayed|still being retried|will (be )?retr(y|ied)/i.test(`${m.subject}\n${m.body.slice(0, 1500)}`))
+    return null
+  const named = new Set(
+    (m.body.toLowerCase().match(/[^\s<>"'():;,=]+@[^\s<>"'():;,=]+/g) ?? []).map((a) => a.replace(/\.+$/, ""))
+  )
+  return targets.find((t) => new Date(t.at) <= receivedAt && named.has(t.email.toLowerCase())) ?? null
+}
+
+/**
  * Which school wrote this? Exact address first; then the school's own domain
  * when it is not free mail (a principal often answers from their personal
  * address at the school's domain). Free-mail domains never match by domain —

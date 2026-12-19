@@ -28,6 +28,8 @@ export async function drawWave(o: {
   order: DrawOrder
   laneOnly?: string
   ledgers: WaveLedger[]
+  /** Draw from these company ids and no others (the email clock's checked list). */
+  only?: ReadonlySet<string>
   commands?: boolean
   log?: (s: string) => void
 }): Promise<DrawResult> {
@@ -68,7 +70,9 @@ export async function drawWave(o: {
   const hold = loadHold()
   const fit = fitScores(allCompanies, hold)
   const fitOf = (id: string) => fit.get(id)?.score ?? 0
-  const queue = buildQueue(allCompanies, hold).filter((r) => !elsewhere.has(r.id))
+  const queue = buildQueue(allCompanies, hold).filter(
+    (r) => !elsewhere.has(r.id) && (!o.only || o.only.has(r.id))
+  )
   // top keeps today's queue order; bottom/spread rank by fit score, best first,
   // then pickByOrder takes the tail or evenly spaced rows from that ranking.
   const ranked = (rs: QueueRow[]) =>

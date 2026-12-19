@@ -30,6 +30,9 @@ import {
 
 export const COHORT_SIZE = 10
 export const COHORT_ID = /^c(\d+)$/
+/** Email cohorts (`m1`, `m2`, …): their own ids, so neither clock counts the other's. */
+export const MAIL_COHORT_ID = /^m(\d+)$/
+export const cohortIdOf = (lane: Lane) => (lane === "email" ? MAIL_COHORT_ID : COHORT_ID)
 
 export interface Policy {
   approvedBy: string
@@ -163,27 +166,29 @@ export type CohortAction =
   | { kind: "continue"; id: string; remaining: number }
   | { kind: "refuse"; id?: string; why: string }
 
-const num = (id: string) => Number(COHORT_ID.exec(id)?.[1] ?? 0)
+const num = (id: string) => Number(/^[cm](\d+)$/.exec(id)?.[1] ?? 0)
 
 /** A skipped school is settled too: without it one bad number would hold a cohort open for ever. */
 const settled = (c: CohortInfo) => c.sent + (c.skipped ?? 0)
 
 export const isComplete = (c: CohortInfo) => settled(c) >= c.target
 
-export function nextCohortId(all: { id: string }[]): string {
-  return `c${Math.max(0, ...all.filter((c) => COHORT_ID.test(c.id)).map((c) => num(c.id))) + 1}`
+export function nextCohortId(all: { id: string }[], lane: Lane = "whatsapp"): string {
+  const ids = all.filter((c) => cohortIdOf(lane).test(c.id)).map((c) => num(c.id))
+  return `${lane === "email" ? "m" : "c"}${Math.max(0, ...ids) + 1}`
 }
 
 export function nextCohortAction(
   cohorts: CohortInfo[],
-  policy: PolicyCheck
+  policy: PolicyCheck,
+  lane: Lane = "whatsapp"
 ): CohortAction {
   if (!policy.ok) return { kind: "refuse", why: policy.why }
   const live = cohorts
-    .filter((c) => COHORT_ID.test(c.id) && !c.superseded)
+    .filter((c) => cohortIdOf(lane).test(c.id) && !c.superseded)
     .sort((a, b) => num(a.id) - num(b.id))
   const cur = live[live.length - 1]
-  if (!cur) return { kind: "draw", id: nextCohortId(cohorts) }
+  if (!cur) return { kind: "draw", id: nextCohortId(cohorts, lane) }
   if (!isComplete(cur))
     return { kind: "continue", id: cur.id, remaining: cur.target - settled(cur) }
   if (!cur.resumed)
@@ -192,7 +197,7 @@ export function nextCohortAction(
       id: cur.id,
       why: `Checkpoint ${cur.id}: ${cur.sent} sent — read the digest, then \`pnpm crm:funnel-next-wave --resume ${cur.id} --by <login>\``,
     }
-  return { kind: "draw", id: nextCohortId(cohorts) }
+  return { kind: "draw", id: nextCohortId(cohorts, lane) }
 }
 
 export const sentCount = (rows: LedgerRow[]) =>
@@ -298,7 +303,8 @@ export function digestCohort(
 export function suggestChanges(d: CohortDigest): string[] {
   const out: string[] = []
   if (d.sent === 0) return ["Nothing sent yet: no change to propose."]
-  if (d.sent >= 5 && d.delivered / d.sent < 0.8)
+  // A mailbox gives no delivery receipt; its bad news is the bounce, and the email clock brakes on it.
+  if (!MAIL_COHORT_ID.test(d.cohort) && d.sent >= 5 && d.delivered / d.sent < 0.8)
     out.push(
       `Only ${d.delivered} of ${d.sent} show delivered: check the line's number health before the next cohort (the same opener may be fine).`
     )

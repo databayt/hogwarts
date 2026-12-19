@@ -12,6 +12,7 @@ import { join } from "node:path"
 
 import {
   COHORT_ID,
+  MAIL_COHORT_ID,
   digestCohort,
   issueSummary,
   type CohortDigest,
@@ -27,7 +28,8 @@ export async function writeCohortDigest(
   cohort: string,
   stages?: Map<string, string>
 ): Promise<{ path: string; digest: CohortDigest; issue: string }> {
-  if (!COHORT_ID.test(cohort)) throw new Error(`--cohort ${cohort}: use c1, c2, …`)
+  const ids = MAIL_COHORT_ID.test(cohort) ? MAIL_COHORT_ID : COHORT_ID
+  if (!ids.test(cohort)) throw new Error(`--cohort ${cohort}: use c1, c2, … or m1, m2, …`)
   const ledger = loadLedger(cohort)
   const proposal = loadProposal(cohort)
   if (!ledger.rows.length && !proposal) throw new Error(`no cohort ${cohort}`)
@@ -48,7 +50,7 @@ export async function writeCohortDigest(
     }
   }
   const allCohortRows = loadAllLedgers()
-    .filter((l) => COHORT_ID.test(l.wave))
+    .filter((l) => ids.test(l.wave))
     .flatMap((l) => l.rows)
   const d = digestCohort(cohort, ledger.rows, { scoreOf, stageOf, allCohortRows })
 

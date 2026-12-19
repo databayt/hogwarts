@@ -17,8 +17,8 @@
  * did. It never writes new words to a school: a new text is a variant a person
  * activates, and the policy goes stale until it is approved.
  */
-import { execFileSync, spawnSync } from "node:child_process"
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 import {
@@ -26,7 +26,6 @@ import {
   lineStep,
   localStep,
   nextVersion,
-  parseClockConfig,
   settledAt,
   type ClockConfig,
   type ClockStep,
@@ -37,6 +36,7 @@ import { countSentToday } from "@/lib/funnel/send-gate"
 
 import { writeCohortDigest } from "./cohort-digest"
 import { DECK_URL, flag, loadEnv } from "./lib"
+import { readConfig, readJson } from "./loop-config"
 import { postCard } from "./notify"
 import { getLine, getReceipts, salesLineUrl } from "./send"
 import {
@@ -57,7 +57,6 @@ const DRY = flag("dry")
 const TZ = "Africa/Khartoum"
 const DATA = join(process.cwd(), "scripts/crm/.data")
 const VERSIONS_DIR = join(DATA, "learn/versions")
-const CONFIG_COPY = join(STATE_DIR, "clock-config.json")
 // What the app, the docs and a person read: no names, no numbers.
 const STATUS = join(process.env.HOME ?? "", ".claude/state/sales/hogwarts/clock.json")
 /** Runs in a row that tried to send and could not: the job goes red, not silent. */
@@ -74,50 +73,6 @@ interface Status {
   ready: number | null
   lowStock: boolean
   fails: number
-}
-
-const readJson = <T>(f: string): T | null => {
-  try {
-    return JSON.parse(readFileSync(f, "utf8")) as T
-  } catch {
-    return null
-  }
-}
-
-function machineToken(): string {
-  const env = (process.env.KUN_MACHINE_TOKEN ?? "").trim()
-  if (env) return env
-  const login = process.env.KUN_LOGIN || "abdout"
-  try {
-    return execFileSync(
-      "/usr/bin/security",
-      ["find-generic-password", "-s", "org.databayt.kun.machine", "-a", `${login}/KUN_MACHINE_TOKEN`, "-w"],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }
-    ).trim()
-  } catch {
-    return ""
-  }
-}
-
-async function readConfig(): Promise<ClockConfig | null> {
-  try {
-    const res = await fetch(`${process.env.KUN_API || "https://kun.databayt.org"}/api/machine/loops/outreach/config`, {
-      headers: { authorization: `Bearer ${machineToken()}` },
-      signal: AbortSignal.timeout(20_000),
-    })
-    if (!res.ok) throw new Error(`http ${res.status}`)
-    const doc: unknown = await res.json()
-    const c = parseClockConfig(doc)
-    if (!c) throw new Error("unexpected shape")
-    if (!DRY) {
-      mkdirSync(STATE_DIR, { recursive: true })
-      writeFileSync(CONFIG_COPY, JSON.stringify(doc))
-    }
-    return c
-  } catch (e) {
-    console.log(`  settings: ${e instanceof Error ? e.message : e}; using the last copy`)
-    return parseClockConfig(readJson(CONFIG_COPY))
-  }
 }
 
 async function lineLinked(): Promise<boolean> {
@@ -204,7 +159,9 @@ async function main() {
     tz: TZ,
     config,
     paused:
-      existsSync(join(STATE_DIR, ".paused")) || (process.env.FUNNEL_SEND ?? "").toLowerCase() === "off",
+      existsSync(join(STATE_DIR, ".paused")) ||
+      // WhatsApp alone held (a banned or restricted number); email and the reply reader go on.
+      existsSync(join(STATE_DIR, ".paused-whatsapp")) || (process.env.FUNNEL_SEND ?? "").toLowerCase() === "off",
     action,
     finishedAt: cohort ? settledAt(loadLedger(cohort).rows) : null,
     lastSend: lastLineSend(ledgers.flatMap((l) => l.rows)),

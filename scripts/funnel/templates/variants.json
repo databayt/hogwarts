@@ -157,7 +157,7 @@
       "id": "email-en@2",
       "lane": "email",
       "lang": "en",
-      "active": true,
+      "active": false,
       "parent": "email-en@1",
       "createdAt": "2026-12-02",
       "hypothesis": "email-en@1 promised a 3-month trial; D-20261129 is one month. Same voice, plus the 2-minute promo.",
@@ -330,7 +330,7 @@
       "id": "email-ar@3",
       "lane": "email",
       "lang": "ar",
-      "active": true,
+      "active": false,
       "parent": "email-ar@2",
       "createdAt": "2026-12-08",
       "hypothesis": "The film opens the message and the text is its caption; it names Sudanese schools, in Sudan and abroad (Abdout, 2026-12-08). Same as wa-ar@6 with the deck and opt-out lines.",
@@ -355,6 +355,36 @@
         "",
         "إن لم ترغبوا بمراسلاتنا مستقبلاً، يكفي الرد بكلمة «إيقاف»."
       ]
+    },
+    {
+      "id": "email-ar@4",
+      "lane": "email",
+      "lang": "ar",
+      "active": true,
+      "parent": "email-ar@3",
+      "createdAt": "2026-12-19",
+      "hypothesis": "Abdout, 2026-12-19: email opens with the WhatsApp message. wa-ar@7 word for word, with email-ar@3's subject and opt-out line. The only active email opener, so every school gets it.",
+      "subject": "«بالقلم» لإدارة المدارس السودانية: فيديو من دقيقتين وشهر مجاني",
+      "body": [
+        "السلام عليكم ورحمة الله",
+        "مرحبًا {school}،",
+        "",
+        "قابل «بالقلم»: نظام واحد يدير أعمال المدرسة والتعليم معًا.",
+        "",
+        "24 ريال للطالب في السنة. الشهر الأول مجاني.",
+        "",
+        "فيديو من دقيقتين: {video}",
+        "البروشور: https://cdn.databayt.org/balqalam/brochure",
+        "المنصة: https://balqalam.com",
+        "",
+        "إن لم ترغبوا بمراسلاتنا مستقبلاً، يكفي الرد بكلمة «إيقاف»."
+      ],
+      "video": {
+        "id": "promo-ar@v2-720",
+        "url": "https://cdn.databayt.org/balqalam/film.mp4",
+        "poster": "https://cdn.databayt.org/balqalam/promo/balqalam-promo-ar.jpg",
+        "seconds": 120
+      }
     }
   ]
 }

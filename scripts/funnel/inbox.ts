@@ -9,6 +9,8 @@
  *               outreachStatus → REPLIED (second call) · Slack card
  *   opt_out     ledger `opted_out` · outreachStatus → OPTED_OUT · card
  *   auto_reply  ledger `auto_reply` only (out-of-office is not a reply)
+ *   bounce      ledger `bounced` · outreachStatus → FAILED · card (a mailbox
+ *               send has no Resend id, so delivery.ts never sees its bounce)
  *   ambiguous   card only — a human reads it
  *
  * Why two PATCHes: the WARM applier (src/lib/funnel/apply-inbox.ts) treats a
@@ -32,6 +34,7 @@ import { spawnSync } from "node:child_process"
 
 import {
   classifySchoolReply,
+  matchBounce,
   matchSender,
   newText,
   senderAddress,
@@ -167,6 +170,22 @@ async function main() {
   for (const m of mail) {
     const key = `${m.from}|${m.subject}|${m.date}`
     if (seen.has(key)) continue
+    const bounced = matchBounce(m, receivedAt(m.date), targets)
+    if (bounced) {
+      matched++
+      const b = targets.find((x) => x.companyId === bounced.companyId)!
+      console.log(`  bounce     ${b.name.slice(0, 50)}  ← "${m.subject.slice(0, 50)}"`)
+      if (!APPLY) continue
+      seen.add(key)
+      if (addEvent(b.wave, b.companyId, { at: new Date().toISOString(), kind: "bounced" })) {
+        await t!.rest("PATCH", `companies/${b.companyId}`, { outreachStatus: "FAILED" })
+        postCard(
+          `📭 *${b.name}* — the email bounced (${b.email}, wave ${b.wave}). Marked FAILED; the address needs replacing before any retry.`,
+          "Funnel · delivery"
+        )
+      }
+      continue
+    }
     const hit = matchSender(m.from, receivedAt(m.date), targets)
     if (!hit) continue
     const target = targets.find((x) => x.companyId === hit.companyId)!

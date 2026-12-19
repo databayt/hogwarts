@@ -35,6 +35,7 @@ import type {
 import type { Policy } from "@/lib/funnel/cohort"
 import type { Proposal, RenderEnv } from "@/lib/funnel/proposal"
 import type {
+  Lane,
   LedgerEvent,
   LedgerRow,
   Variant,
@@ -58,6 +59,23 @@ export function loadHold(): string[] {
   if (!Array.isArray(v) || !v.every((x) => typeof x === "string"))
     throw new Error("hold.json must be a list of names")
   return v
+}
+
+/**
+ * Company ids a person (or a session that read each row) checked as Sudanese
+ * schools: the only ones the email clock writes to by itself. The Facebook
+ * sweep stamps country=SD on whatever it finds (an aid agency, schools in
+ * Pakistan and Jordan), so the CRM's country is no proof. Gitignored.
+ * Missing = nobody checked = nothing sends.
+ */
+export const CHECKED_FILE = join(ROOT, "scripts/crm/.data/email-checked.json")
+
+export function loadChecked(): Set<string> {
+  if (!existsSync(CHECKED_FILE)) return new Set()
+  const v: unknown = JSON.parse(readFileSync(CHECKED_FILE, "utf8"))
+  if (!Array.isArray(v) || !v.every((x) => typeof x === "string"))
+    throw new Error("email-checked.json must be a list of company ids")
+  return new Set(v)
 }
 
 export function loadVariants(): Variant[] {
@@ -143,24 +161,27 @@ export function loadAllLedgers(): WaveLedger[] {
   return readdirSync(WAVES_DIR)
     .filter(
       (f) =>
-        f.endsWith(".json") && !f.endsWith(".proposal.json") && f !== "policy.json"
+        f.endsWith(".json") && !f.endsWith(".proposal.json") && !/^policy(-email)?\.json$/.test(f)
     )
     .map((f) => JSON.parse(readFileSync(join(WAVES_DIR, f), "utf8")))
 }
 
 /** The standing rolling-queue approval (ids + hashes only). Missing = none. */
-export const POLICY_FILE = join(WAVES_DIR, "policy.json")
+export const policyFile = (lane: Lane = "whatsapp") =>
+  join(WAVES_DIR, lane === "email" ? "policy-email.json" : "policy.json")
 
-export function loadPolicy(): Policy | null {
-  return existsSync(POLICY_FILE)
-    ? (JSON.parse(readFileSync(POLICY_FILE, "utf8")) as Policy)
+export function loadPolicy(lane: Lane = "whatsapp"): Policy | null {
+  const f = policyFile(lane)
+  return existsSync(f)
+    ? (JSON.parse(readFileSync(f, "utf8")) as Policy)
     : null
 }
 
 export function savePolicy(p: Policy): string {
   mkdirSync(WAVES_DIR, { recursive: true })
-  writeFileSync(POLICY_FILE, JSON.stringify(p, null, 2) + "\n")
-  return POLICY_FILE
+  const f = policyFile(p.lane)
+  writeFileSync(f, JSON.stringify(p, null, 2) + "\n")
+  return f
 }
 
 /** Add rows to a wave, replacing any earlier row for the same school. */

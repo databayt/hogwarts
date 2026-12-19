@@ -28,6 +28,7 @@
  *   --approve-policy --by <login>
  *                           ROLLING QUEUE: one standing yes (order bottom, whatsapp, cohorts of
  *                           10, the variants' hashes) for tick --rolling; stales on a template change
+ *                           (--lane=email: the same yes for the email clock, policy-email.json)
  *   --resume <cN> --by <login>
  *                           the checkpoint after a cohort's 10 first touches
  *   --approve <wave> --by <login>
@@ -131,7 +132,12 @@ function approve() {
 function approvePolicy() {
   const by = opt("by")
   if (!by) throw new Error("usage: next-wave.ts --approve-policy --by <login>")
-  const pol = buildPolicy(loadVariants(), renderEnv(DECK_URL), by)
+  const lane = LANE_ONLY === "email" ? "email" : "whatsapp"
+  const pol = buildPolicy(loadVariants(), renderEnv(DECK_URL), by, new Date(), lane)
+  if (lane === "email") {
+    pol.cap = "enforced by the email clock on every send"
+    pol.quietHours = "enforced by the email clock on every send"
+  }
   const f = savePolicy(pol)
   console.log(
     `policy approved by ${by}: order ${pol.order}, lane ${pol.lane}, cohorts of ${pol.cohortSize}\n  variants ${pol.variants.map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ")}\n  follow-ups ${pol.followUps.map((v) => `${v.id} ${v.bodyHash.slice(0, 8)}`).join(", ") || "none"}\n  cap + quiet hours: ${pol.cap}; ${pol.quietHours}\n  a changed template, film or deck link stales it: re-run this command\n→ ${f}`

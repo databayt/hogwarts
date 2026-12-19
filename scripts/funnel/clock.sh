@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # The outreach clock's launcher (hogwarts#613). launchd runs --tick every 3 minutes.
 #
-#   bash scripts/funnel/clock.sh --tick        one run: at most one opener
+#   bash scripts/funnel/clock.sh --tick        one run: at most one WhatsApp opener and one email
 #   bash scripts/funnel/clock.sh --dry         what it would do now; sends and writes nothing
+#   bash scripts/funnel/clock.sh --clear-email  a person looked at what stopped the emails: go on
 #   bash scripts/funnel/clock.sh --install     arm launchd (com.databayt.outreach-clock)
 #   bash scripts/funnel/clock.sh --uninstall
 #   bash scripts/funnel/clock.sh --status      armed? the last decision, today's log tail
 #
 # To stop sending: Pause in the Kun app (Sales → Outreach → Line), the WhatsApp switch
-# on the outreach loop card, or `loop.sh --pause` on this Mac.
+# on the outreach loop card, or `loop.sh --pause` on this Mac (it stops email too).
+# Email alone: the email switch on the same loop card. WhatsApp alone, on this Mac:
+# touch scripts/crm/.data/funnel-loop/.paused-whatsapp
 set -u
 [ -x "$HOME/.cache/cf-build/pnpm10/pnpm" ] && export PATH="$HOME/.cache/cf-build/pnpm10:$PATH"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -26,11 +29,14 @@ tick() {
     echo "[$(date '+%F %T')] wait: the CRM is down on :3100"; return 0
   fi
   # node + tsx directly, not pnpm exec: tick.ts is spawned with the same loader.
-  node --import tsx scripts/funnel/clock.ts "$@"
+  node --import tsx scripts/funnel/clock.ts "$@"; local wa=$?
+  node --import tsx scripts/funnel/email-clock.ts "$@"; local em=$?
+  [ "$wa" = 0 ] && [ "$em" = 0 ]
 }
 
 case "${1:---tick}" in
   --dry) tick --dry ;;
+  --clear-email) node --import tsx scripts/funnel/email-clock.ts --clear ;;
   --tick)
     LOCK="$HOME/.claude/.outreach-clock.lock"
     if ! mkdir "$LOCK" 2>/dev/null; then
@@ -65,6 +71,6 @@ PLIST
   --uninstall) launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null; rm -f "$PLIST"; echo "disarmed" ;;
   --status)
     launchctl list | grep -q "$LABEL" && echo "armed: $LABEL" || echo "NOT armed"
-    cat "$STATUS" 2>/dev/null; echo "--- $LOG"; tail -15 "$LOG" 2>/dev/null ;;
+    cat "$STATUS" "${STATUS%/*}/email-clock.json" 2>/dev/null; echo "--- $LOG"; tail -15 "$LOG" 2>/dev/null ;;
   *) echo "usage: clock.sh --tick|--dry|--install|--uninstall|--status" >&2; exit 64 ;;
 esac

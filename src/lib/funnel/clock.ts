@@ -23,7 +23,7 @@ import type { LedgerRow } from "./waves"
 
 /** What the clock reads from kun's GET /api/machine/loops/outreach/config. */
 export interface ClockConfig {
-  /** hogwarts → whatsapp is switched on. */
+  /** hogwarts → the network asked for (whatsapp by default) is switched on. */
   on: boolean
   stockFloor: number
   digestEvery: number
@@ -40,7 +40,11 @@ const isInt = (n: unknown, min: number): n is number =>
   typeof n === "number" && Number.isInteger(n) && n >= min
 
 /** The config document → what the clock needs; null when any part is missing (the clock then waits). */
-export function parseClockConfig(doc: unknown, brand = "hogwarts"): ClockConfig | null {
+export function parseClockConfig(
+  doc: unknown,
+  brand = "hogwarts",
+  network: "whatsapp" | "email" = "whatsapp"
+): ClockConfig | null {
   const c = (doc as { config?: Record<string, unknown> } | null)?.config as
     | {
         brands?: Record<string, { networks?: Record<string, { on?: unknown }> }>
@@ -48,7 +52,7 @@ export function parseClockConfig(doc: unknown, brand = "hogwarts"): ClockConfig 
       }
     | undefined
   const n = c?.numbers
-  const on = c?.brands?.[brand]?.networks?.whatsapp?.on
+  const on = c?.brands?.[brand]?.networks?.[network]?.on
   if (!n || typeof on !== "boolean") return null
   const { stockFloor, digestEvery, pauseMinutes, dailyCap, quietStart, quietEnd } = n
   if (
