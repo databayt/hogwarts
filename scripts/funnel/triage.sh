@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The mail sorter's launcher (hogwarts#652). launchd runs --tick every 15 minutes.
 # It labels what is in sales@ and hi@ and puts a suggested answer in Drafts. It sends nothing.
+# After it, door-alert.ts posts one card per lead that waited over one working hour (hogwarts#662).
 #
 #   bash scripts/funnel/triage.sh --tick       one run
 #   bash scripts/funnel/triage.sh --dry        what it would do; writes nothing
@@ -27,7 +28,7 @@ case "${1:---tick}" in
   --dry) shift; run "$@" ;;
   --tick)
     [ -f scripts/crm/.data/funnel-loop/.paused ] && exit 0
-    { echo "[$(date '+%F %T')]"; run --apply; } >> "$LOG" 2>&1 ;;
+    { echo "[$(date '+%F %T')]"; run --apply; node --import tsx scripts/funnel/door-alert.ts --apply; } >> "$LOG" 2>&1 ;;
   --install)
     cat > "$PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

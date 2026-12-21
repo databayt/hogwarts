@@ -199,6 +199,7 @@ export interface DoorRow {
   createdAt: Date
   firstAnsweredAt: Date | null
   stage: string
+  companyId?: string | null
 }
 
 export interface DoorWeek {
@@ -260,6 +261,8 @@ export interface OpenLead {
   id: string
   door: string
   ageMinutes: number
+  /** The CRM company, when the lead is linked to one. */
+  companyId?: string
 }
 
 /** Unanswered leads as id, door and age only, oldest first. */
@@ -273,6 +276,49 @@ export function openLeads(rows: DoorRow[], now: Date): OpenLead[] {
         0,
         Math.floor((now.getTime() - r.createdAt.getTime()) / 60000)
       ),
+      ...(r.companyId ? { companyId: r.companyId } : {}),
     }))
     .sort((a, b) => b.ageMinutes - a.ageMinutes)
+}
+
+// ── the alert for a lead nobody answered (hogwarts#662) ───────────────────
+
+/** Working hours in Sudan (UTC+2, no summer time): Sunday to Thursday, 9 to 17. */
+const WORK = { offsetMin: 120, from: 9 * 60, to: 17 * 60 }
+const MIN = 60_000
+const DAY = 86_400_000
+
+/** Working minutes between two moments. */
+export function workingMinutes(from: Date, to: Date): number {
+  const a = from.getTime() + WORK.offsetMin * MIN
+  const b = to.getTime() + WORK.offsetMin * MIN
+  let total = 0
+  for (let day = Math.floor(a / DAY) * DAY; day < b; day += DAY) {
+    if (new Date(day).getUTCDay() > 4) continue // Friday, Saturday
+    const start = Math.max(a, day + WORK.from * MIN)
+    const end = Math.min(b, day + WORK.to * MIN)
+    if (end > start) total += end - start
+  }
+  return Math.floor(total / MIN)
+}
+
+export const isWorkingTime = (now: Date): boolean =>
+  workingMinutes(new Date(now.getTime() - MIN), now) > 0
+
+export const ALERT_AFTER_MIN = 60
+
+/** Leads to tell a person about now: over one working hour old, told once each, never at night. */
+export function dueAlerts(
+  open: OpenLead[],
+  told: readonly string[],
+  now: Date
+): OpenLead[] {
+  if (!isWorkingTime(now)) return []
+  const seen = new Set(told)
+  return open.filter(
+    (l) =>
+      !seen.has(l.id) &&
+      workingMinutes(new Date(now.getTime() - l.ageMinutes * MIN), now) >
+        ALERT_AFTER_MIN
+  )
 }

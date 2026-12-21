@@ -541,7 +541,17 @@ export interface IndexItem {
   draft: DraftState
   draftAt?: string
   by: "rules" | "model" | "pending"
+  /** A buyer's keyed hash (hogwarts#661): one lead per sender in the door ledger. */
+  leadKey?: string
+  /** What the door ledger already knows about this message. */
+  doorSaved?: "open" | "answered"
 }
+
+/** Messages the door ledger still has to hear about: a new lead, or its answer. */
+export const doorDue = (i: IndexItem): boolean =>
+  !!i.leadKey &&
+  (i.label === "lead" || i.label === "school-reply") &&
+  (i.answered ? i.doorSaved !== "answered" : i.needsAnswer && !i.doorSaved)
 
 export interface TriageIndex {
   version: 1

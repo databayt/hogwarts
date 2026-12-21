@@ -54,7 +54,7 @@
  * Drafts already held one · rejected = the text broke a rule, a person writes it.
  */
 import { spawnSync } from "node:child_process"
-import { randomUUID } from "node:crypto"
+import { createHmac, randomUUID } from "node:crypto"
 import {
   existsSync,
   mkdirSync,
@@ -71,6 +71,7 @@ import {
   buildPrompt,
   countBy,
   dedupeKey,
+  doorDue,
   draftProblem,
   emptyIndex,
   FINAL_STATES,
@@ -94,6 +95,7 @@ import { twentyClient, type TwentyClient } from "../crm/twenty-rest"
 import { isAuthFailure, openSession, type MailSession } from "./imap-read"
 import { argv, flag, loadEnv } from "./lib"
 import { keychainPassword, SALES_MAILBOX } from "./mailbox"
+import { salesLineUrl } from "./send"
 import { loadAllLedgers } from "./store"
 
 const HI_MAILBOX = "hi@databayt.org"
@@ -198,6 +200,48 @@ async function findCompany(
   } catch {
     return null
   }
+}
+
+/** The sender as a keyed hash: the ledger can tell two people apart, nobody can read who. */
+function leadKeyOf(from: string): string | undefined {
+  const secret = (process.env.SALES_LINE_SECRET ?? "").trim()
+  const addr = senderAddress(from).toLowerCase()
+  return secret && isAddress(addr)
+    ? createHmac("sha256", secret).update(addr).digest("hex").slice(0, 32)
+    : undefined
+}
+
+/** Tell the door ledger who wrote and who was answered. Stops at the first refusal; the next run goes on. */
+async function saveDoors(idx: TriageIndex): Promise<string> {
+  const due = Object.values(idx.items).filter(doorDue)
+  if (!APPLY || !due.length) return `doors: ${due.length} to record`
+  let saved = 0
+  for (const i of due) {
+    const ok = await fetch(`${salesLineUrl()}/api/sales/doors`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-sales-key": (process.env.SALES_LINE_SECRET ?? "").trim(),
+      },
+      body: JSON.stringify({
+        emailLead: {
+          key: i.leadKey,
+          door: i.mailbox === HI_MAILBOX ? "email-hi" : "email-sales",
+          receivedAt: i.receivedAt,
+          ...(i.companyId ? { companyId: i.companyId } : {}),
+          answered: i.answered,
+        },
+      }),
+      signal: AbortSignal.timeout(15_000),
+    })
+      // A site without the route answers 200 with a page: only {ok:true} counts.
+      .then(async (r) => ((await r.json()) as { ok?: boolean }).ok === true)
+      .catch(() => false)
+    if (!ok) break
+    i.doorSaved = i.answered ? "answered" : "open"
+    saved++
+  }
+  return `doors: recorded ${saved} of ${due.length}`
 }
 
 interface Totals {
@@ -423,6 +467,8 @@ async function runMailbox(
         draft,
         ...(draft === "created" ? { draftAt: new Date().toISOString() } : {}),
         by,
+        ...(leadKeyOf(m.from) ? { leadKey: leadKeyOf(m.from) } : {}),
+        ...(prev?.doorSaved ? { doorSaved: prev.doorSaved } : {}),
       }
       idx.items[key] = item
       items.push(item)
@@ -488,6 +534,7 @@ async function main() {
       `  drafts: ${APPLY ? `created ${t.drafts.created}` : `would create ${t.would}`} · pending ${t.drafts.pending} · answered ${t.drafts.answered} · existing ${t.drafts.existing} · rejected ${t.drafts.rejected} · none ${t.drafts.none} · already done ${t.skippedFinal} · model calls ${t.modelCalls} · deferred ${t.deferred}`
     )
   }
+  console.log(await saveDoors(idx))
   writeIndex(idx)
 }
 

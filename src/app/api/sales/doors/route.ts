@@ -3,7 +3,7 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
-import { doorReport, markAnswered } from "@/lib/doors/store"
+import { doorReport, markAnswered, recordEmailLead } from "@/lib/doors/store"
 import { denyUnlessSalesKey } from "@/lib/sales-line/auth"
 
 export const dynamic = "force-dynamic"
@@ -28,11 +28,32 @@ const Body = z.object({
   stage: z.enum(["none", "trial", "paid"]).optional(),
 })
 
-/** Mark one lead answered. The first answer time is kept; a second call changes nothing. */
+/** Someone wrote to sales@ or hi@: the mail sorter sends a keyed hash, never the address. */
+const EmailLead = z.object({
+  emailLead: z.object({
+    key: z.string().regex(/^[a-f0-9]{32}$/),
+    door: z.enum(["email-sales", "email-hi"]),
+    receivedAt: z.coerce.date(),
+    companyId: z.string().uuid().optional(),
+    answered: z.boolean(),
+  }),
+})
+
+/**
+ * Mark one lead answered (the first answer time is kept; a second call changes
+ * nothing), or record a person who wrote by email.
+ */
 export async function POST(req: Request) {
   const denied = denyUnlessSalesKey(req)
   if (denied) return denied
-  const parsed = Body.safeParse(await req.json().catch(() => null))
+  const body: unknown = await req.json().catch(() => null)
+  const mail = EmailLead.safeParse(body)
+  if (mail.success) {
+    return (await recordEmailLead(mail.data.emailLead))
+      ? NextResponse.json({ ok: true })
+      : NextResponse.json({ error: "unavailable" }, { status: 503 })
+  }
+  const parsed = Body.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: "bad_request" }, { status: 400 })
   }

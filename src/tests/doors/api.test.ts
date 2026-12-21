@@ -10,6 +10,7 @@ vi.mock("@/lib/db", () => ({
     leadDoor: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
+      create: vi.fn(),
       updateMany: vi.fn(),
       update: vi.fn(),
     },
@@ -136,5 +137,36 @@ describe("POST", () => {
     expect((await post({ id: "a" })).status).toBe(400)
     d.updateMany.mockRejectedValue(new Error("down"))
     expect((await post({ id: "a", answeredBy: "x" })).status).toBe(503)
+  })
+})
+
+describe("POST an email lead", () => {
+  const lead = {
+    key: "a".repeat(32),
+    door: "email-sales",
+    receivedAt: "2026-12-21T08:00:00.000Z",
+    answered: false,
+  }
+  it("creates one row per sender, and stamps the answer once", async () => {
+    d.findFirst.mockResolvedValueOnce(null)
+    expect((await post({ emailLead: lead })).status).toBe(200)
+    expect(d.create.mock.calls[0][0].data).toMatchObject({
+      kind: "lead",
+      channel: "email",
+      leadId: lead.key,
+    })
+    d.findFirst.mockResolvedValueOnce({ id: "1", firstAnsweredAt: null })
+    expect(
+      (await post({ emailLead: { ...lead, answered: true } })).status
+    ).toBe(200)
+    expect(d.create).toHaveBeenCalledTimes(1)
+    expect(d.updateMany).toHaveBeenCalledTimes(1)
+  })
+  it("refuses an address in place of the hash, and says when it could not save", async () => {
+    expect((await post({ emailLead: { ...lead, key: "a@b.co" } })).status).toBe(
+      400
+    )
+    d.findFirst.mockRejectedValueOnce(new Error("down"))
+    expect((await post({ emailLead: lead })).status).toBe(503)
   })
 })

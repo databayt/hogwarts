@@ -118,6 +118,50 @@ export async function writeLeadOnce(row: DoorWrite): Promise<string | null> {
   return writeDoor({ ...row, kind: "lead" })
 }
 
+/**
+ * A person who wrote to sales@ or hi@ (hogwarts#661), once per sender: `key` is
+ * a keyed hash made on the Mac, so no address or text reaches this table. Called
+ * again with `answered` it stamps the first answer. False = not saved, ask again.
+ */
+export async function recordEmailLead(lead: {
+  key: string
+  door: string
+  receivedAt: Date
+  companyId?: string
+  answered: boolean
+}): Promise<boolean> {
+  try {
+    const seen = await db.leadDoor.findFirst({
+      where: { kind: "lead", channel: "email", leadId: lead.key },
+      select: { id: true, firstAnsweredAt: true },
+    })
+    const stamp = { firstAnsweredAt: new Date(), answeredBy: "email" }
+    if (!seen) {
+      await db.leadDoor.create({
+        data: {
+          door: doorOrUnknown(lead.door),
+          kind: "lead",
+          channel: "email",
+          leadId: lead.key,
+          companyId: lead.companyId,
+          createdAt: lead.receivedAt,
+          ...(lead.answered ? stamp : {}),
+        },
+        select: { id: true },
+      })
+    } else if (lead.answered && !seen.firstAnsweredAt) {
+      await db.leadDoor.updateMany({
+        where: { id: seen.id, firstAnsweredAt: null },
+        data: stamp,
+      })
+    }
+    return true
+  } catch (err) {
+    swallow("email lead", err)
+    return false
+  }
+}
+
 export type AnswerResult = "ok" | "not_found" | "error"
 
 /** Mark a lead answered. Keeps the FIRST answer time: a second call changes nothing. */
@@ -165,6 +209,7 @@ const SELECT = {
   createdAt: true,
   firstAnsweredAt: true,
   stage: true,
+  companyId: true,
 } as const
 
 /** The report the Machine app and the funnel read. `ready:false` while the table is missing. */
