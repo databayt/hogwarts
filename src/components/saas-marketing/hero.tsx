@@ -92,7 +92,7 @@ const Hero = ({ dictionary, lang }: HeroProps) => {
 
           <div className="flex flex-row gap-3">
             <Link
-              href={`/${lang || "en"}/onboarding`}
+              href={`/${lang || "en"}/onboarding?door=site-hero-start`}
               className={cn(buttonVariants({ size: "lg" }))}
             >
               {heroDict.appointment}

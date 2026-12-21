@@ -21,6 +21,7 @@
  * starts in the widget and later lands on a form (or vice versa) stays ONE row.
  */
 import { db } from "@/lib/db"
+import { recordLead } from "@/lib/doors/record"
 import { sendEmail } from "@/lib/email"
 import { extractIdentifiers } from "@/lib/funnel/identifiers"
 
@@ -99,10 +100,18 @@ export async function captureFromChat(args: {
           ],
         },
         orderBy: { scrapedAt: "asc" },
-        select: { id: true, email: true, phone: true, status: true, notes: true },
+        select: {
+          id: true,
+          email: true,
+          phone: true,
+          status: true,
+          notes: true,
+        },
       })
 
-    const touch = async (row: NonNullable<Awaited<ReturnType<typeof find>>>) => {
+    const touch = async (
+      row: NonNullable<Awaited<ReturnType<typeof find>>>
+    ) => {
       await db.prospect.update({
         where: { id: row.id },
         data: {
@@ -164,6 +173,13 @@ export async function captureFromChat(args: {
     } catch (err) {
       console.error("[chatbot] capture alert failed", err)
     }
+    // Which door brought this lead in. Once per genuinely new row; never throws.
+    await recordLead({
+      channel: "chat",
+      door: "site-chatbot",
+      page: "chatbot",
+      prospectId: created.id,
+    })
     return created.id
   } catch (err) {
     // Capture must never block a reply. Log and move on.

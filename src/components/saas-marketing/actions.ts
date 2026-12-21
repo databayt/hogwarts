@@ -16,6 +16,7 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
 import { db } from "@/lib/db"
+import { recordLead } from "@/lib/doors/record"
 
 import { notifySales, upsertInboundProspect } from "./inbound"
 import {
@@ -37,7 +38,7 @@ export async function submitContactForm(
   try {
     const validated = contactFormSchema.parse(data)
 
-    await upsertInboundProspect({
+    const prospect = await upsertInboundProspect({
       email: validated.email,
       name: validated.name,
       phone: validated.phone,
@@ -46,6 +47,12 @@ export async function submitContactForm(
         .filter(Boolean)
         .join("\n\n"),
       tags: ["contact_form"],
+    })
+    await recordLead({
+      channel: "form",
+      door: "site-contact-form",
+      page: "contact-form",
+      prospectId: prospect.id,
     })
 
     await notifySales(
@@ -104,7 +111,7 @@ export async function requestDemo(data: z.infer<typeof demoRequestSchema>) {
   try {
     const validated = demoRequestSchema.parse(data)
 
-    await upsertInboundProspect({
+    const prospect = await upsertInboundProspect({
       email: validated.email,
       name: validated.contactName,
       phone: validated.phone,
@@ -121,6 +128,13 @@ export async function requestDemo(data: z.infer<typeof demoRequestSchema>) {
       ]
         .filter(Boolean)
         .join("\n"),
+    })
+
+    await recordLead({
+      channel: "form",
+      door: "site-demo-request",
+      page: "demo-request",
+      prospectId: prospect.id,
     })
 
     await notifySales(`Demo request: ${validated.schoolName}`, validated)
@@ -176,6 +190,14 @@ export async function startFreeTrial(data: z.infer<typeof trialSignupSchema>) {
       data: { status: "promoted", lastTouchAt: new Date() },
     })
 
+    await recordLead({
+      channel: "form",
+      door: "site-free-trial",
+      page: "free-trial",
+      schoolId: school.id,
+      stage: "trial",
+    })
+
     await notifySales(
       `Trial started: ${validated.schoolName} (${validated.subdomain})`,
       validated
@@ -205,7 +227,7 @@ export async function captureLead(data: z.infer<typeof leadCaptureSchema>) {
   try {
     const validated = leadCaptureSchema.parse(data)
 
-    await upsertInboundProspect({
+    const prospect = await upsertInboundProspect({
       email: validated.email,
       source: validated.source ? `lead_${validated.source}` : "lead_capture",
       tags: ["lead_capture"],
@@ -216,6 +238,12 @@ export async function captureLead(data: z.infer<typeof leadCaptureSchema>) {
       ]
         .filter(Boolean)
         .join(" · "),
+    })
+    await recordLead({
+      channel: "form",
+      door: "site-lead-capture",
+      page: validated.source ? `lead-${validated.source}` : "lead-capture",
+      prospectId: prospect.id,
     })
 
     return { success: true, message: "Thank you for your interest!" }

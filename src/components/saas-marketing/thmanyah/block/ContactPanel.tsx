@@ -162,7 +162,7 @@ export function ContactPanel({
     {
       key: "whatsapp",
       label: c.social.whatsapp,
-      href: `https://wa.me/${CONTACT_CHANNELS.whatsapp}?text=${encodeURIComponent(c.whatsappText)}`,
+      href: `/wa/site-contact?lang=${lang}`,
       icon: <WhatsAppGlyph className="size-5" />,
     },
     {

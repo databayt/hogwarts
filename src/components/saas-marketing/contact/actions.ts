@@ -5,6 +5,7 @@
 
 import { headers } from "next/headers"
 
+import { recordLead } from "@/lib/doors/record"
 import { sendEmail } from "@/lib/email"
 
 import { upsertInboundProspect } from "../inbound"
@@ -115,12 +116,18 @@ export async function submitContact(input: unknown): Promise<ContactResult> {
   // Best-effort: the mail already reached sales, so a DB error must not turn
   // a delivered message into a failure the visitor retries.
   try {
-    await upsertInboundProspect({
+    const prospect = await upsertInboundProspect({
       email: reachEmail,
       phone: reachPhone,
       source: "website_contact",
       notes: parsed.data.message,
       tags: ["contact_panel", `lang_${parsed.data.lang}`],
+    })
+    await recordLead({
+      channel: "form",
+      door: "site-contact-panel",
+      page: "contact-panel",
+      prospectId: prospect.id,
     })
   } catch (err) {
     console.error("[saas-marketing/contact] prospect upsert failed:", err)

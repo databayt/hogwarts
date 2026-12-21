@@ -111,7 +111,11 @@ export function PricingCard({
 
       <CardFooter className="mt-auto w-full pt-4">
         <Link
-          href={isEnterprise ? contactHref : `/${lang}/onboarding`}
+          href={
+            isEnterprise
+              ? contactHref
+              : `/${lang}/onboarding?door=site-pricing-start`
+          }
           className={cn(
             buttonVariants({
               variant: isEnterprise ? "outline" : "default",

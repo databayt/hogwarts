@@ -4,6 +4,8 @@
 // Licensed under SSPL-1.0 -- see LICENSE for details
 import { createContext, useContext } from "react"
 
+import { SITE_WHATSAPP } from "@/lib/doors/config"
+
 /**
  * Every word the thmanyah-clone homepage says, in both locales.
  *
@@ -654,7 +656,7 @@ const EN: ThmanyahCopy = {
 /** The contact panel's channels — one place for every number and handle. */
 export const CONTACT_CHANNELS = {
   /** International, digits only (wa.me form). */
-  whatsapp: "249919071294",
+  whatsapp: SITE_WHATSAPP,
   phone: "+249919071294",
   email: "sales@databayt.org",
   /** The balqalam Facebook Page, by id (FACEBOOK_PAGE_ID_BALQALAM). */

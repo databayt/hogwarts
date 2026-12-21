@@ -98,7 +98,10 @@ export default function FeatureDetails({ dictionary, lang, id }: Props) {
         </p>
 
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href={`/${lang}/onboarding`} className={cn(buttonVariants())}>
+          <Link
+            href={`/${lang}/onboarding?door=site-features-start`}
+            className={cn(buttonVariants())}
+          >
             {t.ctaGetStarted}
           </Link>
           <Link

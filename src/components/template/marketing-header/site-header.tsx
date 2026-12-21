@@ -24,7 +24,7 @@ interface SiteHeaderProps {
 
 export function SiteHeader({ dictionary, locale = "en" }: SiteHeaderProps) {
   const isRTL = locale === "ar"
-  const startHref = `/${locale}/onboarding`
+  const startHref = `/${locale}/onboarding?door=site-header-start`
   const startFree =
     dictionary?.navigation?.startFree || (isRTL ? "ابدأ مجانًا" : "Start free")
   const startFreeMonth =

@@ -84,3 +84,42 @@ model SalesMessage {
   @@index([direction, settledAt])
   @@map("sales_messages")
 }
+
+/// One door a prospect came through (hogwarts#660/#661): a click on /wa/<door>
+/// (kind "click") or a lead that arrived by form, chat or sign-up (kind "lead").
+/// Counts and links only: no names, phones, emails, message text or raw IP.
+/// Platform-level like the rest of this file; schoolId is a plain reference,
+/// not a tenant scope, and the model is not in TENANT_SCOPED_MODELS.
+model LeadDoor {
+  id              String    @id @default(cuid())
+  /// Lowercase slug, max 40 ("site-contact", "unknown").
+  door            String
+  /// click | lead
+  kind            String
+  campaign        String?
+  source          String?
+  medium          String?
+  /// The surface it happened on: a path or a component name.
+  page            String?
+  /// whatsapp | form | chat | signup | email
+  channel         String
+  /// Short code carried in the WhatsApp greeting.
+  code            String?
+  prospectId      String?
+  leadId          String?
+  schoolId        String?
+  companyId       String?
+  createdAt       DateTime  @default(now())
+  firstAnsweredAt DateTime?
+  answeredBy      String?
+  /// none | trial | paid
+  stage           String    @default("none")
+
+  @@index([door, createdAt])
+  @@index([kind, createdAt])
+  @@index([kind, firstAnsweredAt, createdAt])
+  @@index([code])
+  @@index([prospectId])
+  @@index([schoolId])
+  @@map("lead_doors")
+}

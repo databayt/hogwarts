@@ -11,15 +11,22 @@ import { decode } from "next-auth/jwt"
 
 import { resolveCustomDomain } from "@/lib/custom-domain"
 import {
-  cookieDomainForHost,
-  getSubdomainFromHost,
-  isMainDomainHost,
-} from "@/lib/root-domain"
+  FIRST_TOUCH_COOKIE,
+  FIRST_TOUCH_DAYS,
+  firstTouchFromParams,
+  parseFirstTouch,
+  serializeFirstTouch,
+} from "@/lib/doors/pure"
 import {
   isAppVersionRefused,
   parseMinVersion,
   updateRequiredBody,
 } from "@/lib/mobile-app-version"
+import {
+  cookieDomainForHost,
+  getSubdomainFromHost,
+  isMainDomainHost,
+} from "@/lib/root-domain"
 import { isTenantOnlyPath } from "@/lib/tenant-paths"
 import { currentSubjectSlug } from "@/components/catalog/legacy-slugs"
 import { i18n, type Locale } from "@/components/internationalization/config"
@@ -207,6 +214,29 @@ async function sessionKeyFor(userId: string): Promise<string | null> {
   return key
 }
 
+/**
+ * First-touch attribution (hogwarts#660): the first visit that carries a door
+ * (`?door=`) or social utm tags leaves a 30-day first-party cookie with the
+ * door and the utm tags, nothing else. Set on pages only (GET), and only when
+ * no valid cookie exists, so a later visit never overwrites the first, and a
+ * Server Action POST never sees a changed cookie (see setLocaleCookie).
+ */
+function setFirstTouch(response: NextResponse, req: NextRequest): void {
+  if (req.method !== "GET") return
+  if (req.nextUrl.pathname.startsWith("/wa/")) return // the route sets its own
+  const touch = firstTouchFromParams(req.nextUrl.searchParams)
+  if (!touch) return
+  if (parseFirstTouch(req.cookies.get(FIRST_TOUCH_COOKIE)?.value)) return
+  response.cookies.set(FIRST_TOUCH_COOKIE, serializeFirstTouch(touch), {
+    maxAge: FIRST_TOUCH_DAYS * 86400,
+    path: "/",
+    sameSite: "lax",
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    domain: cookieDomainForHost(req.headers.get("host") || ""),
+  })
+}
+
 /** Expire the session + role cookies with the same attributes auth.ts set them with. */
 function clearStaleSession(response: NextResponse, host: string): NextResponse {
   const domain = cookieDomainForHost(host)
@@ -256,6 +286,7 @@ export async function proxy(req: NextRequest) {
   }
   const session = await getSessionState(req)
   const response = await routeRequest(req, session.state === "valid")
+  setFirstTouch(response, req)
   if (session.state === "stale") {
     return clearStaleSession(response, req.headers.get("host") || "")
   }
@@ -269,6 +300,13 @@ export async function proxy(req: NextRequest) {
 async function routeRequest(req: NextRequest, authenticated: boolean) {
   const url = req.nextUrl.clone()
   const host = req.headers.get("host") || ""
+
+  // /wa/<door> (hogwarts#660): the tagged WhatsApp link. Public, no locale
+  // prefix, no login, no tenant rewrite: the route counts the click and
+  // redirects to wa.me on every host.
+  if (url.pathname === "/wa" || url.pathname.startsWith("/wa/")) {
+    return NextResponse.next()
+  }
 
   // Skip static files and ALL API routes (API routes don't need subdomain rewriting)
   // API routes handle their own auth and tenant context

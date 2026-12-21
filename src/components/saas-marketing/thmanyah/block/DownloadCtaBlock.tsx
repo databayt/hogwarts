@@ -85,7 +85,7 @@ export function DownloadCtaBlock({ lang }: { lang: string }) {
       <div className="footer-cta-row">
         <div className="footer-btn-wrap">
           <MotionLink
-            href={`/${lang}/onboarding`}
+            href={`/${lang}/onboarding?door=site-download-start`}
             className="footer-btn"
             data-framer-name={hover ? "Hover" : "Default"}
             data-highlight="true"

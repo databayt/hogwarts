@@ -156,6 +156,17 @@ export async function initializeSchoolSetup(
 
     refreshPage("/onboarding")
 
+    // The sign-up is a lead with a door (hogwarts#661); once per school, never throws.
+    if (schoolResult.schoolId) {
+      const { recordLead } = await import("@/lib/doors/record")
+      await recordLead({
+        channel: "signup",
+        door: "onboarding-start",
+        page: "onboarding",
+        schoolId: schoolResult.schoolId,
+      })
+    }
+
     return createActionResponse({
       schoolId: schoolResult.schoolId,
       _redirect: `/onboarding/${schoolResult.schoolId}/about-school`,

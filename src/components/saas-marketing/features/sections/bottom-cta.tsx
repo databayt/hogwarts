@@ -28,7 +28,7 @@ export function BottomCta({
       <SectionTitle title={title} description={subtitle} align="center" />
       <div className="flex flex-col justify-center gap-3 sm:flex-row">
         <Link
-          href={`/${lang}/onboarding`}
+          href={`/${lang}/onboarding?door=site-bottom-start`}
           className={cn(buttonVariants({ size: "lg" }))}
         >
           {getStartedLabel}
