@@ -155,7 +155,7 @@ describe("a text written for one market stays there", () => {
     for (const t of texts.filter((x) => x.market)) {
       const all = [t.subject, ...t.body].join("\n")
       expect(all).not.toMatch(/سودان|Sudan/)
-      if (t.market === "eg") expect(all).not.toMatch(/ريال|SAR/)
+      if (t.market !== "gulf") expect(all).not.toMatch(/ريال|SAR/)
       if (t.market === "gulf") expect(all).not.toMatch(/دولار|\$/)
     }
   })

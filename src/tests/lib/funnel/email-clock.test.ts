@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { parseClockConfig } from "@/lib/funnel/clock"
 import { nextCohortAction, nextCohortId } from "@/lib/funnel/cohort"
-import { emailBrake, emailsToday, emailStep } from "@/lib/funnel/email-clock"
+import { emailBrake, emailCap, emailsToday, emailStep } from "@/lib/funnel/email-clock"
 import { matchBounce } from "@/lib/funnel/reply"
 import type { LedgerEvent, LedgerRow } from "@/lib/funnel/waves"
 import registry from "../../../../scripts/funnel/templates/variants.json"
@@ -46,6 +46,29 @@ describe("email clock", () => {
     const action = { kind: "refuse", id: "m1", why: "" } as const
     expect(step({ action, finishedAt: now.getTime() - 60_000 }).do).toBe("wait")
     expect(step({ action, finishedAt: now.getTime() - 2 * 3_600_000 })).toEqual({ do: "digest", cohort: "m1" })
+  })
+})
+
+describe("the domain's daily limit", () => {
+  const sent = (n: number, bad = 0) =>
+    Array.from({ length: n }, (_, i) => {
+      const at = new Date(Date.parse("2026-11-01T09:00:00Z") + i * 3_600_000).toISOString()
+      return row(at, i < bad ? [{ at, kind: "bounced" }] : [])
+    })
+  it("stays at 3 until 30 have gone out", () => {
+    expect(emailCap([], 3)).toBe(3)
+    expect(emailCap(sent(29), 3)).toBe(3)
+  })
+  it("rises to 10 while bounces stay under 3%, and falls back when they do not", () => {
+    expect(emailCap(sent(30), 3)).toBe(10)
+    expect(emailCap(sent(30, 1), 3)).toBe(3)
+    expect(emailCap(sent(40, 1), 3)).toBe(10)
+    expect(emailCap(sent(50, 2), 3)).toBe(3)
+  })
+  it("the loop card can lower it, never raise it", () => {
+    expect(emailCap(sent(40), 1)).toBe(1)
+    expect(emailCap(sent(5), 50)).toBe(3)
+    expect(emailCap(sent(40), 50)).toBe(10)
   })
 })
 

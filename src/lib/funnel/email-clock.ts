@@ -37,6 +37,26 @@ export function lastEmail(rows: LedgerRow[]): number | null {
   return ts.length ? Math.max(...ts) : null
 }
 
+/** First emails and follow-ups a day for the whole domain, every lane together (hogwarts#653). */
+export const DOMAIN_CAP = 3
+/** The most it may ever be, and only while bounces stay under 3%. */
+export const DOMAIN_CAP_MAX = 10
+
+/**
+ * Today's limit. The loop card can lower it, never raise it: above 3 needs at
+ * least 30 emails sent and under 3% of the last 50 bounced, and it falls back
+ * by itself when that stops being true.
+ */
+export function emailCap(rows: LedgerRow[], dailyCap: number): number {
+  if (dailyCap < DOMAIN_CAP) return dailyCap
+  const sent = rows
+    .filter((r) => r.lane === "email" && r.status === "sent")
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 50)
+  const bad = sent.filter((r) => r.events.some((e) => e.kind === "bounced" || e.kind === "complained")).length
+  return sent.length >= 30 && bad / sent.length < 0.03 ? DOMAIN_CAP_MAX : DOMAIN_CAP
+}
+
 /**
  * Stop and ask a person: a send the mail server refused, any spam complaint,
  * or bounces (one of the first two emails, or two of the last ten). Only what
@@ -91,7 +111,8 @@ export function emailStep(i: {
   if (isQuiet(i.now, i.config, i.tz))
     return { do: "wait", why: `quiet hours (${i.config.quietStart}–${i.config.quietEnd} ${i.tz})` }
   const n = emailsToday(i.rows, i.now, i.tz)
-  if (n >= i.config.dailyCap) return { do: "wait", why: `daily cap reached (${n}/${i.config.dailyCap})` }
+  const cap = emailCap(i.rows, i.config.dailyCap)
+  if (n >= cap) return { do: "wait", why: `daily cap reached (${n}/${cap})` }
   const last = lastEmail(i.rows)
   if (last !== null && i.now.getTime() < last + EMAIL_GAP_MS + gapAfter(last))
     return { do: "wait", why: "the gap since the last email" }
