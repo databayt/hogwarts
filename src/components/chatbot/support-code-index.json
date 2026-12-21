@@ -625,6 +625,12 @@
  },
  {
   "kind": "page",
+  "route": "/brochure",
+  "label_ar": "",
+  "label_en": "Brochure"
+ },
+ {
+  "kind": "page",
   "route": "/cards",
   "label_ar": "البطاقات",
   "label_en": "Cards"

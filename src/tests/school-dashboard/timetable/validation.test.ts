@@ -370,6 +370,32 @@ describe("upsertTimetableSlotSchema (real schema)", () => {
     expect(result.success).toBe(true)
   })
 
+  // Rows loaded by a script carry ids Prisma did not mint. The CUID-only check
+  // refused every edit of them with the generic "failed to save" (#641).
+  it("accepts ids that were not minted by Prisma", () => {
+    const result = upsertTimetableSlotSchema.safeParse({
+      ...base,
+      id: "t11159bdcbdfb394ef9203e0308221747",
+      periodId: "p261a5ada396c43f3277056fc42dfbdbcf0",
+      teacherId: "cmanasik24alabidae000003",
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it("still refuses text that is not an id", () => {
+    for (const periodId of [
+      "",
+      "abc",
+      "has space 12345",
+      "x' OR 1=1 --",
+      "a".repeat(65),
+    ]) {
+      expect(
+        upsertTimetableSlotSchema.safeParse({ ...base, periodId }).success
+      ).toBe(false)
+    }
+  })
+
   it("still requires section and subject", () => {
     const { sectionId: _omit, ...noSection } = base
     expect(upsertTimetableSlotSchema.safeParse(noSection).success).toBe(false)

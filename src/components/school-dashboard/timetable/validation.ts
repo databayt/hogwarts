@@ -15,7 +15,7 @@ import { z } from "zod"
  *
  * Key validation rules:
  * - Days: 0-6 (Sunday-Saturday) for day-of-week, 0-1 for week offset
- * - CUIDs: Validated format for all ID references (term, class, teacher, room, period)
+ * - IDs: Validated format for all ID references (term, class, teacher, room, period)
  * - Working days: Minimum 1, maximum 7, must be unique (no duplicates)
  * - Lunch config: After periods 1-10, durations 15-60 minutes
  * - Conflicts: Teacher can't teach same period/day in different rooms; rooms can't double-book
@@ -43,10 +43,13 @@ export const weekOffsetSchema = z
   .default(0)
   .describe("0 = current week, 1 = next week")
 
+// A row id, whoever minted it. Most are Prisma CUIDs, but rows loaded by a
+// script keep their own ids, and each action looks the id up within the school,
+// so a CUID-only check protects nothing and makes those rows uneditable (#641).
 export const cuidSchema = z
   .string()
   .min(1, "ID is required")
-  .regex(/^c[a-z0-9]{24}$/, "Invalid CUID format")
+  .regex(/^[A-Za-z0-9_-]{8,64}$/, "Invalid ID format")
 
 export const workingDaysSchema = z
   .array(dayOfWeekSchema)
