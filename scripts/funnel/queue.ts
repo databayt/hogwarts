@@ -135,8 +135,10 @@ export function buildQueue(
       name: c.name ?? "(unnamed)",
       tier,
       seg,
-      lane: mobile ? "whatsapp" : "email",
-      to: mobile ?? email!,
+      // Email first: a cold WhatsApp message is what got the number restricted
+      // twice (hogwarts#643), so a mobile only decides when there is no email.
+      lane: email ? "email" : "whatsapp",
+      to: email ?? mobile!,
       lang: langFor(c.name ?? "", rail),
     })
   }
@@ -194,8 +196,10 @@ export function buildApprovedQueue(
       name: c.name ?? "(unnamed)",
       tier,
       seg: `${rail}-${tier}`,
-      lane: mobile ? "whatsapp" : "email",
-      to: mobile ?? email!,
+      // Email first: a cold WhatsApp message is what got the number restricted
+      // twice (hogwarts#643), so a mobile only decides when there is no email.
+      lane: email ? "email" : "whatsapp",
+      to: email ?? mobile!,
       lang: langFor(c.name ?? "", rail),
     })
   }
