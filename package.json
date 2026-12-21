@@ -228,7 +228,7 @@
     "nodemailer": "^10.6.3",
     "nuqs": "^2.4.3",
     "openai": "^6.10.0",
-    "papaparse": "^5.5.3",
+    "papaparse": "^5.7.1",
     "pdf-parse": "^2.4.5",
     "pdfjs-dist": "^6.1.200",
     "pg": "^8.16.3",
