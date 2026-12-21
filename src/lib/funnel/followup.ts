@@ -124,3 +124,12 @@ export function reentryEligible(row: LedgerRow, now: Date): boolean {
   const at = reentryAt(row)
   return at !== null && now.getTime() >= t(at)
 }
+
+/**
+ * No WhatsApp text is active: the lane is closed on purpose (hogwarts#643). A
+ * school first reached there waits; its follow-up is not a refusal, and counting
+ * it as one turned the whole half-hourly job red.
+ */
+export const whatsappClosed = (
+  variants: readonly { lane?: string; active?: boolean }[]
+): boolean => !variants.some((v) => v.lane === "whatsapp" && v.active)

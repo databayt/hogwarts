@@ -28,6 +28,7 @@
 import {
   nextAction,
   DORMANT_DAYS,
+  whatsappClosed,
   type NextAction,
 } from "@/lib/funnel/followup"
 import { checkFollowUp } from "@/lib/funnel/proposal"
@@ -106,6 +107,7 @@ export async function runFollowups(): Promise<void> {
   const bump = (k: string) => (tally[k] = (tally[k] ?? 0) + 1)
   const due: { wave: string; row: LedgerRow; act: NextAction & { kind: "touch" } }[] = []
   const lanePass = (r: LedgerRow) => !LANE || r.lane === LANE
+  const waClosed = whatsappClosed(variants)
   let unapproved = 0
 
   console.log(
@@ -146,6 +148,10 @@ export async function runFollowups(): Promise<void> {
       }
 
       const act = nextAction(row, now)
+      if (waClosed && row.lane === "whatsapp" && (act.kind === "touch" || act.kind === "draft")) {
+        bump("waits:whatsapp-closed")
+        continue
+      }
       if (act.kind === "stop") bump(`stop:${act.reason}`)
       else bump(act.kind === "wait" ? "wait" : `${act.kind}:${act.n}`)
 

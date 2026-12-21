@@ -6,6 +6,7 @@ import {
   GAP_DAYS,
   nextAction,
   reentryEligible,
+  whatsappClosed,
 } from "@/lib/funnel/followup"
 import type { LedgerEvent, LedgerRow } from "@/lib/funnel/waves"
 
@@ -92,5 +93,13 @@ describe("follow-up schedule", () => {
     expect(reentryEligible(r, now(129))).toBe(false)
     expect(reentryEligible(r, now(130))).toBe(true)
     expect(reentryEligible(row([t1]), now(500))).toBe(false)
+  })
+})
+
+describe("the WhatsApp lane while it is closed", () => {
+  it("is closed only when no WhatsApp text is active", () => {
+    const email = { lane: "email", active: true }
+    expect(whatsappClosed([email, { lane: "whatsapp", active: false }])).toBe(true)
+    expect(whatsappClosed([email, { lane: "whatsapp", active: true }])).toBe(false)
   })
 })
