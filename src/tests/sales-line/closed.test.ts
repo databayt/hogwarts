@@ -9,6 +9,9 @@ import { POST as control } from "@/app/api/sales/line/route"
 
 import variants from "../../../scripts/funnel/templates/variants.json"
 
+vi.mock("@/lib/db", () => ({
+  db: { salesMessage: { count: vi.fn(async () => 0) } },
+}))
 vi.mock("@/lib/sales-line/store", () => ({
   getLine: vi.fn(),
   sentToday: vi.fn(),

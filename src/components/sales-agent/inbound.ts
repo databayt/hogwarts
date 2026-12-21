@@ -3,8 +3,10 @@
 import "server-only"
 
 import { db } from "@/lib/db"
+import { wroteAt } from "@/lib/sales-line/cloud"
 import {
   ATTACHMENT_TEXT,
+  mapStatus,
   messagesOf,
   messageText,
   statusUpdatesOf,
@@ -34,6 +36,10 @@ export interface InboundDeps extends AnswerDeps {
   /** Our own echo can arrive before sendText returns and its id is recorded. */
   fromMeWaitMs?: number
   now?: () => Date
+  /** The number belongs to the company alone (the official line): a stranger who writes is a lead. */
+  dedicated?: boolean
+  /** Date a message by when it was written, not by when it reached us. */
+  trustTimestamp?: boolean
 }
 
 /**
@@ -96,7 +102,7 @@ async function handleInbound(m: EvoMessage, deps: InboundDeps) {
   const { phone, lid } = resolveAddresses(key)
   let chat = await findChatByAddress(phone, lid)
   // Not a school the line wrote to: on a personal number, leave it alone.
-  if (!chat && !answersUnknown()) return
+  if (!chat && !deps.dedicated && !answersUnknown()) return
   if (!chat) {
     if (!phone) {
       // A hidden number we have never seen: nothing to answer to; a person looks.
@@ -113,7 +119,7 @@ async function handleInbound(m: EvoMessage, deps: InboundDeps) {
     chatId: chat.id,
     evolutionId: key.id!,
     text,
-    at: now(),
+    at: deps.trustTimestamp ? wroteAt(m, now()) : now(),
   })
   if (!stored) return // a redelivery
 
@@ -149,4 +155,29 @@ export async function handleDelivery(payload: unknown, deps: InboundDeps = {}) {
       console.error("[sales-line] hook", (err as Error).message)
     }
   }
+}
+
+/** One delivery from Meta's official API, already checked and translated. */
+export async function handleCloudDelivery(
+  events: {
+    messages: EvoMessage[]
+    updates: { keyId: string; status: string }[]
+  },
+  deps: InboundDeps = {}
+) {
+  for (const u of events.updates) {
+    const status = mapStatus(u.status)
+    if (status)
+      await applyStatus(u.keyId, status).catch((err) =>
+        console.error("[sales-line] status", (err as Error).message)
+      )
+  }
+  const official = { ...deps, dedicated: true, trustTimestamp: true }
+  await Promise.all(
+    events.messages.map((m) =>
+      handleInbound(m, official).catch((err) =>
+        console.error("[sales-line] cloud", (err as Error).message)
+      )
+    )
+  )
 }

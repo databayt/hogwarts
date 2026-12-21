@@ -4,6 +4,12 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { denyUnlessSalesKey } from "@/lib/sales-line/auth"
+import {
+  agentMayAnswer,
+  cloudReady,
+  FREE_REPLIES_PER_MONTH,
+  repliesThisMonth,
+} from "@/lib/sales-line/cloud"
 import { getLine, sentToday, updateLine } from "@/lib/sales-line/store"
 
 export const dynamic = "force-dynamic"
@@ -19,6 +25,10 @@ async function state() {
     stoppedWaves: line.stoppedWaves,
     instance: line.instance,
     sentToday: await sentToday(new Date(), line.tz),
+    official: cloudReady(),
+    aiAnswers: cloudReady() && agentMayAnswer(),
+    repliesThisMonth: await repliesThisMonth(),
+    freeReplies: FREE_REPLIES_PER_MONTH,
   }
 }
 
@@ -53,8 +63,11 @@ export async function POST(req: Request) {
       await updateLine({ paused: true })
       break
     case "resume":
-      // Nothing official to send through yet, so the line stays paused (hogwarts#643).
-      return NextResponse.json({ error: "line_closed" }, { status: 409 })
+      // Only Meta's official API may open the line again (hogwarts#643, #649).
+      if (!cloudReady())
+        return NextResponse.json({ error: "line_closed" }, { status: 409 })
+      await updateLine({ paused: false })
+      break
     case "stopWave":
       await updateLine({
         stoppedWaves: [...new Set([...line.stoppedWaves, a.wave])],

@@ -48,6 +48,7 @@ export function mapStatus(
   switch ((s ?? "").toUpperCase()) {
     case "SERVER_ACK":
     case "PENDING":
+    case "SENT":
       return "sent"
     case "DELIVERY_ACK":
     case "DELIVERED":

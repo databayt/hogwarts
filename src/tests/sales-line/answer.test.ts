@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { db } from "@/lib/db"
-import { sendLineText } from "@/lib/sales-line/evolution"
+import { agentMayAnswer, replyBlocked, sendReply } from "@/lib/sales-line/cloud"
 import { postSalesCard } from "@/lib/sales-line/notify"
 import {
   claimInbound,
@@ -21,7 +21,12 @@ vi.mock("@/lib/db", () => ({
   db: { salesChat: { findUnique: vi.fn(), update: vi.fn() } },
 }))
 vi.mock("@/components/sales-agent/claude", () => ({ claudeTurn: vi.fn() }))
-vi.mock("@/lib/sales-line/evolution", () => ({ sendLineText: vi.fn() }))
+vi.mock("@/lib/sales-line/cloud", () => ({
+  agentMayAnswer: vi.fn(),
+  replyBlocked: vi.fn(),
+  sendReply: vi.fn(),
+  ReplyRefusedError: class ReplyRefusedError extends Error {},
+}))
 vi.mock("@/lib/sales-line/notify", () => ({
   postSalesCard: vi.fn(async () => true),
 }))
@@ -29,7 +34,7 @@ vi.mock("@/lib/sales-line/store", () => ({
   claimInbound: vi.fn(),
   getLine: vi.fn(),
   recentMessages: vi.fn(),
-  recordOut: vi.fn(),
+  recordOut: vi.fn(async () => null),
   releaseInbound: vi.fn(),
   settleInbound: vi.fn(),
 }))
@@ -89,7 +94,9 @@ beforeEach(() => {
   }) => ({ ...chat(), ...data })) as never)
   vi.mocked(claimInbound).mockResolvedValue([inbound("كم السعر؟")] as never)
   vi.mocked(recentMessages).mockResolvedValue([inbound("كم السعر؟")] as never)
-  vi.mocked(sendLineText).mockImplementation(async () => ({
+  vi.mocked(agentMayAnswer).mockReturnValue(true)
+  vi.mocked(replyBlocked).mockResolvedValue(null)
+  vi.mocked(sendReply).mockImplementation(async () => ({
     id: `OUT${Math.random()}`,
   }))
   vi.mocked(claudeTurn).mockResolvedValue({
@@ -130,7 +137,7 @@ describe("the first reply (Twenty WARM path)", () => {
     )
     expect(await answerChat("chat1", { sleep: noSleep })).toBe("answered")
     expect(twenty).toEqual([])
-    expect(sendLineText).toHaveBeenCalled()
+    expect(sendReply).toHaveBeenCalled()
   })
 })
 
@@ -146,7 +153,7 @@ describe("STOP", () => {
       data: { optedOut: true, stage: "stopped" },
     })
     expect(patches()).toEqual([{ outreachStatus: "OPTED_OUT" }])
-    expect(sendLineText).toHaveBeenCalledTimes(1)
+    expect(sendReply).toHaveBeenCalledTimes(1)
     expect(claudeTurn).not.toHaveBeenCalled()
     expect(settleInbound).toHaveBeenCalled()
   })
@@ -164,7 +171,7 @@ describe("STOP", () => {
   it("answers an Arabic STOP in Arabic", async () => {
     vi.mocked(claimInbound).mockResolvedValue([inbound("إيقاف")] as never)
     await answerChat("chat1", { sleep: noSleep })
-    expect(vi.mocked(sendLineText).mock.calls[0][2]).toMatch(/[؀-ۿ]/)
+    expect(vi.mocked(sendReply).mock.calls[0][1]).toMatch(/[؀-ۿ]/)
   })
 
   it("a second STOP from an opted-out chat gets no reply at all", async () => {
@@ -172,7 +179,7 @@ describe("STOP", () => {
       chat({ optedOut: true, stage: "stopped" }) as never
     )
     expect(await answerChat("chat1", { sleep: noSleep })).toBe("skipped")
-    expect(sendLineText).not.toHaveBeenCalled()
+    expect(sendReply).not.toHaveBeenCalled()
   })
 })
 
@@ -182,7 +189,7 @@ describe("who the agent leaves alone", () => {
       chat({ mode: "human" }) as never
     )
     expect(await answerChat("chat1", { sleep: noSleep })).toBe("skipped")
-    expect(sendLineText).not.toHaveBeenCalled()
+    expect(sendReply).not.toHaveBeenCalled()
     expect(claudeTurn).not.toHaveBeenCalled()
   })
 
@@ -192,7 +199,7 @@ describe("who the agent leaves alone", () => {
       instance: "balqalam-sales",
     } as never)
     expect(await answerChat("chat1", { sleep: noSleep })).toBe("released")
-    expect(sendLineText).not.toHaveBeenCalled()
+    expect(sendReply).not.toHaveBeenCalled()
     expect(releaseInbound).toHaveBeenCalled()
     expect(settleInbound).not.toHaveBeenCalled()
   })
@@ -200,7 +207,7 @@ describe("who the agent leaves alone", () => {
   it("lines another run already claimed are not answered again", async () => {
     vi.mocked(claimInbound).mockResolvedValue([])
     expect(await answerChat("chat1", { sleep: noSleep })).toBe("skipped")
-    expect(sendLineText).not.toHaveBeenCalled()
+    expect(sendReply).not.toHaveBeenCalled()
   })
 })
 
@@ -211,7 +218,7 @@ describe("hand-off", () => {
     ] as never)
     expect(await answerChat("chat1", { sleep: noSleep })).toBe("handoff")
     expect(claudeTurn).not.toHaveBeenCalled()
-    expect(sendLineText).toHaveBeenCalledTimes(1)
+    expect(sendReply).toHaveBeenCalledTimes(1)
     const update = vi
       .mocked(db.salesChat.update)
       .mock.calls.find(
@@ -225,7 +232,7 @@ describe("hand-off", () => {
   it("capped Claude sends nothing automatic and hands off", async () => {
     vi.mocked(claudeTurn).mockResolvedValue({ ok: false, reason: "capped" })
     expect(await answerChat("chat1", { sleep: noSleep })).toBe("handoff")
-    expect(sendLineText).not.toHaveBeenCalled()
+    expect(sendReply).not.toHaveBeenCalled()
     expect(vi.mocked(postSalesCard).mock.calls[0][0]).toContain("capped")
     expect(settleInbound).toHaveBeenCalled()
   })
@@ -237,7 +244,7 @@ describe("hand-off", () => {
       costUsd: 0.001,
     })
     expect(await answerChat("chat1", { sleep: noSleep })).toBe("handoff")
-    expect(sendLineText).toHaveBeenCalledTimes(1)
+    expect(sendReply).toHaveBeenCalledTimes(1)
     expect(postSalesCard).toHaveBeenCalledOnce()
   })
 })
@@ -245,9 +252,10 @@ describe("hand-off", () => {
 describe("the answer", () => {
   it("sends the model's lines and the film link once, recording each as an agent message", async () => {
     await answerChat("chat1", { sleep: noSleep })
-    const sent = vi.mocked(sendLineText).mock.calls.map((c) => c[2])
+    const sent = vi.mocked(sendReply).mock.calls.map((c) => c[1])
     expect(sent.some((t) => t.includes(DEFAULT_FILM_URL))).toBe(true)
-    expect(recordOut).toHaveBeenCalledTimes(sent.length)
+    expect(sent).toHaveLength(1) // one message per reply: each counts against the free allowance
+    expect(recordOut).toHaveBeenCalledTimes(1)
     expect(
       vi
         .mocked(recordOut)
@@ -274,8 +282,8 @@ describe("the answer", () => {
     await answerChat("chat1", { sleep: noSleep })
     expect(
       vi
-        .mocked(sendLineText)
-        .mock.calls.every((c) => !c[2].includes(DEFAULT_FILM_URL))
+        .mocked(sendReply)
+        .mock.calls.every((c) => !c[1].includes(DEFAULT_FILM_URL))
     ).toBe(true)
   })
 
@@ -339,8 +347,30 @@ describe("the answer", () => {
     )
   })
 
+  it("with the AI switched off a person gets the message and nothing is sent", async () => {
+    vi.mocked(agentMayAnswer).mockReturnValue(false)
+    expect(await answerChat("chat1", { sleep: noSleep })).toBe("handoff")
+    expect(claudeTurn).not.toHaveBeenCalled()
+    expect(sendReply).not.toHaveBeenCalled()
+    expect(postSalesCard).toHaveBeenCalledOnce()
+    expect(settleInbound).toHaveBeenCalled()
+  })
+
+  it("a chat we may not write to goes to a person before the model is asked", async () => {
+    vi.mocked(replyBlocked).mockResolvedValue("window")
+    expect(await answerChat("chat1", { sleep: noSleep })).toBe("handoff")
+    expect(claudeTurn).not.toHaveBeenCalled()
+    expect(sendReply).not.toHaveBeenCalled()
+  })
+
+  it("a reply that went out but could not be stored is not sent again", async () => {
+    vi.mocked(recordOut).mockRejectedValueOnce(new Error("db"))
+    expect(await answerChat("chat1", { sleep: noSleep })).toBe("answered")
+    expect(releaseInbound).not.toHaveBeenCalled()
+  })
+
   it("a bridge that is down leaves the lines for the sweep, unsettled", async () => {
-    vi.mocked(sendLineText).mockRejectedValue(new Error("down"))
+    vi.mocked(sendReply).mockRejectedValue(new Error("down"))
     expect(await answerChat("chat1", { sleep: noSleep })).toBe("error")
     expect(releaseInbound).toHaveBeenCalled()
     expect(settleInbound).not.toHaveBeenCalled()

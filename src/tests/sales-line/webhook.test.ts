@@ -15,7 +15,10 @@ import {
   recordOut,
 } from "@/lib/sales-line/store"
 import { answerChat } from "@/components/sales-agent/answer"
-import { handleDelivery } from "@/components/sales-agent/inbound"
+import {
+  handleCloudDelivery,
+  handleDelivery,
+} from "@/components/sales-agent/inbound"
 import { POST } from "@/app/api/whatsapp/sales/[token]/route"
 
 vi.mock("@/lib/db", () => ({
@@ -173,7 +176,10 @@ describe("inbound matching", () => {
   it("on a personal line (the default) an unknown number is left alone: no chat, no answer, no card", async () => {
     vi.mocked(findChatByAddress).mockResolvedValue(null)
     await handleDelivery(upsert(), deps)
-    await handleDelivery(upsert({}, { id: "MSG2", remoteJid: "9988776655@lid" }), deps)
+    await handleDelivery(
+      upsert({}, { id: "MSG2", remoteJid: "9988776655@lid" }),
+      deps
+    )
     expect(createInboundChat).not.toHaveBeenCalled()
     expect(recordInbound).not.toHaveBeenCalled()
     expect(answerChat).not.toHaveBeenCalled()
@@ -353,5 +359,44 @@ describe("a person typing on the phone", () => {
     expect(recordOut).toHaveBeenCalledWith(
       expect.objectContaining({ chatId: "chatH", by: "human" })
     )
+  })
+})
+
+describe("a delivery from the official API", () => {
+  const now = new Date("2026-12-21T12:00:00Z")
+  const delivery = (at: Date) => ({
+    messages: [
+      {
+        key: {
+          id: "wamid.9",
+          fromMe: false,
+          remoteJid: "10000000009@s.whatsapp.net",
+        },
+        message: { conversation: "كم السعر؟" },
+        messageTimestamp: String(at.getTime() / 1000),
+      },
+    ],
+    updates: [{ keyId: "wamid.8", status: "delivered" }],
+  })
+
+  it("makes a stranger a lead, dates the message by when it was written, and records receipts", async () => {
+    vi.stubEnv("SALES_LINE_ANSWER_UNKNOWN", "")
+    const wrote = new Date(now.getTime() - 30 * 3_600_000)
+    vi.mocked(findChatByAddress).mockResolvedValue(null)
+    vi.mocked(createInboundChat).mockResolvedValue({ id: "new" } as never)
+    vi.mocked(recordInbound).mockResolvedValue(true)
+    vi.mocked(newestInbound).mockResolvedValue({
+      evolutionId: "wamid.9",
+      createdAt: wrote,
+    } as never)
+    await handleCloudDelivery(delivery(wrote), { now: () => now })
+    expect(createInboundChat).toHaveBeenCalledWith("+10000000009", null)
+    expect(vi.mocked(recordInbound).mock.calls.at(-1)![0]).toMatchObject({
+      chatId: "new",
+      at: wrote,
+    })
+    expect(applyStatus).toHaveBeenCalledWith("wamid.8", "delivered")
+    expect(answerChat).toHaveBeenCalledWith("new", expect.anything())
+    vi.unstubAllEnvs()
   })
 })

@@ -6,7 +6,12 @@ import { randomUUID } from "node:crypto"
 import type { SalesChat } from "@prisma/client"
 
 import { db } from "@/lib/db"
-import { sendLineText } from "@/lib/sales-line/evolution"
+import {
+  agentMayAnswer,
+  replyBlocked,
+  ReplyRefusedError,
+  sendReply,
+} from "@/lib/sales-line/cloud"
 import { postSalesCard } from "@/lib/sales-line/notify"
 import {
   claimInbound,
@@ -61,33 +66,38 @@ const qualifyOf = (chat: SalesChat): Qualify =>
     ? chat.qualify
     : {}) as Qualify
 
-/** Type-like gaps between lines: a person does not post three lines in one breath. */
-const gapMs = (line: string) => Math.min(3500, 700 + line.length * 25)
+/** Type-like pause before the reply: a person does not answer in the same second. */
+const gapMs = (text: string) => Math.min(3500, 700 + text.length * 25)
 
-async function sendAll(
+/**
+ * One reply is ONE message: each message counts against the free monthly replies.
+ * "refused" means the line may not write here at all, so trying again is useless.
+ */
+async function send(
   chat: SalesChat,
-  instance: string,
   lines: string[],
-  sleep: (ms: number) => Promise<void>
-): Promise<boolean> {
-  let sent = 0
-  for (const line of lines) {
-    if (sent > 0) await sleep(gapMs(line))
-    try {
-      const { id } = await sendLineText(instance, chat.phone, line)
-      await recordOut({
-        chatId: chat.id,
-        evolutionId: id,
-        text: line,
-        by: "agent",
-      })
-      sent++
-    } catch (err) {
-      console.error("[sales-line] reply send failed", (err as Error).message)
-      return sent > 0 // some lines went: do not answer the burst twice
-    }
+  sleep: (ms: number) => Promise<void>,
+  opts: { stopConfirm?: boolean } = {}
+): Promise<"sent" | "failed" | "refused"> {
+  const text = lines.join("\n\n")
+  await sleep(gapMs(text))
+  let id: string
+  try {
+    id = (await sendReply(chat, text, opts)).id
+  } catch (err) {
+    console.error("[sales-line] reply send failed", (err as Error).message)
+    return err instanceof ReplyRefusedError ? "refused" : "failed"
   }
-  return true
+  // It went out: a failure to store it must not make the sweep answer twice.
+  await recordOut({
+    chatId: chat.id,
+    evolutionId: id,
+    text,
+    by: "agent",
+  }).catch((err) =>
+    console.error("[sales-line] record", (err as Error).message)
+  )
+  return "sent"
 }
 
 async function handOff(
@@ -110,7 +120,7 @@ async function handOff(
   await postSalesCard(
     `🙋 *Sales line hand-off* — ${reason}${chat.wave ? ` (wave ${chat.wave})` : ""}\n📱 ${chat.phone}\n> ${quote.replace(/\s+/g, " ").slice(0, 400)}\n` +
       `qualify: students=${qualify.studentCount ?? "?"} · system=${qualify.currentSystem ?? "?"} · decider=${qualify.decisionMaker ?? "?"} · score=${qualify.qualifyScore ?? "?"}${qualify.trialRequested ? " · TRIAL REQUESTED" : ""}\n` +
-      `The agent is silent in this chat now. Reply from the phone; give it back from the Machine app (Sales › chats).${link}`
+      `The agent is silent in this chat now. Answer within 24 hours of their last message, after that WhatsApp refuses it. Give the chat back from the Machine app (Sales › chats).${link}`
   )
 }
 
@@ -178,7 +188,7 @@ export async function answerChat(
         data: { optedOut: true, stage: "stopped" },
       })
       if (chat.companyId) await markOptedOut(chat.companyId).catch(() => {})
-      await sendAll(chat, line.instance, [stopConfirmText(lang)], sleep)
+      await send(chat, [stopConfirmText(lang)], sleep, { stopConfirm: true })
       await settleInbound(ids)
       await postSalesCard(
         `🛑 *Sales line opt-out*${chat.wave ? ` (wave ${chat.wave})` : ""} — ${chat.phone}. Marked OPTED_OUT, one confirmation sent, never messaged again.${chat.companyId ? `\n${COMPANY_LINK}${chat.companyId}` : ""}`
@@ -188,13 +198,16 @@ export async function answerChat(
 
     const qualify = qualifyOf(current)
 
+    // The AI is not switched on, or this chat may not be written to: a person
+    // gets the message, and nothing automatic goes out.
+    if (!agentMayAnswer() || (await replyBlocked(chat.id))) {
+      await handOff(current, "unknown", text, qualify)
+      await settleInbound(ids)
+      return "handoff"
+    }
+
     if (verdict.decision === "handoff") {
-      await sendAll(
-        current,
-        line.instance,
-        [handoffHoldText(langOf(text))],
-        sleep
-      )
+      await send(current, [handoffHoldText(langOf(text))], sleep)
       await handOff(current, verdict.reason!, text, qualify)
       await settleInbound(ids)
       return "handoff"
@@ -254,9 +267,14 @@ export async function answerChat(
           : `A short two-minute film about Balqalam: ${film}`
       )
 
-    const delivered = await sendAll(current, line.instance, lines, sleep)
-    if (!delivered) {
-      await releaseInbound(token) // the bridge is down: the sweep tries again
+    const delivered = await send(current, lines, sleep)
+    if (delivered === "refused") {
+      await handOff(current, "unknown", text, qualify)
+      await settleInbound(ids)
+      return "handoff"
+    }
+    if (delivered === "failed") {
+      await releaseInbound(token) // the connection is down: the sweep tries again
       return "error"
     }
 
