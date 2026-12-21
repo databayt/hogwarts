@@ -12,8 +12,8 @@
   },
   "sources": {
     "cadence": "scripts/sales/outreach.md touches 1-4 give the shape (one concrete thing and one ask; asset, offer, last note) on days 0, 4, 10 and 21; its words are the website-studio pitch and are not reused. The days used here follow hogwarts src/lib/funnel/followup.ts, which the send loop runs: afterDays counts from the previous touch (3, 7, 14), so days 0, 3, 10 and 24.",
-    "openerText": "hogwarts scripts/funnel/templates/variants.json: wa-ar@6 (touch 1) and wa-ar-f2@1 (touch 2) verbatim in Arabic. English touch 1 is email-en@2 (it does not claim Sudanese schools); English touch 2 mirrors the Arabic.",
-    "price": "content/media/markets.json and hogwarts src/components/saas-marketing/pricing/rates.ts (D-20261129-pricing-minimum-quarters)",
+    "openerText": "Touch 1 is the founder's own message (hogwarts variants.json wa-ar@7, and email-ar@4 for mail), chosen on 2026-12-21 for every school; the price is filled per country. English mirrors it. Touch 2 is wa-ar-f2@1.",
+    "price": "content/media/markets.json and hogwarts src/components/saas-marketing/pricing/rates.ts (D-20261221-pricing-no-minimum)",
     "handoff": "D-20261212-loops-on-the-clock",
     "objectionData": "hogwarts content/docs-en/contract.mdx, Data row: school owns its data, never sold or shared, breach told within 72 hours, export any time and for 90 days after the contract ends",
     "channels": "No first WhatsApp message to a school: the number was restricted twice. The first message is an email, or a reply to someone who wrote first."
@@ -25,14 +25,11 @@
     "students": "student count the school stated",
     "price": "price.markets.<market>.perStudentYear",
     "currency": "price.markets.<market>.currency in the message language",
-    "minimum": "price.markets.<market>.minimumYear",
-    "students_covered": "price.studentsCovered",
-    "total": "the larger of minimum and students x price",
+    "total": "students x price",
     "instalment": "total x price.instalmentShare"
   },
   "price": {
-    "decision": "D-20261129-pricing-minimum-quarters",
-    "studentsCovered": 250,
+    "decision": "D-20261221-pricing-no-minimum",
     "instalments": 4,
     "instalmentShare": 0.25,
     "trialMonths": 1,
@@ -44,7 +41,6 @@
           "en": "Saudi Arabia"
         },
         "perStudentYear": 24,
-        "minimumYear": 6000,
         "currency": {
           "ar": "ريال سعودي",
           "en": "SAR"
@@ -56,7 +52,6 @@
           "en": "United Arab Emirates"
         },
         "perStudentYear": 24,
-        "minimumYear": 6000,
         "currency": {
           "ar": "درهم إماراتي",
           "en": "AED"
@@ -68,7 +63,6 @@
           "en": "Egypt"
         },
         "perStudentYear": 6.4,
-        "minimumYear": 1600,
         "currency": {
           "ar": "دولار",
           "en": "USD"
@@ -80,7 +74,6 @@
           "en": "Sudan"
         },
         "perStudentYear": 6.4,
-        "minimumYear": 1600,
         "currency": {
           "ar": "دولار",
           "en": "USD"
@@ -92,7 +85,6 @@
           "en": "Rwanda"
         },
         "perStudentYear": 6.4,
-        "minimumYear": 1600,
         "currency": {
           "ar": "دولار",
           "en": "USD"
@@ -197,34 +189,27 @@
         "reply-to-inbound"
       ],
       "ar": [
-        "السلام عليكم ورحمة الله وبركاته",
+        "السلام عليكم ورحمة الله",
+        "مرحبًا {school}،",
         "",
-        "إلى إدارة {school}،",
+        "قابل «بالقلم»: نظام واحد يدير أعمال المدرسة والتعليم معًا.",
         "",
-        "نحن فريق «بالقلم»، منصة لإدارة المدارس: الحضور والرسوم والنتائج والتواصل مع أولياء الأمور في مكان واحد.",
+        "{price} {currency} للطالب في السنة. الشهر الأول مجاني.",
         "",
-        "فيديو من دقيقتين يشرح الفكرة:",
-        "{video}",
-        "",
-        "الشهر الأول مجاني وبلا التزام، ونجهّز لكم نسخة باسم مدرستكم.",
-        "",
-        "هل نجهّزها لكم؟",
-        "",
-        "فريق «بالقلم»"
+        "فيديو من دقيقتين: {video}",
+        "البروشور: https://cdn.databayt.org/balqalam/brochure",
+        "المنصة: https://balqalam.com"
       ],
       "en": [
-        "Hello,",
+        "Hello {school},",
         "",
-        "I am writing about {school}.",
+        "Meet Balqalam: one system that runs the school's work and its teaching together.",
         "",
-        "We are the Databayt team. We built Balqalam, a school management platform: attendance, admissions and enrolment, fees and invoices, and parent communication, all in one place.",
+        "{price} {currency} per student a year. The first month is free.",
         "",
-        "A two-minute film explains the idea:",
-        "{video}",
-        "",
-        "We offer a full one-month free trial, with no commitment, set up under your school's name.",
-        "",
-        "Shall we prepare it for you?"
+        "Two-minute film: {video}",
+        "Brochure: https://cdn.databayt.org/balqalam/brochure",
+        "Website: https://balqalam.com"
       ],
       "inbound": {
         "when": "Someone from the school wrote to us first, on any channel. This is the only way a first WhatsApp message is sent.",
@@ -254,7 +239,7 @@
       },
       "emailSubject": {
         "ar": "«بالقلم» لإدارة المدارس: فيديو من دقيقتين وشهر مجاني",
-        "en": "Balqalam school management: a free 1-month trial for {school}"
+        "en": "Balqalam school management: a two-minute film and a free month"
       },
       "exit": "Any reply stops the clock and moves to reply. Four touches with no reply: DORMANT 7 days after the fourth, then eligible again after 90 days.",
       "branches": [
@@ -667,14 +652,14 @@
       "gate": "DEMO",
       "before": "Needs the student count and the market. If either is missing, ask for it first and quote nothing.",
       "ar": [
-        "الشهر الأول مجاني. بعده السعر {price} {currency} للطالب في السنة، بحد أدنى {minimum} {currency} سنوياً يشمل حتى {students_covered} طالباً.",
+        "الشهر الأول مجاني. بعده السعر {price} {currency} للطالب في السنة، من الطالب الأول وبلا حد أدنى.",
         "",
         "لعدد {students} طالباً يكون الإجمالي {total} {currency} في السنة، على أربعة أقساط متساوية، كل قسط {instalment} {currency}، يُستحق في آخر يوم من أربعة أشهر متتالية تبدأ بشهر بدء الفوترة.",
         "",
         "هل هذا واضح، أم لديكم سؤال؟"
       ],
       "en": [
-        "The first month is free. After it the price is {price} {currency} per student a year, with a yearly minimum of {minimum} {currency} that covers up to {students_covered} students.",
+        "The first month is free. After it the price is {price} {currency} per student a year, from the first student, with no minimum.",
         "",
         "For {students} students the total is {total} {currency} a year, in four equal instalments of {instalment} {currency}, each due on the last day of four consecutive months, starting with the month billing starts.",
         "",
@@ -695,7 +680,7 @@
           "to": "qualify"
         },
         {
-          "when": "A different price, minimum or schedule, a discount, a written quotation, tax or payment method questions, more than 1000 students",
+          "when": "A different price or schedule, a discount, a written quotation, tax or payment method questions, more than 1000 students",
           "to": "handoff"
         }
       ],
@@ -726,7 +711,7 @@
         "then": "dormant"
       },
       "handoff": [
-        "Any request for a different price, minimum or schedule.",
+        "Any request for a different price or schedule.",
         "More than 1000 students.",
         "A written quotation or proposal is asked for.",
         "A question about tax or the payment method."

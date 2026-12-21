@@ -8,8 +8,6 @@ import {
   FREE_STUDENTS,
   INSTALMENT_COUNT,
   INSTALMENT_SHARE,
-  MIN_ANNUAL_SAR,
-  MINIMUM_STUDENTS,
   quote,
   TRIAL_MONTHS,
   type Rates,
@@ -18,16 +16,12 @@ import {
 const rates: Rates = { SAR: 1, USD: 0.266667, SDG: 136, EGP: 14 }
 
 describe("per-student pricing", () => {
-  it("is 24 SAR per student above a 6,000 SAR minimum — no free allowance", () => {
+  it("is 24 SAR per student from the first one, with no minimum and no free allowance", () => {
     expect(FREE_STUDENTS).toBe(0)
-    expect(MIN_ANNUAL_SAR).toBe(6000)
-    expect(MINIMUM_STUDENTS).toBe(250)
     expect(annualPriceSAR(0)).toBe(0)
-    expect(annualPriceSAR(1)).toBe(6000)
-    expect(annualPriceSAR(48)).toBe(6000)
-    expect(annualPriceSAR(100)).toBe(6000)
+    expect(annualPriceSAR(1)).toBe(24)
+    expect(annualPriceSAR(48)).toBe(1152)
     expect(annualPriceSAR(250)).toBe(6000) // the 2026-10-09 anchor
-    expect(annualPriceSAR(251)).toBe(6024)
     expect(annualPriceSAR(300)).toBe(7200)
     expect(annualPriceSAR(1000)).toBe(24000)
     expect(billableStudents(50)).toBe(50)
@@ -37,22 +31,17 @@ describe("per-student pricing", () => {
     expect(TRIAL_MONTHS).toBe(1)
   })
 
-  it("quotes Al-Ibda (48 students) at the 6,000 SAR minimum, 4 × 1,500", () => {
+  it("quotes a school of 48 at 1,152 SAR, 4 × 288", () => {
     const q = quote(48, "SAR", rates)
-    expect(annualPriceSAR(48)).toBe(6000)
-    expect(q.annual).toBe(6000)
-    expect(q.instalment).toBe(1500)
-    expect(q.minimumApplies).toBe(true)
-    const usd = quote(48, "USD", rates)
-    expect(usd.annual).toBeCloseTo(1600, 1)
-    expect(usd.instalment).toBeCloseTo(400, 1)
+    expect(q.annual).toBe(1152)
+    expect(q.instalment).toBe(288)
+    expect(q.perStudentYear).toBe(24)
+    expect(quote(48, "USD", rates).annual).toBeCloseTo(307.2, 1)
   })
 
-  it("moves by exactly one rate per student above the minimum — no bands", () => {
-    for (const n of [250, 251, 499, 500, 999, 1000, 4321]) {
-      expect(annualPriceSAR(n + 1) - annualPriceSAR(n)).toBe(n < 250 ? 0 : 24)
-    }
-    expect(annualPriceSAR(250) - annualPriceSAR(249)).toBe(0)
+  it("moves by exactly one rate per student — no bands", () => {
+    for (const n of [0, 1, 249, 250, 499, 999, 1000, 4321])
+      expect(annualPriceSAR(n + 1) - annualPriceSAR(n)).toBe(24)
   })
 
   it("splits the year into 4 equal instalments of 25%", () => {
@@ -64,7 +53,6 @@ describe("per-student pricing", () => {
     expect(INSTALMENT_COUNT * q.instalment).toBe(q.annual)
     expect(q.monthly).toBe(600)
     expect(q.perStudentYear).toBe(24)
-    expect(q.minimumApplies).toBe(false)
   })
 
   it("converts every amount at the given rate", () => {

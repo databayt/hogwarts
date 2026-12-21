@@ -3,9 +3,8 @@
 // Copyright (c) 2025-present databayt
 // Licensed under SSPL-1.0 -- see LICENSE for details
 
-// Per-student price calculator. Every student weighs the same (rates.ts) above
-// the 6,000 SAR minimum (which covers 250 students), so the slider steps by
-// one and the bill, the per-student cost and the 4 × 25% instalment plan all
+// Per-student price calculator. Every student weighs the same (rates.ts), with
+// no minimum, so the slider steps by one and the bill, the per-student cost and the 4 × 25% instalment plan all
 // recompute live in the chosen currency.
 import { useState } from "react"
 import Link from "next/link"
@@ -22,7 +21,6 @@ import {
   ENTERPRISE_STUDENTS,
   formatMoney,
   INSTALMENT_COUNT,
-  MINIMUM_STUDENTS,
   quote,
 } from "./rates"
 
@@ -136,22 +134,10 @@ export function Calculator({
                   {money(q.annual)}
                 </p>
                 <p className="muted mt-1 text-sm tabular-nums">
-                  {q.minimumApplies
-                    ? fill(
-                        t?.minimumNote ||
-                          "Minimum annual charge — covers up to {students} students",
-                        { students: String(MINIMUM_STUDENTS) }
-                      )
-                    : fill(
-                        t?.breakdownAbove ||
-                          "{minimum} for the first {included} students + {extra} students × {rate}",
-                        {
-                          minimum: money(q.minimum),
-                          included: String(MINIMUM_STUDENTS),
-                          extra: String(q.students - MINIMUM_STUDENTS),
-                          rate: money(q.ratePerStudentYear),
-                        }
-                      )}
+                  {fill(t?.breakdown || "{students} students × {rate}", {
+                    students: q.students.toLocaleString("en-US"),
+                    rate: money(q.ratePerStudentYear),
+                  })}
                 </p>
               </div>
 

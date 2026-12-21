@@ -153,8 +153,10 @@ describe("a text written for one market stays there", () => {
       for (const lang of ["ar", "en"] as const) for (const t of pick(rail, lang)) expect([undefined, rail]).toContain(t.market)
   })
   it("reads the country from the queue row's segment, and uses that country's own text", () => {
-    for (const rail of ["sd", "gulf", "eg"])
+    for (const rail of ["gulf", "eg"])
       for (const t of pick(marketOf(`${rail}-C`), "ar")) expect(t.market).toBe(rail)
+    // Sudan has no text of its own: the general one is written for it.
+    expect(pick(marketOf("sd-C"), "ar").every((t) => !t.market)).toBe(true)
     expect(pick(marketOf("other-C"), "en").every((t) => !t.market)).toBe(true)
   })
   it("names no Sudan in a Gulf or Egypt text, and prices each in its own currency", () => {
@@ -165,10 +167,13 @@ describe("a text written for one market stays there", () => {
       if (t.market === "gulf") expect(all).not.toMatch(/دولار|\$/)
     }
   })
-  it("keeps the new texts short, with one link at most and a way to stop", () => {
+  it("opens with the founder's message everywhere: price per student, no minimum, a way to stop", () => {
+    const live = texts.find((x) => x.id === "email-ar@4")!
+    const gulf = texts.find((x) => x.id === "email-ar-gulf@1")!
+    expect(gulf.body).toEqual(live.body)
     for (const t of texts.filter((x) => x.createdAt === "2026-12-21")) {
       expect(t.body.join(" ").split(/\s+/).length).toBeLessThanOrEqual(90)
-      expect(t.body.join("\n").match(/\{video\}|\{deck\}|https?:/g)?.length ?? 0).toBeLessThanOrEqual(1)
+      expect(t.body.join("\n")).not.toMatch(/6,000|1,600|minimum|حد أدنى/)
       expect(t.body.at(-1)).toMatch(/stop|إيقاف/)
     }
   })

@@ -341,8 +341,8 @@ export const brochure: { en: Brochure; ar: Brochure } = {
           body: "free for every new school, before the first payment",
         },
         {
-          big: "6,000 SAR",
-          body: "minimum a year, covering up to 250 students",
+          big: "No minimum",
+          body: "you pay for the students you have, from the first one",
         },
         {
           big: "4 × 25%",
@@ -619,7 +619,7 @@ export const brochure: { en: Brochure; ar: Brochure } = {
       unit: "لكل طالب في السنة",
       facts: [
         { big: "شهر مجاني", body: "لكل مدرسة جديدة، قبل الدفعة الأولى" },
-        { big: "6,000 ريال", body: "حد أدنى في السنة، يغطي حتى 250 طالبًا" },
+        { big: "بلا حد أدنى", body: "تدفع عن عدد طلابك فقط، من الطالب الأول" },
         { big: "4 أقساط", body: "كل قسط 25%، في نهاية أربعة أشهر متتالية" },
       ],
       stepsTitle: "كيف نبدأ",

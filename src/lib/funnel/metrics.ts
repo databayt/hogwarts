@@ -54,8 +54,9 @@ export const STEP_PRIORS: Record<Exclude<StageId, "reached">, number> = {
 }
 export const FIT_MIN_REACHED = 30
 const SHRINK = 5 // pseudo-observations the prior is worth when fitting
-export const MIN_PRICE_SAR = 6000
 export const PRICE_PER_STUDENT_SAR = 24
+/** A guess, used only to value a school whose size nobody recorded. Not a price. */
+export const ASSUMED_STUDENTS = 250
 export const STALL_DAYS = 3
 
 export const LEVERS: Record<
@@ -208,10 +209,8 @@ export function levelOf(s: SchoolRecord): number {
 }
 
 export function priceSAR(students: number | null): number {
-  return Math.max(
-    MIN_PRICE_SAR,
-    students && students > 0 ? students * PRICE_PER_STUDENT_SAR : 0
-  )
+  const n = students && students > 0 ? students : ASSUMED_STUDENTS
+  return n * PRICE_PER_STUDENT_SAR
 }
 
 const median = (xs: number[]) => {

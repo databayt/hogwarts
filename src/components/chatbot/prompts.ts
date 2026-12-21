@@ -9,8 +9,6 @@ import {
   ENTERPRISE_STUDENTS,
   FALLBACK_RATES,
   formatMoney,
-  MIN_ANNUAL_SAR,
-  MINIMUM_STUDENTS,
   quote,
   TRIAL_MONTHS,
   type Rates,
@@ -117,7 +115,6 @@ function formatPricing(locale: string, rates: Rates): string {
   const isAr = locale === "ar"
   const sar = (n: number) => formatMoney(n, "SAR", locale)
   const rate = quote(0, "SAR", rates).ratePerStudentYear
-  const minimum = sar(MIN_ANNUAL_SAR)
   const converted = (["USD", "SDG", "EGP"] as const)
     .map((c) => formatMoney(quote(0, c, rates).ratePerStudentYear, c, locale))
     .join(isAr ? "، " : ", ")
@@ -134,16 +131,16 @@ function formatPricing(locale: string, rates: Rates): string {
     ? [
         `- كل مدرسة جديدة تبدأ بشهر مجاني كامل (${TRIAL_MONTHS === 1 ? "شهر واحد" : `${TRIAL_MONTHS} أشهر`}) — بدون رسوم وبدون التزام.`,
         `- بعده كل طالب بـ${sar(rate)} في السنة (≈ ${sar(rate / 12)} شهريًا) — بسعر اليوم: ${converted}. لا توجد باقة مجانية دائمة.`,
-        `- حد أدنى سنوي: ${minimum} يغطي حتى ${MINIMUM_STUDENTS} طالبًا. المدرسة الأصغر (مثلًا 48 طالبًا) تدفع ${minimum} في السنة، وكل طالب فوق ${MINIMUM_STUDENTS} يضيف ${sar(rate)} في السنة.`,
-        `- المعادلة: السعر السنوي = الأكبر بين ${minimum} وعدد الطلاب × ${sar(rate)}. أمثلة: ${examples}.`,
+        `- لا يوجد حد أدنى للرسوم: السعر لكل طالب من الطالب الأول.`,
+        `- المعادلة: السعر السنوي = عدد الطلاب × ${sar(rate)}. أمثلة: ${examples}.`,
         `- الدفع: 4 أقساط متساوية بنسبة 25% لكل قسط: في 4 أشهر متتالية، يستحق كل قسط في آخر يوم من الشهر: الأول في نهاية الشهر الذي تبدأ فيه الفوترة (الشهر الذي ينتهي فيه الشهر المجاني، أو الشهر الذي يبدأ فيه العقد إن لم تكن هناك تجربة)، ثم في نهاية كل شهر من الأشهر الثلاثة التالية (العقد يمتد حتى نهاية العام الدراسي). مدارس السعودية تدفع بالريال بتحويل بنكي، ومدارس السودان تدفع سعر الريال بالجنيه السوداني بسعر البنك يوم الدفع عبر بنكك. لا ضريبة مضافة. الاستضافة والدعم (واتساب وبريد) والتحديثات مشمولة. الحصص المباشرة مشمولة ضمن استخدام عادل (100 ساعة شهريًا لمدرسة حتى 250 طالبًا، 200 حتى 500، 400 فوق ذلك).`,
         `- المؤسسات (أكثر من ${ENTERPRISE_STUDENTS.toLocaleString("en-US")} طالب): السعر نفسه لكل طالب، مع عقد مخصص ومدير حساب.`,
       ].join("\n")
     : [
         `- Every new school starts with a free first month (${TRIAL_MONTHS === 1 ? "one month" : `${TRIAL_MONTHS} months`}) — no fees, no commitment.`,
         `- After it, every student is ${sar(rate)} a year (≈ ${sar(rate / 12)} a month) — at today's rates: ${converted}. There is no permanent free plan.`,
-        `- Minimum annual charge: ${minimum}, covering up to ${MINIMUM_STUDENTS} students. A smaller school (say 48 students) still pays ${minimum} a year; each student above ${MINIMUM_STUDENTS} adds ${sar(rate)} a year.`,
-        `- Formula: annual price = the larger of ${minimum} and students × ${sar(rate)}. Examples: ${examples}.`,
+        `- There is no minimum charge: the price is per student, from the first student.`,
+        `- Formula: annual price = students × ${sar(rate)}. Examples: ${examples}.`,
         `- Payment: 4 equal instalments of 25% each: in 4 consecutive months, each due on the last day of the month: the first at the end of the month billing starts (the month the free month ends, or the month the contract starts if there is no trial), then the end of each of the next three months (the contract runs to the end of the school year). Schools in Saudi Arabia pay in riyals by bank transfer; schools in Sudan pay the riyal price in Sudanese pounds at the bank rate on the day, by Bankak. No VAT is added. Hosting, support (WhatsApp and email) and updates are included. Live classes are included up to fair use (100 hours a month for a school of up to 250 students, 200 up to 500, 400 above).`,
         `- Enterprise (over ${ENTERPRISE_STUDENTS.toLocaleString("en-US")} students): the same per-student rate, with a dedicated contract and account manager.`,
       ].join("\n")

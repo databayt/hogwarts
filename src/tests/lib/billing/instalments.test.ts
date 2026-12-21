@@ -11,7 +11,6 @@ import {
 } from "@/lib/billing/instalments"
 import {
   annualPriceSAR,
-  MIN_ANNUAL_SAR,
 } from "@/components/saas-marketing/pricing/rates"
 
 const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`)
@@ -23,9 +22,10 @@ describe("contractYearlyTotal", () => {
     expect(contractYearlyTotal(300, "SAR")).toBe(7200 * 100)
   })
 
-  it("never falls under the minimum", () => {
-    expect(contractYearlyTotal(40, "SAR")).toBe(MIN_ANNUAL_SAR * 100)
-    expect(contractYearlyTotal(250, "SAR")).toBe(MIN_ANNUAL_SAR * 100)
+  it("has no minimum: a school of one pays for one", () => {
+    expect(contractYearlyTotal(1, "SAR")).toBe(24 * 100)
+    expect(contractYearlyTotal(48, "SAR")).toBe(1152 * 100)
+    expect(contractYearlyTotal(250, "SAR")).toBe(6000 * 100)
   })
 
   it("prices SDG at the parallel-market rate, not the official one", () => {

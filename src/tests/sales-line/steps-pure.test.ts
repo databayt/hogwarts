@@ -3,8 +3,6 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  MIN_ANNUAL_SAR,
-  MINIMUM_STUDENTS,
   RATE_SAR_PER_STUDENT_YEAR,
 } from "@/components/saas-marketing/pricing/rates"
 import { stablePrompt, volatilePrompt } from "@/components/sales-agent/prompt"
@@ -313,8 +311,8 @@ describe("the prompt carries the approved offer, and only that", () => {
 
   it("quotes rates.ts", () => {
     expect(p).toContain(`${RATE_SAR_PER_STUDENT_YEAR} SAR per student`)
-    expect(p).toContain(`${MIN_ANNUAL_SAR.toLocaleString("en-US")} SAR`)
-    expect(p).toContain(`${MINIMUM_STUDENTS} students`)
+    expect(p).toContain("There is no minimum charge")
+    expect(p).not.toContain("6,000")
     expect(p).toMatch(/4 equal instalments/)
     expect(p).toMatch(/first 1 month/)
   })

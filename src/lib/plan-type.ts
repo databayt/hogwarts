@@ -3,7 +3,7 @@
 
 /**
  * School plan ids follow the public pricing (`saas-marketing/pricing/config.ts`):
- * free (the free first month), pro (24 SAR / student / year, 6,000 SAR minimum covering 250),
+ * free (the free first month), pro (24 SAR / student / year, no minimum),
  * enterprise (1,000+). Rows written before the 2026-10 pricing carry the old
  * ids — `basic`, `premium`, plus the even older `starter`/`trial` — so every
  * reader goes through `normalizePlanType` and never crashes on a legacy value.

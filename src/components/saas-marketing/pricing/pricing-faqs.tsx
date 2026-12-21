@@ -12,7 +12,7 @@ const defaultFaqs = [
   {
     question: "How is the price calculated?",
     answer:
-      "Every student weighs the same: 24 SAR (about $6.40) a year, with a minimum of 6,000 SAR a year that covers up to 250 students. A school of 48 pays 6,000 SAR; a school of 300 pays 7,200 SAR (6,000 plus 50 × 24).",
+      "Every student weighs the same: 24 SAR (about $6.40) a year, from the first student. There is no minimum: 48 students pay 1,152 SAR a year and 300 pay 7,200 SAR, with no bands or jumps.",
   },
   {
     question: 'What counts as a "student"?',

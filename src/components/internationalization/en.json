@@ -791,7 +791,7 @@
           "title": "Pro",
           "description": "For growing schools ready to scale",
           "benefits": [
-            "Every student, 24 SAR a year (6,000 SAR minimum)",
+            "Every student, 24 SAR a year, no minimum",
             "Unlimited teachers",
             "Custom branding",
             "Parent push notifications",
@@ -884,7 +884,7 @@
           "whiteLabel": "Yes, white-label"
         },
         "tooltips": {
-          "students": "Every new school gets one free month. After it, every student is 24 SAR a year (6,000 SAR yearly minimum, covering 250 students), on every plan.",
+          "students": "Every new school gets one free month. After it, every student is 24 SAR a year, with no minimum, on every plan.",
           "apiAccess": "Pro and the free month are rate-limited; Ultra is unlimited.",
           "sso": "Single sign-on via SAML or OAuth — Enterprise only.",
           "sla": "Enterprise includes a contractual 99.9% uptime guarantee."
@@ -896,7 +896,7 @@
         "questions": [
           {
             "question": "How is the price calculated?",
-            "answer": "Every student weighs the same: 24 SAR (about $6.40) a year, with a minimum of 6,000 SAR a year that covers up to 250 students. A school of 250 or fewer (say 48 students) pays 6,000 SAR a year; above 250, each student adds exactly 24 SAR (300 students pay 7,200 SAR), with no bands or jumps."
+            "answer": "Every student weighs the same: 24 SAR (about $6.40) a year, from the first student. There is no minimum: 48 students pay 1,152 SAR a year and 300 pay 7,200 SAR, with no bands or jumps."
           },
           {
             "question": "What counts as a \"student\"?",
@@ -927,7 +927,7 @@
       },
       "calculator": {
         "title": "Calculate your price",
-        "subtitle": "Every student weighs the same — {rate} a year, with a 6,000 SAR yearly minimum. Your first month is free.",
+        "subtitle": "Every student weighs the same — {rate} a year, with no minimum. Your first month is free.",
         "studentCountLabel": "Students",
         "resultFree": "Add your students to see the price",
         "talkToSales": "Talk to Sales",
@@ -939,8 +939,7 @@
         "scheduleTitle": "Payment plan",
         "instalmentFirst": "Instalment {n} of 4, when billing starts (25%)",
         "instalment": "Instalment {n} of 4 (25%)",
-        "minimumNote": "Minimum annual charge — covers up to {students} students",
-        "breakdownAbove": "{minimum} for the first {included} students + {extra} students × {rate}",
+        "breakdown": "{students} students × {rate}",
         "enterpriseNote": "Over 1,000 students: the same rate, with a dedicated contract and account manager.",
         "vatNote": "All-in: hosting, support and updates included, with no VAT added.",
         "ratesNote": "Converted from SAR at the exchange rate of {date}.",

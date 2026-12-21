@@ -90,7 +90,7 @@ describe("probabilities", () => {
 
 describe("computeMetrics", () => {
   const asOf = "2026-12-10T00:00:00Z"
-  it("counts cumulatively, prices at the 6,000 minimum, flags stalls", () => {
+  it("counts cumulatively, prices the pipeline, flags stalls", () => {
     const m = computeMetrics({
       asOf,
       variants: [{ id: "email-ar@2", lane: "email", active: true }],
@@ -111,9 +111,10 @@ describe("computeMetrics", () => {
     expect(m.stall.every((s) => s.daysSinceTouch >= 3)).toBe(true)
     expect(m.variants[0]).toMatchObject({ sent: 3, replied: 1 })
   })
-  it("prices small and unknown schools at the yearly minimum", () => {
+  it("prices each student at 24 with no minimum; an unknown school counts as 250", () => {
     expect(priceSAR(null)).toBe(6000)
-    expect(priceSAR(100)).toBe(6000)
+    expect(priceSAR(1)).toBe(24)
+    expect(priceSAR(100)).toBe(2400)
     expect(priceSAR(500)).toBe(12000)
   })
 })

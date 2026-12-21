@@ -14,7 +14,7 @@
  * A rate is measured once MIN_N schools entered the step; until then only the
  * expected one (STEP_PRIORS, an assumption) exists, and the screen says so.
  */
-import { conv, MIN_PRICE_SAR, STEP_PRIORS, type Conv } from "./metrics"
+import { conv, priceSAR, STEP_PRIORS, type Conv } from "./metrics"
 
 export const MIN_N = 10
 
@@ -123,7 +123,7 @@ export function salesLine(input: LineInput) {
       perPaying,
       reachable,
       expectedPaying: Math.round(expectedPaying * 10) / 10,
-      expectedSAR: Math.round((expectedPaying * MIN_PRICE_SAR) / 100) * 100,
+      expectedSAR: Math.round((expectedPaying * priceSAR(null)) / 100) * 100,
       assumed: !rates.talking || !rates.trial || !rates.paying,
     },
   }

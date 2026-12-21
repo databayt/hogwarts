@@ -1,13 +1,13 @@
 ---
 title: Pricing
-description: Balqalam costs 24 SAR per student a year, all-in, with a 6,000 SAR yearly minimum (up to 250 students) and the first month free.
+description: Balqalam costs 24 SAR per student a year, all-in, from the very first student, with no minimum charge and the first month free.
 ---
 
-**24 SAR per student a year, the same for every student at every size, with a minimum of 6,000 SAR a year that covers up to 250 students. Software, hosting, support and updates are all in. The first month is free.**
+**24 SAR per student a year, the same for every student at every size, from the very first student. There is no minimum charge. Software, hosting, support and updates are all in. The first month is free.**
 
 <Mermaid
   chart={`flowchart LR
-    A["Count the students"] --> B["× 24 SAR a year<br/>(minimum 6,000 SAR)"]
+    A["Count the students"] --> B["× 24 SAR a year<br/>(no minimum)"]
     B --> C["Free first month"]
     C --> D["25% when it ends"]
     D --> E["3 × 25% more, one at the end<br/>of each of the next three months"]`}
@@ -15,7 +15,7 @@ description: Balqalam costs 24 SAR per student a year, all-in, with a 6,000 SAR 
 
 ## Why it pays
 
-One public price makes every quote fast and every deal comparable. Above the 6,000 SAR minimum the price grows one student at a time at one rate, so a bigger school pays more and no school hits a cliff when it grows. The price is set against the full cost of the company, not only the servers: a price that covers hosting alone never pays the people who build it.
+One public price makes every quote fast and every deal comparable. Every student counts from the first, at one rate, so a bigger school pays more and no school hits a cliff when it grows. The price is set against the full cost of the company, not only the servers: a price that covers hosting alone never pays the people who build it.
 
 ## How we reached the price
 
@@ -31,14 +31,15 @@ The price came out of a team chat, a market comparison and three changes of mind
 | 15 Nov | Ali: go back to the agreed 6,000 SAR, and quote in riyals. |
 | 17 Nov | Abdout keeps the agreed 6,000 SAR for 250 students as the anchor and charges it per student: 6,000 ÷ 250 = 24 SAR, the same for every student. The rationale's flat bands charged a 100-student school 60 SAR a student and jumped at 250, 500 and 1,000; one rate removes every jump. |
 | 29 Nov | The founder sets a minimum annual charge of 6,000 SAR, which covers up to 250 students: a smaller school still pays 6,000 SAR, and each student above 250 adds 24 SAR. Payment becomes 4 equal instalments of 25%, replacing the earlier 50%-then-instalments plan. |
+| 21 Dec | The founder removes the minimum. The price is 24 SAR per student a year from the very first student: 1 student pays 24 SAR, 48 students pay 1,152 SAR, 250 students pay 6,000 SAR. It replaces the 29 Nov decision. The free first month and the 4 equal instalments of 25% stay. |
 
 ## What the market charges
 
-6,000 SAR for 250 students sits in the middle of the market, level with Classe365, and not at the bottom. Figures come from third-party directories and vendor blogs, converted at 3.75 SAR to the dollar.
+At 250 students the price is 6,000 SAR, which sits in the middle of the market, level with Classe365, and not at the bottom. Figures come from third-party directories and vendor blogs, converted at 3.75 SAR to the dollar.
 
 | Benchmark | Listed price | Per student a year (SAR) |
 | --------- | ------------ | ------------------------ |
-| Balqalam | 6,000 SAR, 250 students | 24 |
+| Balqalam | 24 SAR per student (6,000 SAR for 250 students) | 24 |
 | Classe365 | $1,620 a year, 101–250 students | 24–60 |
 | Classera (Riyadh) | $900–$1,800 a year, flat | Not published |
 | India (Fedena, Teachmint, Entab) | ₹50–₹600 per student a year | about 2–27 |
@@ -48,20 +49,21 @@ Our first proposal, $500 per 250 students, was about a third of Classe365's pric
 
 ## The price
 
-**24 SAR per student a year, for every student, at every size, with a minimum of 6,000 SAR a year.** The minimum covers up to 250 students: a school with fewer than 250 students still pays 6,000 SAR, and each student above 250 adds 24 SAR a year. There are no tiers and no ranges. Above 1,000 students the rate is the same, with its own contract.
+**24 SAR per student a year, for every student, at every size, from the very first student.** There is no minimum charge: 1 student pays 24 SAR and 250 students pay 6,000 SAR. There are no tiers and no ranges. Above 1,000 students the rate is the same, with its own contract.
 
 | Students | A year | 4 × 25% |
 | -------- | ------ | ------- |
-| 48 | 6,000 SAR (minimum) | 1,500 |
-| 100 | 6,000 SAR (minimum) | 1,500 |
+| 1 | 24 SAR | 6 |
+| 48 | 1,152 SAR | 288 |
+| 100 | 2,400 SAR | 600 |
 | 250 | 6,000 SAR | 1,500 |
 | 300 | 7,200 SAR | 1,800 |
 | 500 | 12,000 SAR | 3,000 |
 | 1,000 | 24,000 SAR | 6,000 |
 
-- Al-Ibda, our first school, has 48 students, so it pays the 6,000 SAR minimum a year: 4 × 1,500 SAR, due 30 November 2026, 31 December, 31 January and 28 February 2027. Its contract starts 1 November 2026 and runs to the end of the school year (30 June 2027). It already used its free period.
+- Example: a school of 48 students pays 48 × 24 = 1,152 SAR a year, in 4 instalments of 288 SAR.
 - No free plan and no free allowance at any size. Only the first month is free.
-- The year price is the larger of 6,000 SAR and 24 SAR × students, paid in four equal instalments. Above the minimum, each instalment counts the students enrolled on its due date.
+- The year price is students × 24 SAR, paid in four equal instalments. Each instalment counts the students enrolled on its due date.
 - No setup fee.
 
 ## How a school pays
@@ -107,21 +109,21 @@ One platform serves every school, so its cost is shared.
 
 These are estimates from usage. The Cloudflare invoice on 24 November and Hetzner's in early December show the real amounts. Not counted here: the $100 a month Claude plan, which serves the whole company.
 
-A 250-student school pays 6,000 SAR, which is $1,600 a year or about $133 a month. Shared by ten schools, the platform costs about $7 a school: a small share of the fee. The rationale's own estimate was 2.4% to 3.5% of the fee without video. A typical software company keeps about 75–80% gross margin, and this leaves room above that.
+A 250-student school pays 6,000 SAR, which is $1,600 a year or about $133 a month. A 48-student school pays 1,152 SAR, which is about $307 a year or about $26 a month. Shared by ten schools, the platform costs about $7 a school a month: about 5% of a 250-student school's fee and about 27% of a 48-student school's. The rationale's own estimate was 2.4% to 3.5% of the fee without video, for a 250-student school. A typical software company keeps about 75–80% gross margin: a 250-student school leaves room above that, and a small school leaves less.
 
 Video is the main risk. Unlimited video on AWS S3 could eat 19% to 64% of a 250-student school's fee, because every hour watched is billed by the gigabyte. That is why live classes have a fair-use allowance and extra hours are quoted. Moving video to a store with no download fees is the other lever.
 
 ## Break-even, in schools
 
-A school of 250 students (the minimum) brings about $133 a month, and each student above 250 about $0.53 (24 SAR ÷ 12). **Students needed = monthly cost ÷ $0.53.**
+Each student brings about $0.53 a month (24 SAR ÷ 3.75 ÷ 12). A school of 250 students brings about $133 a month, and a school of 48 students about $26. **Students needed = monthly cost ÷ $0.53.**
 
-| What is covered | Per month | Students | Schools of 250 |
-| --------------- | --------- | -------- | -------------- |
-| The platform | about $70 | about 130 | about 0.5 |
-| The platform and Claude | about $170 | about 320 | about 1.3 |
-| The full cost, with the team paid | about $2,700–4,000 | about 5,000–7,500 | about 20–30 |
+| What is covered | Per month | Students | Schools of 250 | Schools of 48 |
+| --------------- | --------- | -------- | -------------- | ------------- |
+| The platform | about $70 | about 130 | about 0.5 | about 2.7 |
+| The platform and Claude | about $170 | about 320 | about 1.3 | about 6.7 |
+| The full cost, with the team paid | about $2,700–4,000 | about 5,000–7,500 | about 20–30 | about 105–155 |
 
-The last row is the real target. It uses the team estimate from the 4 October discussion. Al-Ibda pays the 6,000 SAR minimum, about $133 a month, so one school of its size already covers the platform. Paul Graham's test, Default Alive, asks whether growth at this rate reaches profit before the money runs out. Counting break-even in students, and so in schools, tells us that.
+The last row is the real target. It uses the team estimate from the 4 October discussion. A school of 48 students brings about $26 a month, so about three such schools cover the platform, and one school of 250 students covers it alone. Paul Graham's test, Default Alive, asks whether growth at this rate reaches profit before the money runs out. Counting break-even in students, and so in schools, tells us that.
 
 ## The science behind it
 
@@ -141,7 +143,7 @@ Each idea below is tied to one choice we made.
 ## How to quote
 
 1. Ask how many students the school has.
-2. Multiply by 24 SAR: students × 24 SAR a year. If that is under 6,000 SAR, the price is the 6,000 SAR minimum (it covers up to 250 students).
+2. Multiply by 24 SAR: students × 24 SAR a year. That is the price, from the first student (1 student is 24 SAR).
 3. Send the year price and the payment plan (4 equal instalments of 25%) in one message. Quote in riyals.
 
 ## When this happens
@@ -150,7 +152,7 @@ Each idea below is tied to one choice we made.
 - **"Can you give us a discount?"** → "Our price is the same for every school. The first month is free, so you can judge it first." An offer is only a stated percentage off the full price for a set time, proposed by sales and approved by the CEO office.
 - **The school has more than 1,000 students** → the same 24 SAR rate, with its own contract. Send the deal to the CEO office.
 - **A school outside Saudi Arabia and Sudan asks** → quote the riyal price and send the deal to the CEO office for how it pays.
-- **Enrolment changes** → the annual price is always the larger of 6,000 SAR and 24 SAR × students. Send any mid-year change to the CEO office.
+- **Enrolment changes** → the price follows the students: students × 24 SAR a year, and each instalment counts the students enrolled on its due date. Send any mid-year change to the CEO office.
 
 ## What you do
 
@@ -158,7 +160,7 @@ Each idea below is tied to one choice we made.
 - **Needs the CEO office's yes:** any offer or exception.
 - **Abdout:** update the cost table each month from the invoices.
 
-Reviewed 17 November 2026.
+Reviewed 21 December 2026.
 
 ## References
 

@@ -11,8 +11,6 @@ import {
   FALLBACK_RATES,
   INSTALMENT_COUNT,
   INSTALMENT_SHARE,
-  MIN_ANNUAL_SAR,
-  MINIMUM_STUDENTS,
   RATE_SAR_PER_STUDENT_YEAR,
   TRIAL_MONTHS,
   annualPriceSAR,
@@ -85,14 +83,12 @@ describe("the funnel prices are the approved prices", () => {
   it("sa is rates.ts exactly", () => {
     const sa = funnel.price.markets.sa
     expect(sa.perStudentYear).toBe(RATE_SAR_PER_STUDENT_YEAR)
-    expect(sa.minimumYear).toBe(MIN_ANNUAL_SAR)
     expect(sa.currency.en).toBe("SAR")
-    expect(funnel.price.studentsCovered).toBe(MINIMUM_STUDENTS)
     expect(funnel.price.instalments).toBe(INSTALMENT_COUNT)
     expect(funnel.price.instalmentShare).toBe(INSTALMENT_SHARE)
     expect(funnel.price.trialMonths).toBe(TRIAL_MONTHS)
     expect(funnel.price.personAboveStudents).toBe(ENTERPRISE_STUDENTS)
-    for (const n of [10, 48, 250, 300, 1000])
+    for (const n of [1, 10, 48, 250, 300, 1000])
       expect(funnelTotal("sa", n), String(n)).toBe(annualPriceSAR(n))
   })
 
@@ -101,7 +97,6 @@ describe("the funnel prices are the approved prices", () => {
       const m = funnel.price.markets[id]
       expect(m.currency.en).toBe("USD")
       expect(m.perStudentYear).toBeCloseTo(RATE_SAR_PER_STUDENT_YEAR * FALLBACK_RATES.USD, 2)
-      expect(m.minimumYear).toBeCloseTo(MIN_ANNUAL_SAR * FALLBACK_RATES.USD, 0)
     }
   })
 
@@ -118,7 +113,8 @@ describe("the prompt reads the funnel", () => {
   it("a Sudanese school sees Sudan's price and not SAR", () => {
     const p = stablePrompt("sd")
     expect(p).toContain("Sudan: 6.4 USD per student per year")
-    expect(p).toContain("1,600 USD")
+    expect(p).toContain("48 students = 307.2 USD")
+    expect(p).not.toContain("1,600")
     expect(p).not.toContain("SAR")
     expect(p).not.toContain("Saudi")
     expect(p).not.toContain("24 ")
@@ -176,8 +172,6 @@ describe("a scripted conversation walks all eight stages", () => {
       students: String(students),
       price: String(m.perStudentYear),
       currency: m.currency[lang],
-      minimum: String(m.minimumYear),
-      students_covered: String(funnel.price.studentsCovered),
       total: String(total),
       instalment: String(total * funnel.price.instalmentShare),
     }
@@ -226,7 +220,7 @@ describe("a scripted conversation walks all eight stages", () => {
     it(`the price stage quotes Sudan's price in ${lang}, in USD`, () => {
       const said = fill(lines(stages[4][lang]), lang)
       expect(said).toContain("6.4")
-      expect(said).toContain("1600")
+      expect(said).toMatch(/no minimum|بلا حد أدنى/)
       expect(said).toContain("1920") // 300 x 6.4
       expect(said).toContain("480") // 1920 / 4
       expect(said).not.toMatch(/SAR|ريال/)

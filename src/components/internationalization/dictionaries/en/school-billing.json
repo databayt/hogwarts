@@ -43,11 +43,11 @@
       },
       "pro": {
         "name": "Pro",
-        "who": "For growing schools — a 6,000 SAR yearly minimum covers up to 250 students.",
+        "who": "For growing schools — 24 SAR per student a year, with no minimum.",
         "price": "{rate} per student per year",
         "priceLocal": "About {amount} per student per year",
         "features": [
-          "6,000 SAR a year minimum, covering up to 250 students",
+          "No minimum: you pay for the students you have",
           "Unlimited teachers",
           "Custom branding and advanced analytics",
           "Support by WhatsApp and email"
@@ -76,7 +76,7 @@
     },
     "summary": {
       "title": "Annual estimate",
-      "forStudents": "For {students} students, with a 6,000 SAR yearly minimum that covers up to 250.",
+      "forStudents": "For {students} students, with no minimum.",
       "allFree": "No students yet, so there is nothing to pay.",
       "reference": "About {amount}",
       "vat": "Excludes 15% VAT.",

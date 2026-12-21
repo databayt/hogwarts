@@ -1,15 +1,17 @@
 // Copyright (c) 2025-present databayt
 // Licensed under SSPL-1.0 -- see LICENSE for details
 
-import { nextQuestion, type Qualify, type QuestionKey } from "./steps-pure"
 // kun's funnel v2, copied by scripts/funnel/sync-funnel.ts. The pitch, the
 // prices per country, the objection answers and the hand-off reasons are read
 // from it; this file keeps none of them (kun#555, hogwarts#657).
 import funnel from "./funnel.json"
+import { nextQuestion, type Qualify, type QuestionKey } from "./steps-pure"
 
 /** The market ids the funnel file prices: sa, ae, eg, sd, rw. */
 export type FunnelMarket = keyof typeof funnel.price.markets
-export const FUNNEL_MARKETS = Object.keys(funnel.price.markets) as FunnelMarket[]
+export const FUNNEL_MARKETS = Object.keys(
+  funnel.price.markets
+) as FunnelMarket[]
 
 /** The two-minute film; override per environment with SALES_FILM_URL. */
 export const DEFAULT_FILM_URL =
@@ -30,20 +32,19 @@ const num = (n: number) =>
     ? n.toLocaleString("en-US")
     : n.toLocaleString("en-US", { maximumFractionDigits: 2 })
 
-/** The yearly total for a market: the larger of the minimum and students x price. */
+/** The yearly total for a market: students x price, with no minimum. */
 export function funnelTotal(market: FunnelMarket, students: number): number {
   const m = funnel.price.markets[market]
-  return Math.round(Math.max(m.minimumYear, students * m.perStudentYear) * 100) / 100
+  return Math.round(students * m.perStudentYear * 100) / 100
 }
 
 function marketLine(id: FunnelMarket): string {
   const m = funnel.price.markets[id]
   const c = m.currency.en
-  const covered = funnel.price.studentsCovered
-  const eg = [48, covered + 50]
+  const eg = [48, 300]
     .map((n) => `${n} students = ${num(funnelTotal(id, n))} ${c}`)
     .join("; ")
-  return `- ${m.name.en}: ${num(m.perStudentYear)} ${c} per student per year. Minimum ${num(m.minimumYear)} ${c} a year, which covers up to ${covered} students; each student above ${covered} adds ${num(m.perStudentYear)} ${c}. Examples: ${eg}.`
+  return `- ${m.name.en}: ${num(m.perStudentYear)} ${c} per student per year, from the first student. There is no minimum charge. Examples: ${eg}.`
 }
 
 /** `{video}` and friends become names a model can read; the film is film_url. */
