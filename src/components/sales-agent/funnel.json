@@ -1,0 +1,995 @@
+{
+  "$comment": "Hogwarts chat funnel v2 (schools see the name Balqalam). kun#555, parent hogwarts#656. Eight stages from the opener to payments, in English and Arabic. v1 is untouched. Changes from v1: every stage has branches with a target (a stage id, or stop, wrongNumber, handoff, dormant, won) and a silence branch with days; objections are price, other system, paper or Excel, weak internet, data safety, not now and ask someone else; the demo booking branch is in value_demo; the four email touches of v1 are opener.silence.steps. A template is a list of lines, joined by a newline. A changed body is a new version: copy to v3.json, never edit a body that has been sent. No phone numbers, emails or account numbers in this file. Read by hogwarts src/components/sales-agent/prompt.ts through a synced copy (scripts/funnel/sync-funnel.ts); the send loop still sends from hogwarts scripts/funnel/templates/variants.json.",
+  "brand": "hogwarts",
+  "version": 2,
+  "product": {
+    "ar": "بالقلم",
+    "en": "Balqalam"
+  },
+  "pitch": {
+    "ar": "«بالقلم» منصة لإدارة المدارس: الحضور والتسجيل والرسوم والفواتير والنتائج والتواصل مع أولياء الأمور، كلها في مكان واحد.",
+    "en": "Balqalam is a school management platform: attendance, admissions and enrolment, fees and invoices, results and parent communication, all in one place."
+  },
+  "sources": {
+    "cadence": "scripts/sales/outreach.md touches 1-4 give the shape (one concrete thing and one ask; asset, offer, last note) on days 0, 4, 10 and 21; its words are the website-studio pitch and are not reused. The days used here follow hogwarts src/lib/funnel/followup.ts, which the send loop runs: afterDays counts from the previous touch (3, 7, 14), so days 0, 3, 10 and 24.",
+    "openerText": "hogwarts scripts/funnel/templates/variants.json: wa-ar@6 (touch 1) and wa-ar-f2@1 (touch 2) verbatim in Arabic. English touch 1 is email-en@2 (it does not claim Sudanese schools); English touch 2 mirrors the Arabic.",
+    "price": "content/media/markets.json and hogwarts src/components/saas-marketing/pricing/rates.ts (D-20261129-pricing-minimum-quarters)",
+    "handoff": "D-20261212-loops-on-the-clock",
+    "objectionData": "hogwarts content/docs-en/contract.mdx, Data row: school owns its data, never sold or shared, breach told within 72 hours, export any time and for 90 days after the contract ends",
+    "channels": "No first WhatsApp message to a school: the number was restricted twice. The first message is an email, or a reply to someone who wrote first."
+  },
+  "placeholders": {
+    "school": "school name from the CRM record",
+    "video": "media.video url in variants.json",
+    "deck": "DECK_URL of the hogwarts funnel (email only)",
+    "students": "student count the school stated",
+    "price": "price.markets.<market>.perStudentYear",
+    "currency": "price.markets.<market>.currency in the message language",
+    "minimum": "price.markets.<market>.minimumYear",
+    "students_covered": "price.studentsCovered",
+    "total": "the larger of minimum and students x price",
+    "instalment": "total x price.instalmentShare"
+  },
+  "price": {
+    "decision": "D-20261129-pricing-minimum-quarters",
+    "studentsCovered": 250,
+    "instalments": 4,
+    "instalmentShare": 0.25,
+    "trialMonths": 1,
+    "personAboveStudents": 1000,
+    "markets": {
+      "sa": {
+        "name": {
+          "ar": "السعودية",
+          "en": "Saudi Arabia"
+        },
+        "perStudentYear": 24,
+        "minimumYear": 6000,
+        "currency": {
+          "ar": "ريال سعودي",
+          "en": "SAR"
+        }
+      },
+      "ae": {
+        "name": {
+          "ar": "الإمارات",
+          "en": "United Arab Emirates"
+        },
+        "perStudentYear": 24,
+        "minimumYear": 6000,
+        "currency": {
+          "ar": "درهم إماراتي",
+          "en": "AED"
+        }
+      },
+      "eg": {
+        "name": {
+          "ar": "مصر",
+          "en": "Egypt"
+        },
+        "perStudentYear": 6.4,
+        "minimumYear": 1600,
+        "currency": {
+          "ar": "دولار",
+          "en": "USD"
+        }
+      },
+      "sd": {
+        "name": {
+          "ar": "السودان",
+          "en": "Sudan"
+        },
+        "perStudentYear": 6.4,
+        "minimumYear": 1600,
+        "currency": {
+          "ar": "دولار",
+          "en": "USD"
+        }
+      },
+      "rw": {
+        "name": {
+          "ar": "رواندا",
+          "en": "Rwanda"
+        },
+        "perStudentYear": 6.4,
+        "minimumYear": 1600,
+        "currency": {
+          "ar": "دولار",
+          "en": "USD"
+        }
+      }
+    }
+  },
+  "rules": [
+    "Answer in the language the school writes in. Arabic first.",
+    "One question per message.",
+    "A fact counts only when the school said it.",
+    "Quote no other figure, offer no discount, promise no date, clause or feature that is not in this file.",
+    "Quote the price of the school's own country, in that country's currency. Never quote another country's price.",
+    "The first message to a school is an email, or a reply to someone who wrote to us first. Never send a cold first message on WhatsApp.",
+    "Sends stay inside the daily cap, quiet hours (09-20 Khartoum), jitter and the stop list.",
+    "Every message and stage change is logged on the CRM record.",
+    "While a person has the chat, the agent writes nothing in it.",
+    "The public name is Balqalam (بالقلم)."
+  ],
+  "handoffReasons": [
+    {
+      "key": "discount",
+      "ar": "طلب خصم أو سعر استثنائي",
+      "en": "A discount or a price exception"
+    },
+    {
+      "key": "contract",
+      "ar": "سؤال عن العقد أو الجانب القانوني",
+      "en": "A contract or legal question"
+    },
+    {
+      "key": "payment",
+      "ar": "كيف ومتى وأين يكون الدفع، أو الإيصال أو الفاتورة",
+      "en": "How, when or where to pay, a receipt or an invoice"
+    },
+    {
+      "key": "anger",
+      "ar": "غضب أو شكوى",
+      "en": "Anger or a complaint"
+    },
+    {
+      "key": "human",
+      "ar": "طلب مكالمة أو زيارة أو التحدث إلى شخص",
+      "en": "A request for a call, a visit or a person"
+    },
+    {
+      "key": "unknown",
+      "ar": "سؤال لا يجيب عنه هذا الملف، أو رسالة لا يُقرأ نصها، أو عميل حالي، أو أكثر من 1000 طالب، أو بلد بلا سعر هنا",
+      "en": "A question this file does not answer, a message that cannot be read, a school that is already a client, more than 1000 students, or a country with no price here"
+    }
+  ],
+  "targets": [
+    "handoff",
+    "stop",
+    "wrongNumber",
+    "dormant",
+    "won"
+  ],
+  "anyStage": {
+    "stop": {
+      "owner": "agent",
+      "when": "The school asks to stop, in any words. Add it to the stop list; this is permanent.",
+      "ar": [
+        "تم، لن نراسلكم مرة أخرى. بالتوفيق."
+      ],
+      "en": [
+        "Done, we will not message you again. All the best."
+      ]
+    },
+    "wrongNumber": {
+      "owner": "agent",
+      "when": "The reader says this is not the school. Stop the clock and flag the contact on the CRM record.",
+      "ar": [
+        "نعتذر عن الإزعاج، وسنصحح بياناتنا."
+      ],
+      "en": [
+        "Sorry to bother you. We will correct our records."
+      ]
+    },
+    "handoff": {
+      "owner": "agent",
+      "when": "A price exception or discount, a contract or legal question, anger or a complaint, a question this file does not answer, a school that is already a client, a request for a call or a visit, or a message the agent cannot read (voice, image, file).",
+      "ar": [
+        "شكراً لكم. سيجيبكم أحد زملائنا على هذا."
+      ],
+      "en": [
+        "Thank you. One of our team will answer you on this."
+      ]
+    }
+  },
+  "stages": [
+    {
+      "id": "opener",
+      "goal": {
+        "ar": "الحصول على أي رد",
+        "en": "Get any reply"
+      },
+      "owner": "agent",
+      "gate": "CONTACTED",
+      "channels": [
+        "email",
+        "reply-to-inbound"
+      ],
+      "ar": [
+        "السلام عليكم ورحمة الله وبركاته",
+        "",
+        "إلى إدارة {school}،",
+        "",
+        "نحن فريق «بالقلم»، منصة لإدارة المدارس: الحضور والرسوم والنتائج والتواصل مع أولياء الأمور في مكان واحد.",
+        "",
+        "فيديو من دقيقتين يشرح الفكرة:",
+        "{video}",
+        "",
+        "الشهر الأول مجاني وبلا التزام، ونجهّز لكم نسخة باسم مدرستكم.",
+        "",
+        "هل نجهّزها لكم؟",
+        "",
+        "فريق «بالقلم»"
+      ],
+      "en": [
+        "Hello,",
+        "",
+        "I am writing about {school}.",
+        "",
+        "We are the Databayt team. We built Balqalam, a school management platform: attendance, admissions and enrolment, fees and invoices, and parent communication, all in one place.",
+        "",
+        "A two-minute film explains the idea:",
+        "{video}",
+        "",
+        "We offer a full one-month free trial, with no commitment, set up under your school's name.",
+        "",
+        "Shall we prepare it for you?"
+      ],
+      "inbound": {
+        "when": "Someone from the school wrote to us first, on any channel. This is the only way a first WhatsApp message is sent.",
+        "ar": [
+          "وعليكم السلام ورحمة الله، وشكراً لتواصلكم مع «بالقلم».",
+          "",
+          "يسعدنا مساعدتكم. ما أول شيء تريدون تحسينه في مدرستكم: الحضور أم الرسوم أم النتائج أم التواصل مع أولياء الأمور؟"
+        ],
+        "en": [
+          "Thank you for writing to Balqalam.",
+          "",
+          "We are glad to help. What would you like to improve first in your school: attendance, fees, results or parent communication?"
+        ]
+      },
+      "emailFooter": {
+        "ar": [
+          "العرض التعريفي: {deck}",
+          "",
+          "إن لم ترغبوا بمراسلاتنا مستقبلاً، يكفي الرد بكلمة «إيقاف»."
+        ],
+        "en": [
+          "A short introduction: {deck}",
+          "",
+          "If you would rather not hear from us again, just reply \"stop\"."
+        ],
+        "use": "Appended to every emailed touch."
+      },
+      "emailSubject": {
+        "ar": "«بالقلم» لإدارة المدارس: فيديو من دقيقتين وشهر مجاني",
+        "en": "Balqalam school management: a free 1-month trial for {school}"
+      },
+      "exit": "Any reply stops the clock and moves to reply. Four touches with no reply: DORMANT 7 days after the fourth, then eligible again after 90 days.",
+      "branches": [
+        {
+          "when": "Any reply",
+          "to": "reply"
+        },
+        {
+          "when": "The school asks to stop, in any words",
+          "to": "stop"
+        },
+        {
+          "when": "The reader says this is not the school",
+          "to": "wrongNumber"
+        }
+      ],
+      "silence": {
+        "note": "The four touches of v1, now here. afterDays counts from the previous touch: days 0, 3, 10 and 24. Email only. Touches 3 and 4 are drafts a person sends.",
+        "steps": [
+          {
+            "touch": 2,
+            "afterDays": 3,
+            "owner": "agent",
+            "asset": "the film again",
+            "ar": [
+              "السلام عليكم ورحمة الله وبركاته",
+              "",
+              "أعود إلى رسالتي السابقة بخصوص {school}، وربما لم تتح لكم فرصة الاطلاع عليها.",
+              "",
+              "الفيديو (دقيقتان) يشرح «بالقلم» كاملة:",
+              "{video}",
+              "",
+              "التجربة شهر كامل مجاناً وبدون التزام، ونجهّز النسخة باسم مدرستكم.",
+              "",
+              "هل أجهّزها لكم؟"
+            ],
+            "en": [
+              "Hello,",
+              "",
+              "I am following up on my earlier message about {school}; you may not have had a chance to see it.",
+              "",
+              "The two-minute film explains all of Balqalam:",
+              "{video}",
+              "",
+              "The trial is a full month, free and with no commitment, set up under your school's name.",
+              "",
+              "Shall I set it up for you?"
+            ],
+            "emailSubject": {
+              "ar": "متابعة: «بالقلم» لـ{school}: شهر تجريبي مجاني",
+              "en": "Following up: Balqalam for {school}: a free 1-month trial"
+            }
+          },
+          {
+            "touch": 3,
+            "afterDays": 7,
+            "owner": "person",
+            "asset": "the offer: a trial copy under the school's name",
+            "ar": [
+              "السلام عليكم ورحمة الله وبركاته",
+              "",
+              "يمكننا تجهيز نسخة من «بالقلم» باسم {school} لتجربوها شهراً كاملاً مجاناً على عملكم الفعلي.",
+              "",
+              "نحتاج منكم فقط عدد الطلاب واسم الشخص المسؤول. هل نبدأ؟"
+            ],
+            "en": [
+              "Peace be upon you,",
+              "",
+              "We can set up a copy of Balqalam under {school}'s name so you can try it on your real work for a full month, free.",
+              "",
+              "All we need is the number of students and the name of the person in charge. Shall we start?"
+            ]
+          },
+          {
+            "touch": 4,
+            "afterDays": 14,
+            "owner": "person",
+            "asset": "the last note",
+            "ar": [
+              "السلام عليكم ورحمة الله وبركاته",
+              "",
+              "هذه آخر رسالة مني بخصوص {school}. إن لم يكن التوقيت مناسباً فلا بأس، ويسعدنا تواصلكم متى رأيتم ذلك.",
+              "",
+              "بالتوفيق."
+            ],
+            "en": [
+              "Peace be upon you,",
+              "",
+              "This is my last note about {school}. If the timing is not right, no problem; we are glad to hear from you whenever it suits you.",
+              "",
+              "All the best."
+            ]
+          }
+        ],
+        "then": "dormant",
+        "dormantDays": 7,
+        "reopenDays": 90
+      },
+      "handoff": [
+        "A warm school is never messaged by the loop.",
+        "The sender asks who gave you this number."
+      ]
+    },
+    {
+      "id": "reply",
+      "goal": {
+        "ar": "الرد خلال دقائق وفهم ما يريده المرسل",
+        "en": "Answer within minutes and learn what the sender wants"
+      },
+      "owner": "agent",
+      "gate": "WARM",
+      "ar": [
+        "وعليكم السلام ورحمة الله، وشكراً لردكم.",
+        "",
+        "حتى نجهّز ما يناسب {school}: هل أنتم من يقرر في أنظمة المدرسة، أم نتواصل مع شخص آخر؟"
+      ],
+      "en": [
+        "Thank you for replying.",
+        "",
+        "So that we prepare what suits {school}: do you decide on the school's systems, or should we speak with someone else?"
+      ],
+      "branches": [
+        {
+          "when": "The school shows interest or asks a question",
+          "to": "qualify"
+        },
+        {
+          "when": "Not now, later, after the term",
+          "to": "objection",
+          "key": "notNow",
+          "ar": [
+            "لا بأس. متى يناسبكم أن نعود إليكم؟"
+          ],
+          "en": [
+            "No problem. When would suit you for us to come back?"
+          ]
+        },
+        {
+          "when": "Not interested, with no request to stop",
+          "to": "objection",
+          "key": "price",
+          "ar": [
+            "شكراً لصراحتكم. ما السبب الأهم، إن سمحتم؟"
+          ],
+          "en": [
+            "Thank you for being direct. What is the main reason, if you do not mind saying?"
+          ]
+        },
+        {
+          "when": "A second no",
+          "to": "handoff"
+        }
+      ],
+      "exit": "The school shows interest or asks a question: move to qualify. A date to come back is written on the CRM record.",
+      "silence": {
+        "steps": [
+          {
+            "afterDays": 1,
+            "owner": "agent",
+            "ar": [
+              "السلام عليكم. هل وصلتكم رسالتي؟ يسعدنا أن نجيب عن أي سؤال."
+            ],
+            "en": [
+              "Hello. Did my message reach you? We are glad to answer any question."
+            ]
+          },
+          {
+            "afterDays": 4,
+            "owner": "agent",
+            "ar": [
+              "لن أطيل عليكم. متى أردتم المتابعة فيكفي أن تكتبوا لنا."
+            ],
+            "en": [
+              "I will not take more of your time. When you want to go on, just write to us."
+            ]
+          }
+        ],
+        "then": "dormant"
+      },
+      "handoff": [
+        "A second no.",
+        "The sender asks who gave you this number."
+      ]
+    },
+    {
+      "id": "qualify",
+      "goal": {
+        "ar": "معرفة ما يحتاجه العرض والفاتورة",
+        "en": "Learn what a quote and an invoice need"
+      },
+      "owner": "agent",
+      "gate": "DISCOVERY",
+      "ar": [
+        "كم عدد الطلاب في {school} هذا العام؟"
+      ],
+      "en": [
+        "How many students does {school} have this year?"
+      ],
+      "questions": [
+        {
+          "fact": "authority",
+          "ar": [
+            "هل أنتم من يقرر في أنظمة المدرسة؟"
+          ],
+          "en": [
+            "Do you decide on the school's systems?"
+          ]
+        },
+        {
+          "fact": "students",
+          "ar": [
+            "كم عدد الطلاب هذا العام؟"
+          ],
+          "en": [
+            "How many students do you have this year?"
+          ]
+        },
+        {
+          "fact": "country",
+          "ar": [
+            "في أي دولة ومدينة تقع المدرسة؟"
+          ],
+          "en": [
+            "Which country and city is the school in?"
+          ]
+        },
+        {
+          "fact": "curriculum",
+          "ar": [
+            "ما المنهج الذي تدرّسونه؟"
+          ],
+          "en": [
+            "Which curriculum do you teach?"
+          ]
+        },
+        {
+          "fact": "currentSystem",
+          "ar": [
+            "كيف تسجلون الحضور والرسوم اليوم: ورق أم إكسل أم نظام آخر؟"
+          ],
+          "en": [
+            "How do you record attendance and fees today: paper, Excel or another system?"
+          ]
+        },
+        {
+          "fact": "termStart",
+          "ar": [
+            "متى يبدأ الفصل الدراسي القادم؟"
+          ],
+          "en": [
+            "When does your next term start?"
+          ]
+        },
+        {
+          "fact": "channel",
+          "ar": [
+            "هل هذا الرقم هو الأنسب للتواصل، أم تفضلون البريد؟"
+          ],
+          "en": [
+            "Is this the best way to reach you, or do you prefer email?"
+          ]
+        }
+      ],
+      "branches": [
+        {
+          "when": "All seven facts are known and the school wants to see the product",
+          "to": "value_demo"
+        },
+        {
+          "when": "More than 1000 students, a group of schools or several branches",
+          "to": "handoff"
+        },
+        {
+          "when": "A country with no price in this file",
+          "to": "handoff"
+        },
+        {
+          "when": "The school asks the price before the facts are known",
+          "to": "price"
+        }
+      ],
+      "exit": "All seven facts are known and the school has said it wants to see the product. Ask only what is still unknown.",
+      "silence": {
+        "steps": [
+          {
+            "afterDays": 2,
+            "owner": "agent",
+            "ar": [
+              "نحتاج فقط إلى عدد الطلاب لنجهّز لكم عرضاً مناسباً. كم عددهم؟"
+            ],
+            "en": [
+              "We only need the number of students to prepare a fitting offer. How many are there?"
+            ]
+          },
+          {
+            "afterDays": 5,
+            "owner": "agent",
+            "ar": [
+              "إن كان الوقت غير مناسب فلا بأس، ونعود إليكم حين تشاؤون."
+            ],
+            "en": [
+              "If the time is not right, no problem. We come back whenever you like."
+            ]
+          }
+        ],
+        "then": "dormant"
+      },
+      "handoff": [
+        "More than 1000 students.",
+        "A country with no price in this file.",
+        "A group of schools or several branches."
+      ]
+    },
+    {
+      "id": "value_demo",
+      "goal": {
+        "ar": "إعطاء المدرسة نتيجة تراها قبل أي دفع",
+        "en": "Give the school something to see before any payment"
+      },
+      "owner": "agent",
+      "gate": "DEMO",
+      "ar": [
+        "هذا فيديو من دقيقتين يبيّن كيف يعمل «بالقلم»:",
+        "{video}",
+        "",
+        "ونستطيع تجهيز نسخة باسم {school} تجربون فيها الحضور والرسوم والنتائج والتواصل مع أولياء الأمور، شهراً كاملاً مجاناً وبلا التزام.",
+        "",
+        "هل نجهّزها لكم؟"
+      ],
+      "en": [
+        "This two-minute film shows how Balqalam works:",
+        "{video}",
+        "",
+        "We can also set up a copy under {school}'s name where you try attendance, fees, results and parent communication, for a full month, free and with no commitment.",
+        "",
+        "Shall we set it up for you?"
+      ],
+      "branches": [
+        {
+          "when": "The school says yes to the trial copy",
+          "to": "handoff",
+          "key": "trialYes",
+          "ar": [
+            "ممتاز. نحتاج فقط اسم الشخص المسؤول، وسيجهّز زميلنا النسخة باسم {school}."
+          ],
+          "en": [
+            "Wonderful. We only need the name of the person in charge, and a colleague will set up the copy under {school}'s name."
+          ]
+        },
+        {
+          "when": "The school asks the price",
+          "to": "price"
+        },
+        {
+          "when": "The school asks for a live demo or a call",
+          "to": "handoff",
+          "key": "demoBooking",
+          "ar": [
+            "بكل سرور. أي يوم ووقت يناسبكم؟ واذكروا مدينتكم لنراعي فرق التوقيت. سيؤكد لكم زميلنا الموعد."
+          ],
+          "en": [
+            "With pleasure. Which day and time suit you? Please add your city so we allow for the time difference. A colleague will confirm the slot."
+          ]
+        },
+        {
+          "when": "The school hesitates",
+          "to": "objection"
+        }
+      ],
+      "exit": "The school says yes to the trial copy, or asks the price. A yes goes to a person, who creates the school and moves the stage to TRIAL.",
+      "silence": {
+        "steps": [
+          {
+            "afterDays": 3,
+            "owner": "agent",
+            "ar": [
+              "هل نجهّز لكم النسخة التجريبية باسم {school}؟"
+            ],
+            "en": [
+              "Shall we set up the trial copy under {school}'s name?"
+            ]
+          },
+          {
+            "afterDays": 7,
+            "owner": "agent",
+            "ar": [
+              "نعيد إليكم الفيديو إن أحببتم مشاركته مع زملائكم:",
+              "{video}"
+            ],
+            "en": [
+              "Here is the film again, in case you want to share it with your colleagues:",
+              "{video}"
+            ]
+          }
+        ],
+        "then": "dormant"
+      },
+      "handoff": [
+        "A yes to the trial copy: a person sets it up.",
+        "A live demo call is asked for."
+      ]
+    },
+    {
+      "id": "price",
+      "goal": {
+        "ar": "إعطاء السعر المعتمد كاملاً وواضحاً",
+        "en": "State the approved price, whole and clear"
+      },
+      "owner": "agent",
+      "gate": "DEMO",
+      "before": "Needs the student count and the market. If either is missing, ask for it first and quote nothing.",
+      "ar": [
+        "الشهر الأول مجاني. بعده السعر {price} {currency} للطالب في السنة، بحد أدنى {minimum} {currency} سنوياً يشمل حتى {students_covered} طالباً.",
+        "",
+        "لعدد {students} طالباً يكون الإجمالي {total} {currency} في السنة، على أربعة أقساط متساوية، كل قسط {instalment} {currency}، يُستحق في آخر يوم من أربعة أشهر متتالية تبدأ بشهر بدء الفوترة.",
+        "",
+        "هل هذا واضح، أم لديكم سؤال؟"
+      ],
+      "en": [
+        "The first month is free. After it the price is {price} {currency} per student a year, with a yearly minimum of {minimum} {currency} that covers up to {students_covered} students.",
+        "",
+        "For {students} students the total is {total} {currency} a year, in four equal instalments of {instalment} {currency}, each due on the last day of four consecutive months, starting with the month billing starts.",
+        "",
+        "Is that clear, or do you have a question?"
+      ],
+      "branches": [
+        {
+          "when": "The school accepts the price",
+          "to": "close"
+        },
+        {
+          "when": "The school pushes back",
+          "to": "objection",
+          "key": "price"
+        },
+        {
+          "when": "The student count or the country is missing",
+          "to": "qualify"
+        },
+        {
+          "when": "A different price, minimum or schedule, a discount, a written quotation, tax or payment method questions, more than 1000 students",
+          "to": "handoff"
+        }
+      ],
+      "exit": "The school accepts the price (move to close) or pushes back (move to objection). Log the quoted total on the CRM record.",
+      "silence": {
+        "steps": [
+          {
+            "afterDays": 3,
+            "owner": "agent",
+            "ar": [
+              "هل كان السعر واضحاً؟ يسعدنا أن نجيب عن أي سؤال."
+            ],
+            "en": [
+              "Was the price clear? We are glad to answer any question."
+            ]
+          },
+          {
+            "afterDays": 7,
+            "owner": "agent",
+            "ar": [
+              "الشهر الأول مجاني، فتجربون قبل أي دفع. هل نبدأ؟"
+            ],
+            "en": [
+              "The first month is free, so you try before paying anything. Shall we start?"
+            ]
+          }
+        ],
+        "then": "dormant"
+      },
+      "handoff": [
+        "Any request for a different price, minimum or schedule.",
+        "More than 1000 students.",
+        "A written quotation or proposal is asked for.",
+        "A question about tax or the payment method."
+      ]
+    },
+    {
+      "id": "objection",
+      "goal": {
+        "ar": "الإجابة عن التردد دون وعود جديدة",
+        "en": "Answer the hesitation without new promises"
+      },
+      "owner": "agent",
+      "gate": null,
+      "ar": [
+        "أتفهم ذلك. ما الذي يقلقكم أكثر، حتى أجيبكم بدقة؟"
+      ],
+      "en": [
+        "I understand. What concerns you most, so that I can answer you precisely?"
+      ],
+      "objections": [
+        {
+          "key": "price",
+          "to": "close",
+          "repeat": "handoff",
+          "when": "The price is too high",
+          "ar": [
+            "أتفهم ذلك. المبلغ لا يُدفع مرة واحدة، بل على أربعة أقساط، والشهر الأول مجاني لتروا الفائدة قبل أي دفع. هل تجربون الشهر المجاني؟"
+          ],
+          "en": [
+            "I understand. The amount is not paid at once but in four instalments, and the first month is free so you see the benefit before paying anything. Will you try the free month?"
+          ]
+        },
+        {
+          "key": "otherSystem",
+          "to": "value_demo",
+          "when": "We already have a system",
+          "ar": [
+            "ممتاز أن لديكم نظاماً. ما الشيء الذي تتمنون أن يكون أفضل فيه؟"
+          ],
+          "en": [
+            "Good that you have a system. What is the one thing you wish it did better?"
+          ]
+        },
+        {
+          "key": "paperOrExcel",
+          "to": "value_demo",
+          "when": "We manage with paper or Excel",
+          "ar": [
+            "كثير من العمل يتكرر على الورق وإكسل. في «بالقلم» يُسجَّل الحضور والرسوم مرة واحدة في مكان واحد. هل تجربونه شهراً مجاناً إلى جانب طريقتكم الحالية؟"
+          ],
+          "en": [
+            "Much of the work is repeated on paper and Excel. In Balqalam attendance and fees are recorded once, in one place. Will you try it free for a month next to your current way?"
+          ]
+        },
+        {
+          "key": "weakInternet",
+          "to": "handoff",
+          "when": "Our internet is weak",
+          "ar": [
+            "معكم حق في السؤال. لا نريد أن نعدكم بما لا نستطيع إثباته، وسيجيبكم زميلنا بدقة عما يعمل مع اتصال ضعيف. كيف الإنترنت في المدرسة: ثابت أم ينقطع؟"
+          ],
+          "en": [
+            "Fair question. We do not want to promise what we cannot prove, so a colleague will tell you exactly what works on a weak connection. How is the internet at the school: steady or does it drop?"
+          ]
+        },
+        {
+          "key": "dataSafety",
+          "to": "close",
+          "when": "Is our data safe?",
+          "ar": [
+            "بيانات المدرسة ملك لها. العقد ينص على أننا لا نستخدمها إلا لتشغيل الخدمة، ولا نبيعها ولا نشاركها، ونبلغكم بأي اختراق خلال 72 ساعة. ويمكنكم تصدير بياناتكم في أي وقت، ولمدة 90 يوماً بعد انتهاء العقد. هل هذا يجيب عن سؤالكم؟"
+          ],
+          "en": [
+            "The school's data belongs to the school. The contract says we use it only to run the service, never sell or share it, and tell you of any breach within 72 hours. You can export your data at any time, and for 90 days after the contract ends. Does that answer you?"
+          ]
+        },
+        {
+          "key": "notNow",
+          "to": "dormant",
+          "when": "Not now",
+          "ar": [
+            "لا بأس. متى يبدأ فصلكم القادم حتى نعود إليكم قبله؟"
+          ],
+          "en": [
+            "No problem. When does your next term start, so that we come back before it?"
+          ]
+        },
+        {
+          "key": "askSomeoneElse",
+          "to": "dormant",
+          "when": "I need to ask someone else",
+          "ar": [
+            "طبعاً. هذا الفيديو يمكنكم عرضه على صاحب القرار: {video}",
+            "ومتى يناسب أن أعود إليكم؟"
+          ],
+          "en": [
+            "Of course. You can show this film to whoever decides: {video}",
+            "When would suit for me to come back to you?"
+          ]
+        }
+      ],
+      "branches": [
+        {
+          "when": "The concern is answered",
+          "to": "close"
+        },
+        {
+          "when": "Anger, or any question this file does not answer",
+          "to": "handoff"
+        }
+      ],
+      "exit": "The concern is answered and the school goes on to close, or gives a date to come back.",
+      "silence": {
+        "steps": [
+          {
+            "afterDays": 3,
+            "owner": "agent",
+            "ar": [
+              "نفهم أن القرار يحتاج وقتاً. وإن ظهر لديكم سؤال فنحن هنا."
+            ],
+            "en": [
+              "We understand the decision takes time. If a question comes up, we are here."
+            ]
+          },
+          {
+            "afterDays": 10,
+            "owner": "agent",
+            "ar": [
+              "لن نزعجكم أكثر. تجدوننا متى رأيتم ذلك مناسباً."
+            ],
+            "en": [
+              "We will not bother you more. You can find us whenever it suits you."
+            ]
+          }
+        ],
+        "then": "dormant"
+      },
+      "handoff": [
+        "The price objection comes a second time: a school lost on price goes to the owner before anything else is said.",
+        "Any security or data detail beyond the contract terms in this file, offline use, data migration, integrations or any feature not named in this file.",
+        "Anger."
+      ]
+    },
+    {
+      "id": "close",
+      "goal": {
+        "ar": "موافقة صريحة على البدء",
+        "en": "An explicit yes to start"
+      },
+      "owner": "agent",
+      "gate": null,
+      "ar": [
+        "هل نعتمد البدء لـ{school}؟ إن وافقتم، يتواصل معكم زميلنا لتجهيز العقد والنسخة باسم المدرسة."
+      ],
+      "en": [
+        "Shall we go ahead for {school}? If you agree, a colleague will contact you to prepare the contract and the copy under the school's name."
+      ],
+      "branches": [
+        {
+          "when": "A clear yes from the person who decides",
+          "to": "payments"
+        },
+        {
+          "when": "The school hesitates",
+          "to": "objection"
+        },
+        {
+          "when": "Any change to the terms, or a contract question",
+          "to": "handoff"
+        }
+      ],
+      "exit": "A clear yes from the person who decides. A person then prepares the contract.",
+      "silence": {
+        "steps": [
+          {
+            "afterDays": 2,
+            "owner": "agent",
+            "ar": [
+              "هل نمضي في البدء لـ{school}؟"
+            ],
+            "en": [
+              "Shall we go ahead for {school}?"
+            ]
+          },
+          {
+            "afterDays": 5,
+            "owner": "person",
+            "ar": [
+              "نود أن نتأكد أن لديكم كل ما تحتاجونه للقرار. يسعدنا أن نتصل بكم متى شئتم."
+            ],
+            "en": [
+              "We want to be sure you have all you need to decide. We are glad to call you whenever you like."
+            ]
+          }
+        ],
+        "then": "handoff"
+      },
+      "handoff": [
+        "Every yes: the contract is a person's work.",
+        "Any change to the terms."
+      ]
+    },
+    {
+      "id": "payments",
+      "goal": {
+        "ar": "تحصيل القسط الأول",
+        "en": "Collect the first instalment"
+      },
+      "owner": "person",
+      "gate": "PAID",
+      "ar": [
+        "شكراً لثقتكم.",
+        "",
+        "الإجمالي السنوي {total} {currency} على أربعة أقساط، كل قسط {instalment} {currency}. يُستحق الأول في آخر يوم من شهر بدء الفوترة، ثم في آخر كل شهر من الأشهر الثلاثة التالية.",
+        "",
+        "سنرسل لكم الفاتورة وطريقة الدفع."
+      ],
+      "en": [
+        "Thank you for your trust.",
+        "",
+        "The yearly total is {total} {currency} in four instalments of {instalment} {currency}. The first is due on the last day of the month billing starts, then at the end of each of the next three months.",
+        "",
+        "We will send you the invoice and how to pay."
+      ],
+      "branches": [
+        {
+          "when": "The owner confirms the money arrived",
+          "to": "won"
+        },
+        {
+          "when": "Any question about the invoice, the method or the date",
+          "to": "handoff"
+        }
+      ],
+      "exit": "The owner confirms the money arrived: the stage moves to PAID. A promise or a screenshot is logged as a promise.",
+      "silence": {
+        "steps": [
+          {
+            "afterDays": 3,
+            "owner": "person",
+            "ar": [
+              "تذكير لطيف بموعد القسط الأول، {instalment} {currency}. هل وصلتكم الفاتورة؟"
+            ],
+            "en": [
+              "A gentle reminder of the first instalment, {instalment} {currency}. Did the invoice reach you?"
+            ]
+          },
+          {
+            "afterDays": 7,
+            "owner": "person",
+            "ar": [
+              "هل تحتاجون إلى مساعدة في الدفع؟ يسعدنا أن نساعدكم."
+            ],
+            "en": [
+              "Do you need help with the payment? We are glad to help."
+            ]
+          }
+        ],
+        "then": "handoff"
+      },
+      "handoff": [
+        "All of this stage. Saudi schools pay SAR to the SAR account; Sudanese schools pay the USD price in SDG at the day's rate by Bankak."
+      ]
+    }
+  ]
+}
