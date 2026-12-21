@@ -28,7 +28,7 @@ import {
 } from "@/lib/funnel/cohort"
 import { emailsToday, emailStep, type EmailStep } from "@/lib/funnel/email-clock"
 import { buildProposal } from "@/lib/funnel/proposal"
-import { chooseVariant, variantStats, type LedgerRow } from "@/lib/funnel/waves"
+import { chooseVariant, marketOf, variantStats, type LedgerRow } from "@/lib/funnel/waves"
 
 import { writeCohortDigest } from "./cohort-digest"
 import { drawWave } from "./draw"
@@ -110,7 +110,7 @@ async function draw(id: string, size: number): Promise<boolean> {
         companyId: r.id,
         lane: r.lane,
         segment: r.seg,
-        variantId: chooseVariant(r.id, r.lane, variants, stats, r.lang, r.rail).id,
+        variantId: chooseVariant(r.id, r.lane, variants, stats, r.lang, marketOf(r.seg)).id,
         score: fitOf(r.id),
       })),
       variants,

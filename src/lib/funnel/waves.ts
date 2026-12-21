@@ -204,6 +204,9 @@ export function incumbentOf(
   )[0]
 }
 
+/** The country group in a segment key: "sd-C" is "sd". */
+export const marketOf = (seg: string): string => seg.split("-")[0]
+
 export function chooseVariant(
   companyId: string,
   lane: Lane,
@@ -222,6 +225,9 @@ export function chooseVariant(
   )
   if (!candidates.length)
     candidates = openers.filter((v) => v.active && v.lane === lane)
+  // A text written for this school's own country comes before the general one.
+  const local = candidates.filter((v) => v.market)
+  if (local.length) candidates = local
   if (!candidates.length)
     throw new Error(`no active variant for lane ${lane} — nothing to send`)
   if (candidates.length === 1) return candidates[0]

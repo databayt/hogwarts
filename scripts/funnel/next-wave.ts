@@ -50,6 +50,7 @@ import { buildPolicy, checkPolicy, cohortInfo, isComplete, resumeCohort, COHORT_
 import type { DrawOrder } from "@/lib/funnel/score"
 import {
   chooseVariant,
+  marketOf,
   langFor,
   variantStats,
   type LedgerRow,
@@ -200,7 +201,8 @@ async function proposeExisting(wave: string) {
       r.lane,
       variants,
       stats,
-      langFor(r.name, r.seg.split("-")[0])
+      langFor(r.name, marketOf(r.seg)),
+      marketOf(r.seg)
     ).id,
   }))
   writeProposal(wave, rows)
@@ -277,7 +279,7 @@ async function main() {
         companyId: r.id,
         lane: r.lane,
         segment: r.seg,
-        variantId: chooseVariant(r.id, r.lane, variants, stats, r.lang, r.rail).id,
+        variantId: chooseVariant(r.id, r.lane, variants, stats, r.lang, marketOf(r.seg)).id,
         score: fitOf(r.id),
       })),
       ORDER

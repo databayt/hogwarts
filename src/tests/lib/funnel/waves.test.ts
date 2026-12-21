@@ -7,6 +7,7 @@ import {
   chooseVariant,
   incumbentOf,
   langFor,
+  marketOf,
   MIN_SAMPLE,
   renderVariant,
   replyRate,
@@ -150,6 +151,11 @@ describe("a text written for one market stays there", () => {
   it("never gives a school another market's price", () => {
     for (const rail of ["sd", "gulf", "eg"])
       for (const lang of ["ar", "en"] as const) for (const t of pick(rail, lang)) expect([undefined, rail]).toContain(t.market)
+  })
+  it("reads the country from the queue row's segment, and uses that country's own text", () => {
+    for (const rail of ["sd", "gulf", "eg"])
+      for (const t of pick(marketOf(`${rail}-C`), "ar")) expect(t.market).toBe(rail)
+    expect(pick(marketOf("other-C"), "en").every((t) => !t.market)).toBe(true)
   })
   it("names no Sudan in a Gulf or Egypt text, and prices each in its own currency", () => {
     for (const t of texts.filter((x) => x.market)) {

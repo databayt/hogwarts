@@ -75,6 +75,7 @@ import {
 import { buildProposal, checkApproval, type Proposal } from "@/lib/funnel/proposal"
 import {
   chooseVariant,
+  marketOf,
   renderVariant,
   variantStats,
   videoUrlOf,
@@ -229,7 +230,7 @@ async function main() {
     const fixed = proposal?.rows.find((x) => x.companyId === r.id)?.variantId
     const v =
       variants.find((x) => x.id === fixed) ??
-      chooseVariant(r.id, r.lane, variants, stats, r.lang, r.rail)
+      chooseVariant(r.id, r.lane, variants, stats, r.lang, marketOf(r.seg))
     return {
       v,
       ...renderVariant(v, {
@@ -553,7 +554,7 @@ async function rollingSetup(
       companyId: r.id,
       lane: r.lane,
       segment: r.seg,
-      variantId: chooseVariant(r.id, r.lane, variants, stats, r.lang, r.rail).id,
+      variantId: chooseVariant(r.id, r.lane, variants, stats, r.lang, marketOf(r.seg)).id,
       score: fitOf(r.id),
     })),
     variants,
