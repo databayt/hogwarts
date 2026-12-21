@@ -134,11 +134,49 @@ describe("rules first", () => {
         .needsPerson
     ).toBe(true)
     const pw = judge(mail({ body: "I forgot my password" }), ctx)
-    expect(pw).toMatchObject({
-      label: "support",
-      sensitive: true,
-      needsAnswer: true,
-    })
+    // The model classifies it; the answer is the fixed text.
+    expect(pw).toMatchObject({ label: null, sensitive: true })
+  })
+
+  it("a service's own notice about our account is admin, and nobody answers it", () => {
+    const notices = [
+      {
+        from: "Instagram <security@mail.instagram.com>",
+        subject: "Verify your profile",
+        body: "Someone tried to log in. If this wasn't you, please reset your password.",
+      },
+      {
+        from: "X <info@x.com>",
+        subject: "X two-factor authentication is good to go",
+        body: "You will need it with your password.",
+      },
+      {
+        from: "etax@rra.gov.rw",
+        subject: "Confirmation for e-Tax Password Resetting",
+        body: "your e-Tax password has been reset",
+      },
+      {
+        from: "Register <billing@register.rw>",
+        subject: "Welcome",
+        body: "Thank you for creating an account. You need your password to log in.",
+      },
+    ]
+    for (const n of notices)
+      expect(judge(mail(n), ctx), n.subject).toMatchObject({
+        label: "admin",
+        needsAnswer: false,
+        sensitive: false,
+      })
+    // The same words from a person's own mail are a request for help.
+    expect(
+      judge(
+        mail({
+          from: "parent@gmail.com",
+          body: "my password was reset and I can't log in",
+        }),
+        ctx
+      )
+    ).toMatchObject({ label: null, sensitive: true })
   })
 })
 

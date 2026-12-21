@@ -179,13 +179,19 @@ async function findCompany(
   try {
     // A company's contact is a text field (an email or a phone), a person's is a composite.
     const c = pick(
-      await t.rest("GET", `companies?limit=1&depth=0&filter=${q(`principalContact[ilike]:"%${safe}%"`)}`),
+      await t.rest(
+        "GET",
+        `companies?limit=1&depth=0&filter=${q(`principalContact[ilike]:"%${safe}%"`)}`
+      ),
       "companies",
       "id"
     )
     if (c) return c
     return pick(
-      await t.rest("GET", `people?limit=1&depth=0&filter=${q(`emails.primaryEmail[eq]:"${safe}"`)}`),
+      await t.rest(
+        "GET",
+        `people?limit=1&depth=0&filter=${q(`emails.primaryEmail[eq]:"${safe}"`)}`
+      ),
       "people",
       "companyId"
     )
@@ -298,15 +304,19 @@ async function runMailbox(
       const v: Verdict = judge(mail, { own, schools })
       const lang = isArabic(`${m.subject}\n${m.body}`) ? "ar" : "en"
       const replyTo = v.replyTo
-      let label: Label | null = prev && prev.by !== "pending" ? prev.label : v.label
+      let label: Label | null =
+        prev && prev.by !== "pending" ? prev.label : v.label
       let needsAnswer: boolean | null =
         prev && prev.by !== "pending" ? prev.needsAnswer : v.needsAnswer
       let needsPerson = v.needsPerson || !!prev?.needsPerson
-      let by: IndexItem["by"] = prev?.by === "model" ? "model" : v.label ? "rules" : "pending"
+      let by: IndexItem["by"] =
+        prev?.by === "model" ? "model" : v.label ? "rules" : "pending"
       let draftText = ""
 
       // The model: to classify what the rules could not, and to write the text.
-      const canDraft = !!replyTo && !isAnswered && !hasDraft && draftsLeft > 0 && !v.sensitive
+      // A password question is classified by the model and answered by the fixed text.
+      const canDraft =
+        !!replyTo && !isAnswered && !hasDraft && draftsLeft > 0 && !v.sensitive
       const wantDraft = canDraft && needsAnswer !== false
       if (label === null || wantDraft) {
         if (modelDown || modelLeft <= 0) totals.deferred++
@@ -314,7 +324,13 @@ async function runMailbox(
           modelLeft--
           totals.modelCalls++
           const out = askModel(
-            buildPrompt(mail, { fixed: label, wantDraft, person: needsPerson, lang, box: mailbox === HI_MAILBOX ? "hi" : "sales" })
+            buildPrompt(mail, {
+              fixed: label,
+              wantDraft,
+              person: needsPerson,
+              lang,
+              box: mailbox === HI_MAILBOX ? "hi" : "sales",
+            })
           )
           if (out === "deferred") {
             modelDown = true
@@ -350,7 +366,12 @@ async function runMailbox(
 
       // CRM link: the ledger match, else a Twenty lookup (bounded).
       let companyId = v.companyId ?? prev?.companyId ?? null
-      if (!companyId && needsAnswer && label !== "junk" && lookups < MAX_CRM_LOOKUPS) {
+      if (
+        !companyId &&
+        needsAnswer &&
+        label !== "junk" &&
+        lookups < MAX_CRM_LOOKUPS
+      ) {
         const t = crm()
         const addr = senderAddress(m.from)
         if (t && isAddress(addr)) {

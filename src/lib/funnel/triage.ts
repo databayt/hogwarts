@@ -132,6 +132,16 @@ const MONEY =
 const CREDENTIAL =
   /\b(password|passcode|reset link|forgot|can'?t (log ?in|sign ?in)|locked out|2fa|otp)\b|كلمة (المرور|السر)|نسيت|لا أستطيع (الدخول|تسجيل)|تعطيل الحساب|حذف الحساب|رمز التحقق/i
 
+/**
+ * A service telling us about our OWN account (a code, a sign-in, a reset, a new
+ * account): nobody waits for a reply, and it is not shown to the model.
+ */
+const SERVICE_NOTICE =
+  /if this wasn'?t you|(use|enter) (the|this) (following )?code|confirm your identity|verify your (profile|email|account)|two-factor authentication|password (has been|was) (reset|changed)|password resett?ing|(new|recent) (sign-?in|login)|someone tried to log in|thank you for creating|رمز التحقق الخاص بك|تم (تغيير|إعادة تعيين) كلمة/i
+/** Webmail a person writes from: a notice never comes from one. */
+const PERSONAL =
+  /@(gmail|googlemail|hotmail|outlook|live|yahoo|ymail|icloud|me|proton|protonmail)\.[a-z.]+$/i
+
 const FUNDING =
   /\b(grant|funding|investor|investment|incubator|accelerator|seed round)\b|منحة|تمويل|مستثمر|حاضنة|مسرعة/i
 const OPPORTUNITY =
@@ -246,20 +256,21 @@ export function judge(m: TriageMail, ctx: RuleCtx): Verdict {
     })
   }
 
+  if (!PERSONAL.test(from) && SERVICE_NOTICE.test(text))
+    return done({
+      label: "admin",
+      needsAnswer: false,
+      needsPerson: false,
+      sensitive: false,
+      reason: "service-notice",
+    })
+
   if (SUPPORT_SUBJECT.test(m.subject))
     return done({
       label: "support",
       needsAnswer: true,
       replyTo: headerReplyTo(m),
       reason: "support-button",
-    })
-
-  if (flags.sensitive)
-    return done({
-      label: "support",
-      needsAnswer: true,
-      replyTo: headerReplyTo(m),
-      reason: "sensitive",
     })
 
   return done({ replyTo: headerReplyTo(m) })
@@ -351,7 +362,7 @@ ${body}
 Return exactly this JSON object and nothing else:
 {"label": string, "needsAnswer": boolean, "needsPerson": boolean, "lang": "ar" | "en", "draft": string}
 
-label is one of: school-reply (a school answering our outreach), lead (someone wants Balqalam), support (a user needs help with the product), funding (grant, investor, incubator), opportunity (partnership, tender, job, sponsorship), admin (receipts, notices, system mail), junk (marketing, spam, phishing).${opts.fixed ? `\nThe label is already decided: ${opts.fixed}. Return it unchanged.` : ""}
+label is one of: school-reply (a school answering our outreach), lead (someone wants Balqalam), support (a user needs help with the product), funding (grant, investor, incubator), opportunity (partnership, tender, job, sponsorship), admin (receipts, notices, system mail), junk (marketing, spam, phishing, and any company offering to sell us its services).${opts.fixed ? `\nThe label is already decided: ${opts.fixed}. Return it unchanged.` : ""}
 needsAnswer: true only when a person wrote to us and expects a reply. false for junk, admin and anything automatic.
 needsPerson: true when the reply depends on a price, a discount, a refund, a contract or any money.${opts.person ? " This message touches one: set it true." : ""}
 lang: the language of the sender's message.
