@@ -229,7 +229,7 @@ async function main() {
     const fixed = proposal?.rows.find((x) => x.companyId === r.id)?.variantId
     const v =
       variants.find((x) => x.id === fixed) ??
-      chooseVariant(r.id, r.lane, variants, stats, r.lang)
+      chooseVariant(r.id, r.lane, variants, stats, r.lang, r.rail)
     return {
       v,
       ...renderVariant(v, {
@@ -553,7 +553,7 @@ async function rollingSetup(
       companyId: r.id,
       lane: r.lane,
       segment: r.seg,
-      variantId: chooseVariant(r.id, r.lane, variants, stats, r.lang).id,
+      variantId: chooseVariant(r.id, r.lane, variants, stats, r.lang, r.rail).id,
       score: fitOf(r.id),
     })),
     variants,

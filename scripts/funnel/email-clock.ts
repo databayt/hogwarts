@@ -110,7 +110,7 @@ async function draw(id: string, size: number): Promise<boolean> {
         companyId: r.id,
         lane: r.lane,
         segment: r.seg,
-        variantId: chooseVariant(r.id, r.lane, variants, stats, r.lang).id,
+        variantId: chooseVariant(r.id, r.lane, variants, stats, r.lang, r.rail).id,
         score: fitOf(r.id),
       })),
       variants,

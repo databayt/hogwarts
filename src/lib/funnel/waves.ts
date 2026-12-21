@@ -26,11 +26,18 @@ export interface VideoAsset {
   seconds?: number
 }
 
+/** A row's rail: Sudan, the Gulf or Egypt. */
+export type Market = "sd" | "gulf" | "eg"
+
 export interface Variant {
   id: string
   lane: Lane
   lang: "ar" | "en"
   active: boolean
+  /** Written for one country group (its price, its wording). Absent = any school. */
+  market?: Market
+  /** How the message opens, for comparing versions. */
+  angle?: string
   parent: string | null
   createdAt: string
   hypothesis?: string
@@ -202,10 +209,14 @@ export function chooseVariant(
   lane: Lane,
   variants: Variant[],
   stats: Map<string, VariantStats>,
-  lang: "ar" | "en" = "ar"
+  lang: "ar" | "en" = "ar",
+  market?: string
 ): Variant {
-  // Openers only: a follow-up template is never a first message.
-  const openers = variants.filter((v) => (v.touch ?? 1) === 1)
+  // Openers only: a follow-up template is never a first message. A text written
+  // for one market (its price, its wording) never goes to a school of another.
+  const openers = variants.filter(
+    (v) => (v.touch ?? 1) === 1 && (!v.market || v.market === market)
+  )
   let candidates = openers.filter(
     (v) => v.active && v.lane === lane && v.lang === lang
   )

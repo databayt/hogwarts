@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 
+import registry from "../../../../scripts/funnel/templates/variants.json"
+
 import {
   bucket,
   chooseVariant,
@@ -138,5 +140,30 @@ describe("langFor", () => {
     ["Anything", "other", "en"],
   ])("%s (%s) → %s", (name, rail, lang) => {
     expect(langFor(name, rail)).toBe(lang)
+  })
+})
+
+describe("a text written for one market stays there", () => {
+  const texts = registry.variants.filter((x) => x.lane === "email").map((x) => ({ ...x, active: true })) as Variant[]
+  const pick = (rail: string, lang: "ar" | "en") =>
+    Array.from({ length: 300 }, (_, i) => chooseVariant(`c${i}`, "email", texts, new Map(), lang, rail))
+  it("never gives a school another market's price", () => {
+    for (const rail of ["sd", "gulf", "eg"])
+      for (const lang of ["ar", "en"] as const) for (const t of pick(rail, lang)) expect([undefined, rail]).toContain(t.market)
+  })
+  it("names no Sudan in a Gulf or Egypt text, and prices each in its own currency", () => {
+    for (const t of texts.filter((x) => x.market)) {
+      const all = [t.subject, ...t.body].join("\n")
+      expect(all).not.toMatch(/سودان|Sudan/)
+      if (t.market === "eg") expect(all).not.toMatch(/ريال|SAR/)
+      if (t.market === "gulf") expect(all).not.toMatch(/دولار|\$/)
+    }
+  })
+  it("keeps the new texts short, with one link at most and a way to stop", () => {
+    for (const t of texts.filter((x) => x.createdAt === "2026-12-21")) {
+      expect(t.body.join(" ").split(/\s+/).length).toBeLessThanOrEqual(90)
+      expect(t.body.join("\n").match(/\{video\}|\{deck\}|https?:/g)?.length ?? 0).toBeLessThanOrEqual(1)
+      expect(t.body.at(-1)).toMatch(/stop|إيقاف/)
+    }
   })
 })
