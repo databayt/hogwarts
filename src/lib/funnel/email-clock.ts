@@ -15,6 +15,9 @@ import type { CohortAction } from "./cohort"
 import { localClock } from "./send-gate"
 import type { LedgerRow } from "./waves"
 
+/** The calendar the email clock counts its day on (email-clock.ts and the out-today report share it). */
+export const EMAIL_TZ = "Africa/Khartoum"
+
 /** At least this long between two emails, plus clock.ts's 3–7 minutes. */
 export const EMAIL_GAP_MS = 60 * 60_000
 /** Replies must have been read this recently, or a school that answered could be written to again. */

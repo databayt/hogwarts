@@ -26,7 +26,7 @@ import {
   resumeCohort,
   stampCohort,
 } from "@/lib/funnel/cohort"
-import { emailsToday, emailStep, type EmailStep } from "@/lib/funnel/email-clock"
+import { EMAIL_TZ, emailsToday, emailStep, type EmailStep } from "@/lib/funnel/email-clock"
 import { buildProposal } from "@/lib/funnel/proposal"
 import { chooseVariant, marketOf, variantStats, type LedgerRow } from "@/lib/funnel/waves"
 
@@ -54,7 +54,7 @@ import {
 loadEnv()
 
 const DRY = flag("dry")
-const TZ = "Africa/Khartoum"
+const TZ = EMAIL_TZ
 const STATUS = join(process.env.HOME ?? "", ".claude/state/sales/hogwarts/email-clock.json")
 
 interface State {
