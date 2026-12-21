@@ -1,11 +1,10 @@
 // Copyright (c) 2025-present databayt
 // Licensed under SSPL-1.0 -- see LICENSE for details
-import { after, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { denyUnlessSalesKey } from "@/lib/sales-line/auth"
 import { getLine, sentToday, updateLine } from "@/lib/sales-line/store"
-import { sweepChats } from "@/components/sales-agent/answer"
 
 export const dynamic = "force-dynamic"
 
@@ -54,12 +53,8 @@ export async function POST(req: Request) {
       await updateLine({ paused: true })
       break
     case "resume":
-      await updateLine({ paused: false })
-      // Replies held back while paused are answered now.
-      after(async () => {
-        await sweepChats().catch(() => {})
-      })
-      break
+      // Nothing official to send through yet, so the line stays paused (hogwarts#643).
+      return NextResponse.json({ error: "line_closed" }, { status: 409 })
     case "stopWave":
       await updateLine({
         stoppedWaves: [...new Set([...line.stoppedWaves, a.wave])],

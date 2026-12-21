@@ -89,10 +89,11 @@ describe("email is apart from WhatsApp", () => {
     expect(parseClockConfig(doc)?.on).toBe(false)
     expect(parseClockConfig(doc, "hogwarts", "email")?.on).toBe(true)
   })
-  it("the one active email opener is the active WhatsApp opener plus the opt-out line", () => {
+  it("the one active email opener is the retired WhatsApp opener plus the opt-out line", () => {
     const active = (lane: string) => registry.variants.filter((v) => v.active && v.lane === lane && !("touch" in v))
-    const [mail, wa] = [active("email"), active("whatsapp")]
+    const [mail, wa] = [active("email"), registry.variants.filter((v) => v.id === "wa-ar@7")]
     expect([mail.length, wa.length]).toEqual([1, 1])
+    expect(active("whatsapp")).toEqual([]) // no first message by WhatsApp (hogwarts#643)
     expect(mail[0].body.slice(0, wa[0].body.length)).toEqual(wa[0].body)
     expect(mail[0].video).toEqual(wa[0].video)
     expect(mail[0].body.at(-1)).toContain("إيقاف")

@@ -5,7 +5,11 @@ import { z } from "zod"
 
 import { db } from "@/lib/db"
 import { denyUnlessSalesKey } from "@/lib/sales-line/auth"
-import { isBadNumber, sendLineText } from "@/lib/sales-line/evolution"
+import {
+  isBadNumber,
+  LineClosedError,
+  sendLineText,
+} from "@/lib/sales-line/evolution"
 import { toE164 } from "@/lib/sales-line/phone"
 import {
   chatForSend,
@@ -81,6 +85,8 @@ export async function POST(req: Request) {
   try {
     id = (await sendLineText(line.instance, phone, b.text)).id
   } catch (err) {
+    if (err instanceof LineClosedError)
+      return NextResponse.json({ error: "line_closed" }, { status: 423 })
     if (isBadNumber(err))
       return NextResponse.json({ error: "bad_number" }, { status: 422 })
     console.error("[sales-line] send failed", (err as Error).message)

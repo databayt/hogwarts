@@ -3,7 +3,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { db } from "@/lib/db"
-import { isBadNumber, sendLineText } from "@/lib/sales-line/evolution"
+import {
+  isBadNumber,
+  LineClosedError,
+  sendLineText,
+} from "@/lib/sales-line/evolution"
 import {
   chatForSend,
   findDuplicateTouch,
@@ -29,6 +33,7 @@ vi.mock("@/lib/sales-line/store", () => ({
 vi.mock("@/lib/sales-line/evolution", () => ({
   sendLineText: vi.fn(),
   isBadNumber: vi.fn(() => false),
+  LineClosedError: class LineClosedError extends Error {},
 }))
 
 const SECRET = "test-sales-secret"
@@ -81,6 +86,14 @@ describe("POST /api/sales/send", () => {
     expect((await call(BODY, null)).status).toBe(401)
     expect((await call(BODY, "wrong")).status).toBe(401)
     expect(sendLineText).not.toHaveBeenCalled()
+  })
+
+  it("says the line is closed, and records nothing", async () => {
+    vi.mocked(sendLineText).mockRejectedValue(new LineClosedError())
+    const res = await call()
+    expect(res.status).toBe(423)
+    expect(await res.json()).toEqual({ error: "line_closed" })
+    expect(recordOut).not.toHaveBeenCalled()
   })
 
   it("refuses everything when no secret is configured", async () => {

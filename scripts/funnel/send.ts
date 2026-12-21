@@ -173,6 +173,9 @@ export const salesLineUrl = (): string =>
   (process.env.SALES_LINE_URL ?? "").trim().replace(/\/+$/, "") ||
   "https://balqalam.com"
 
+/** The sales number was restricted twice. A new opener goes by email; WhatsApp only answers (hogwarts#643). */
+export const LINE_CLOSED: boolean = true
+
 /** `--transport=line` or SALES_LINE=1: the whatsapp lane goes through the line, not a card. */
 export const lineWanted = (argvList: string[] = process.argv): boolean =>
   transportFlag(argvList) === "line" ||
@@ -252,6 +255,8 @@ export type LineOutcome =
  * this very pass sent a minute ago.
  */
 export async function sendThroughLine(m: LineSend, now = new Date()): Promise<LineOutcome> {
+  // The server refuses too; saying it here keeps the numbers out of the request (hogwarts#643).
+  if (LINE_CLOSED) return { kind: "refused", why: "WhatsApp is closed: no first message goes to a school that did not write to us", scope: "run" }
   try {
     const line = await getLine()
     const gate = checkSendGate({
