@@ -19,7 +19,7 @@ mkdir -p "$(dirname "$LOG")"
 cd "$REPO" || exit 1
 
 run() {
-  export TWENTY_API_URL=http://localhost:3100
+  export TWENTY_API_URL="${TWENTY_API_URL:-https://crm-api.databayt.org}"
   export TWENTY_API_KEY="$(security find-generic-password -s databayt-twenty -a hogwarts -w 2>/dev/null)"
   node --import tsx scripts/funnel/triage.ts "$@"
 }

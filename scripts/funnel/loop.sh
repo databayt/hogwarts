@@ -121,16 +121,16 @@ if ! mkdir "$LOCK" 2>/dev/null; then
 fi
 trap 'rm -rf "$LOCK"' EXIT
 
-# Twenty on :3100 (NEVER 3000 — that is hogwarts' dev server) with the
+# Twenty at its public address (the tunnel on :3100 drops and stops the reply reader) with the
 # Keychain token; prod Neon for the chatbot sync. A locked Keychain (the
 # session can be locked overnight) makes these empty — the steps then fail
 # loudly in the log rather than pretend.
-export TWENTY_API_URL=http://localhost:3100
+export TWENTY_API_URL="${TWENTY_API_URL:-https://crm-api.databayt.org}"
 export TWENTY_API_KEY="$(security find-generic-password -s databayt-twenty -a hogwarts -w 2>/dev/null)"
 PROD_DB="$(security find-generic-password -s cf-hogwarts-DATABASE_URL -w 2>/dev/null)"
 
 if ! curl -s -m 10 -o /dev/null -w '%{http_code}' "$TWENTY_API_URL/healthz" | grep -q 200; then
-  log "Twenty down on :3100 — nothing to write to; skipping tick"; exit 0
+  log "the CRM does not answer — nothing to write to; skipping tick"; exit 0
 fi
 
 # Hours: the inbox reads replies 07:00–23:00 — schools write in the day, and
