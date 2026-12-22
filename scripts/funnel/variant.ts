@@ -60,6 +60,7 @@ if (cmd === "list") {
   const v = find(id)
   const r = renderVariant(v, {
     school: "‹اسم المدرسة›",
+    country: v.market === "eg" ? "EG" : v.market === "gulf" ? "SA" : "SD",
     deck: DECK_URL,
     video: videoUrlOf(v, loadMedia()),
   })

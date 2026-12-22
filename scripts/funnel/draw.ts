@@ -70,7 +70,7 @@ export async function drawWave(o: {
   const hold = loadHold()
   const fit = fitScores(allCompanies, hold)
   const fitOf = (id: string) => fit.get(id)?.score ?? 0
-  const queue = buildQueue(allCompanies, hold).filter(
+  const queue = buildQueue(allCompanies, hold, o.only).filter(
     (r) => !elsewhere.has(r.id) && (!o.only || o.only.has(r.id))
   )
   // top keeps today's queue order; bottom/spread rank by fit score, best first,

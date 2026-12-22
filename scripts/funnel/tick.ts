@@ -108,6 +108,7 @@ import {
 import {
   appendRows,
   loadAllLedgers,
+  loadChecked,
   loadHold,
   loadLedger,
   loadMedia,
@@ -173,7 +174,7 @@ async function main() {
   const t = twentyClient()
   console.log("Reading companies from Twenty …")
   const rows = (await t.all("companies")) as unknown as Company[]
-  let queue = buildQueue(rows, loadHold())
+  let queue = buildQueue(rows, loadHold(), LANE === "email" ? loadChecked() : undefined)
 
   const variants = loadVariants()
   const stats = variantStats(loadAllLedgers())
@@ -235,6 +236,8 @@ async function main() {
       v,
       ...renderVariant(v, {
         school: r.name,
+        country: r.country,
+        line: r.line,
         deck: DECK_URL,
         video: videoUrlOf(v, media),
       }),

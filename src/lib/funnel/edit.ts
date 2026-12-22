@@ -13,7 +13,7 @@
 import { bodyHash, type Proposal, type RenderEnv } from "./proposal"
 import type { Variant } from "./waves"
 
-export const PLACEHOLDERS = ["{school}", "{deck}", "{video}"] as const
+export const PLACEHOLDERS = ["{school}", "{deck}", "{video}", "{price}", "{line}"] as const
 export const MAX_BODY = 4000
 
 export interface Edit {

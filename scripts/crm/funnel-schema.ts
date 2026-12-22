@@ -361,6 +361,21 @@ export const COMPANY_FUNNEL_FIELDS: FieldDef[] = [
     description:
       "The exact first message, rendered for this school. The Slack card prints it.",
   },
+  {
+    name: "openingLine",
+    label: "Opening line",
+    type: "TEXT",
+    icon: "IconPencil",
+    description:
+      "One sentence a person wrote for this school's first message. Empty = the standard text.",
+  },
+  {
+    name: "openingLineBy",
+    label: "Opening line by",
+    type: "TEXT",
+    icon: "IconUser",
+    description: "Login of the person who wrote the opening line.",
+  },
   // hogwarts#598 — what the WhatsApp sales agent learns in the chat
   // (src/lib/sales-line/twenty.ts mirrorQualify writes these).
   {

@@ -18,11 +18,13 @@
  * the owner said yes to. Contact data is never printed.
  */
 import { nextAction, touchTimes } from "@/lib/funnel/followup"
+import { personalOf } from "@/lib/funnel/personal"
 import { checkApproval, checkFollowUp } from "@/lib/funnel/proposal"
 import { renderVariant, videoUrlOf } from "@/lib/funnel/waves"
 
 import { twentyClient } from "../crm/twenty-rest"
-import { argv, DECK_URL, loadEnv } from "./lib"
+import { argv, DECK_URL, loadEnv, railOf, toE164 } from "./lib"
+import type { Company } from "./queue"
 import {
   findProposalWave,
   findWave,
@@ -88,11 +90,13 @@ async function main() {
   if (!g.ok) return out({ ok: true, approved: false, wave, why: g.why })
 
   const res = (await twentyClient().rest("GET", `companies/${id}`)) as {
-    data?: { company?: { name?: string } }
+    data?: { company?: Partial<Company> }
   }
-  const school = res?.data?.company?.name ?? row.name
+  const co = res?.data?.company ?? {}
+  const school = co.name ?? row.name
   const m = renderVariant(g.variant, {
     school,
+    ...personalOf(co, railOf(co.country, toE164(co.schoolPhone, co.country))),
     deck: DECK_URL,
     video: videoUrlOf(g.variant, loadMedia()),
   })

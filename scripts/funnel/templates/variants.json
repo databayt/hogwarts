@@ -1,5 +1,5 @@
 {
-  "$comment": "Opening-message variants for the hogwarts outreach waves. Only active ones send. One active variant per lane → every school gets it; two or more → ~80% incumbent (best reply rate after 10 sends, else the oldest) / ~20% challenger, split by a hash of the company id. New variants arrive INACTIVE from `pnpm crm:funnel-learn --propose`; `pnpm crm:funnel-variant activate <id>` is Abdout's yes. lang=en is used only for rail `other`. Placeholders: {school}, {deck}. Never edit an id that has been sent — add a new one with `parent` set, so the ledger's history stays attributable. Placeholders also include {video}: the media.video url below (a variant may carry its own \"video\" object to test another film). The approval hash of a wave covers the RENDERED body including the resolved video url.",
+  "$comment": "Opening-message variants for the hogwarts outreach waves. Only active ones send. One active variant per lane → every school gets it; two or more → ~80% incumbent (best reply rate after 10 sends, else the oldest) / ~20% challenger, split by a hash of the company id. New variants arrive INACTIVE from `pnpm crm:funnel-learn --propose`; `pnpm crm:funnel-variant activate <id>` is Abdout's yes. lang=en is used only for rail `other`. Placeholders: {school}, {deck}. Never edit an id that has been sent — add a new one with `parent` set, so the ledger's history stays attributable. Placeholders also include {video}: the media.video url below (a variant may carry its own \"video\" object to test another film). The approval hash of a wave covers the RENDERED body including the resolved video url. {price} is the sentence with the price of the school's own country (none for a country that has no approved price); {line} is one sentence a person wrote for that school, and leaves no gap when empty.",
   "media": {
     "video": {
       "id": "promo-ar@v2",
@@ -360,7 +360,7 @@
       "id": "email-ar@4",
       "lane": "email",
       "lang": "ar",
-      "active": true,
+      "active": false,
       "parent": "email-ar@3",
       "createdAt": "2026-12-19",
       "hypothesis": "Abdout, 2026-12-19: email opens with the WhatsApp message. wa-ar@7 word for word, with email-ar@3's subject and opt-out line. The only active email opener, so every school gets it.",
@@ -545,6 +545,158 @@
         "",
         "إن لم ترغبوا بمراسلاتنا، يكفي الرد بكلمة «إيقاف»."
       ]
+    },
+    {
+      "id": "email-ar@5",
+      "lane": "email",
+      "lang": "ar",
+      "active": true,
+      "parent": "email-ar@4",
+      "createdAt": "2026-12-22",
+      "hypothesis": "Abdout, 2026-12-22: each country sees its own price ({price}, from the approved funnel file), and a person may add one line for one school ({line}).",
+      "subject": "«بالقلم» لإدارة المدارس السودانية: فيديو من دقيقتين وشهر مجاني",
+      "body": [
+        "السلام عليكم ورحمة الله",
+        "مرحبًا {school}،",
+        "",
+        "{line}",
+        "",
+        "قابل «بالقلم»: نظام واحد يدير أعمال المدرسة والتعليم معًا.",
+        "",
+        "{price} الشهر الأول مجاني.",
+        "",
+        "فيديو من دقيقتين: {video}",
+        "البروشور: https://cdn.databayt.org/balqalam/brochure",
+        "المنصة: https://balqalam.com",
+        "",
+        "إن لم ترغبوا بمراسلاتنا مستقبلاً، يكفي الرد بكلمة «إيقاف»."
+      ],
+      "video": {
+        "id": "promo-ar@v2-720",
+        "url": "https://cdn.databayt.org/balqalam/film.mp4",
+        "poster": "https://cdn.databayt.org/balqalam/promo/balqalam-promo-ar.jpg",
+        "seconds": 120
+      }
+    },
+    {
+      "id": "email-ar-gulf@2",
+      "lane": "email",
+      "lang": "ar",
+      "active": true,
+      "market": "gulf",
+      "parent": "email-ar-gulf@1",
+      "createdAt": "2026-12-22",
+      "hypothesis": "Abdout, 2026-12-22: each country sees its own price ({price}, from the approved funnel file), and a person may add one line for one school ({line}).",
+      "subject": "«بالقلم» لإدارة المدارس: فيديو من دقيقتين وشهر مجاني",
+      "body": [
+        "السلام عليكم ورحمة الله",
+        "مرحبًا {school}،",
+        "",
+        "{line}",
+        "",
+        "قابل «بالقلم»: نظام واحد يدير أعمال المدرسة والتعليم معًا.",
+        "",
+        "{price} الشهر الأول مجاني.",
+        "",
+        "فيديو من دقيقتين: {video}",
+        "البروشور: https://cdn.databayt.org/balqalam/brochure",
+        "المنصة: https://balqalam.com",
+        "",
+        "إن لم ترغبوا بمراسلاتنا مستقبلاً، يكفي الرد بكلمة «إيقاف»."
+      ],
+      "video": {
+        "id": "promo-ar@v2-720",
+        "url": "https://cdn.databayt.org/balqalam/film.mp4",
+        "poster": "https://cdn.databayt.org/balqalam/promo/balqalam-promo-ar.jpg",
+        "seconds": 120
+      }
+    },
+    {
+      "id": "email-ar-egypt@2",
+      "lane": "email",
+      "lang": "ar",
+      "active": true,
+      "market": "eg",
+      "parent": "email-ar-egypt@1",
+      "createdAt": "2026-12-22",
+      "hypothesis": "Abdout, 2026-12-22: each country sees its own price ({price}, from the approved funnel file), and a person may add one line for one school ({line}).",
+      "subject": "«بالقلم» لإدارة المدارس: فيديو من دقيقتين وشهر مجاني",
+      "body": [
+        "السلام عليكم ورحمة الله",
+        "مرحبًا {school}،",
+        "",
+        "{line}",
+        "",
+        "قابل «بالقلم»: نظام واحد يدير أعمال المدرسة والتعليم معًا.",
+        "",
+        "{price} الشهر الأول مجاني.",
+        "",
+        "فيديو من دقيقتين: {video}",
+        "البروشور: https://cdn.databayt.org/balqalam/brochure",
+        "المنصة: https://balqalam.com",
+        "",
+        "إن لم ترغبوا بمراسلاتنا مستقبلاً، يكفي الرد بكلمة «إيقاف»."
+      ],
+      "video": {
+        "id": "promo-ar@v2-720",
+        "url": "https://cdn.databayt.org/balqalam/film.mp4",
+        "poster": "https://cdn.databayt.org/balqalam/promo/balqalam-promo-ar.jpg",
+        "seconds": 120
+      }
+    },
+    {
+      "id": "email-en@4",
+      "lane": "email",
+      "lang": "en",
+      "active": true,
+      "parent": "email-en@3",
+      "createdAt": "2026-12-22",
+      "hypothesis": "Abdout, 2026-12-22: each country sees its own price ({price}, from the approved funnel file), and a person may add one line for one school ({line}). The pattern of email-ar@5 in the team's English words (their December pack), without the film, which is in Arabic.",
+      "subject": "{school}: one system for the whole school, first month free",
+      "body": [
+        "Hello {school},",
+        "",
+        "{line}",
+        "",
+        "Meet Balqalam: one system for grades, attendance, fees and messages to parents, in Arabic and full English.",
+        "",
+        "You start from the Excel files you already use, and our team does the import.",
+        "",
+        "{price} The first month is free.",
+        "",
+        "Brochure: https://cdn.databayt.org/balqalam/brochure-en",
+        "Website: https://balqalam.com/en",
+        "",
+        "If you would rather not hear from us again, just reply \"stop\"."
+      ]
+    },
+    {
+      "id": "email-en-f2@2",
+      "lane": "email",
+      "lang": "en",
+      "active": true,
+      "parent": "email-en-f2@1",
+      "createdAt": "2026-12-22",
+      "touch": 2,
+      "angle": "follow-up",
+      "hypothesis": "Day 3. The team's follow-up: answers the first objection (retyping everything) with their 37-second video.",
+      "subject": "Will we have to retype everything?",
+      "body": [
+        "Hello,",
+        "",
+        "A quick follow-up to my note about {school}. One thing principals often ask us first is \"will we have to retype everything?\"",
+        "",
+        "No: we start from your current Excel file. This 37-second video shows how: {video}",
+        "",
+        "Worth a short call?",
+        "",
+        "If you would rather not hear from us again, just reply \"stop\"."
+      ],
+      "video": {
+        "id": "excel-en@v1",
+        "url": "https://cdn.databayt.org/balqalam/excel-en.mp4",
+        "seconds": 37
+      }
     }
   ]
 }

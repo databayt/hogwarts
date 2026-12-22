@@ -15,6 +15,7 @@
  * variant for the same school.
  */
 
+import { priceClause, type Personal } from "./personal"
 import { schoolName } from "./school-name"
 
 export type Lane = "whatsapp" | "email"
@@ -43,7 +44,7 @@ export interface Variant {
   hypothesis?: string
   /** Email only. May contain {school}. */
   subject?: string
-  /** One array entry per line. Placeholders: {school}, {deck}, {video}. */
+  /** One array entry per line. Placeholders: {school}, {deck}, {video}, {price}, {line}. */
   body: string[]
   /** Overrides the registry's media.video for this variant (testing a film). */
   video?: VideoAsset
@@ -131,17 +132,28 @@ export function videoUrlOf(v: Variant, media?: { video?: VideoAsset }): string {
 
 export function renderVariant(
   v: Variant,
-  ctx: { school: string; deck: string; video?: string }
+  ctx: { school: string; deck: string; video?: string } & Personal
 ): { subject?: string; text: string } {
   const video = ctx.video ?? v.video?.url ?? ""
+  const line = (ctx.line ?? "").trim()
+  const price = priceClause(ctx.country, v.lang)
+  // An empty line leaves no gap: it goes with the blank under it.
+  const body = v.body.filter(
+    (l, i) =>
+      line || (l !== "{line}" && !(l === "" && v.body[i - 1] === "{line}"))
+  )
   const fill = (s: string) =>
     s
       .replaceAll("{school}", schoolName(ctx.school, v.lang))
       .replaceAll("{deck}", ctx.deck)
       .replaceAll("{video}", video)
+      // A country with no price: the sentence goes with the space after it.
+      .replace(price ? /\{price\}/g : /\{price\}\s*/g, () => price)
+      // Last, so a line a person wrote is never read as a template.
+      .replaceAll("{line}", () => line)
   return {
     subject: v.subject ? fill(v.subject) : undefined,
-    text: v.body.map(fill).join("\n"),
+    text: body.map(fill).join("\n"),
   }
 }
 
@@ -240,7 +252,7 @@ export function chooseVariant(
 
 /**
  * The active follow-up template for touch `touch` in a lane + language
- * (language falls back to any in the lane). Null when none is registered —
+ * (no fallback: an English opener was once followed up in Arabic). Null when none is registered —
  * the caller then does nothing rather than improvise a body.
  */
 export function followUpVariant(
@@ -252,7 +264,7 @@ export function followUpVariant(
   const c = variants.filter(
     (v) => v.active && v.lane === lane && v.touch === touch
   )
-  return c.find((v) => v.lang === lang) ?? c[0] ?? null
+  return c.find((v) => v.lang === lang) ?? null
 }
 
 const ARABIC = /[؀-ۿ]/

@@ -12,6 +12,7 @@
  */
 import { createHash } from "node:crypto"
 
+import { priceTable } from "./personal"
 import type { DrawOrder } from "./score"
 import {
   followUpVariant,
@@ -69,7 +70,9 @@ export function renderedTemplate(v: Variant, env: RenderEnv): string {
   const video = v.video?.url ?? env.media?.video?.url ?? ""
   const fill = (s: string) =>
     s.replaceAll("{video}", video).replaceAll("{deck}", env.deck)
-  return [v.subject ? fill(v.subject) : "", ...v.body.map(fill)].join("\n")
+  const text = [v.subject ? fill(v.subject) : "", ...v.body.map(fill)].join("\n")
+  // The yes covers the prices too: a changed price list asks again.
+  return text.includes("{price}") ? `${text}\n${priceTable()}` : text
 }
 
 export function bodyHash(v: Variant, env: RenderEnv): string {

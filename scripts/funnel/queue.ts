@@ -4,6 +4,7 @@
  * Shared by tick.ts (the send) and next-wave.ts (the plan), so the plan can
  * never describe a queue the send would not see.
  */
+import { personalOf } from "@/lib/funnel/personal"
 import { langFor } from "@/lib/funnel/waves"
 
 import { emailOf, isMobile, railOf, toE164 } from "./lib"
@@ -19,6 +20,8 @@ export interface Company {
   schoolPhone?: string | null
   principalContact?: string | null
   outreachStatus?: string | null
+  /** One sentence a person wrote for this school's first message. */
+  openingLine?: string | null
 }
 
 export interface QueueRow {
@@ -29,6 +32,8 @@ export interface QueueRow {
   lane: "whatsapp" | "email"
   to: string // e164 or email
   lang: "ar" | "en"
+  country: string
+  line: string
 }
 
 export const globToRe = (g: string) =>
@@ -91,8 +96,13 @@ export const isHeld = (name: string, hold: readonly string[]): boolean =>
   hold.some((h) => h.trim() !== "" && fold(name).includes(fold(h)))
 
 /** Who a wave may reach at all; the queue and a re-proposed wave share it. */
-export const isTarget = (c: Company, hold: readonly string[] = []): boolean =>
-  isSudanese(c) &&
+export const isTarget = (
+  c: Company,
+  hold: readonly string[] = [],
+  checked?: ReadonlySet<string>
+): boolean =>
+  // A school of another country enters only when a person checked it for email.
+  (isSudanese(c) || (!!checked?.has(c.id) && !!emailOf(c.principalContact))) &&
   !isJunkName(c.name ?? "") &&
   isSchoolName(c.name ?? "") &&
   !isHeld(c.name ?? "", hold)
@@ -102,7 +112,8 @@ const PAYS = /خاص|مدارس|عالمي|international|private/i
 
 export function buildQueue(
   rows: Company[],
-  hold: readonly string[] = []
+  hold: readonly string[] = [],
+  checked?: ReadonlySet<string>
 ): QueueRow[] {
   const q: QueueRow[] = []
   // One recipient, one message. Branches of one school share a switchboard
@@ -126,7 +137,7 @@ export function buildQueue(
     const mobile = e164 && isMobile(e164) ? e164 : null
     const email = emailOf(c.principalContact)
     if (!mobile && !email) continue
-    if (!isTarget(c, hold)) continue
+    if (!isTarget(c, hold, checked)) continue
     const rail = railOf(c.country, e164)
     const tier = (c.tier ?? "C").toUpperCase()
     const seg = `${rail}-${tier}` // v1 key — bands join once student counts exist
@@ -140,6 +151,7 @@ export function buildQueue(
       lane: email ? "email" : "whatsapp",
       to: email ?? mobile!,
       lang: langFor(c.name ?? "", rail),
+      ...personalOf(c, rail),
     })
   }
   // Tier A first, then B; sd rail leads inside a tier (WhatsApp-first market),
@@ -201,6 +213,7 @@ export function buildApprovedQueue(
       lane: email ? "email" : "whatsapp",
       to: email ?? mobile!,
       lang: langFor(c.name ?? "", rail),
+      ...personalOf(c, rail),
     })
   }
   return q

@@ -68,6 +68,7 @@ interface Co {
   id: string
   stage?: string | null
   outreachStatus?: string | null
+  country?: string | null
 }
 
 export async function runFollowups(): Promise<void> {
@@ -181,10 +182,16 @@ export async function runFollowups(): Promise<void> {
       else if (act.kind === "draft") {
         console.log(`  ✎ DRAFT ${act.n}  [${l.wave}] ${row.companyId} (${row.lane})`)
         if (!APPLY || TEST_TO) continue
-        const proposalOk = followUpVariant(variants, row.lane, "ar", 2)
+        const proposalOk = followUpVariant(
+          variants,
+          row.lane,
+          variants.find((v) => v.id === row.variant)?.lang ?? "ar",
+          2
+        )
         const body = proposalOk
           ? renderVariant(proposalOk, {
               school: row.name,
+              country: co?.country,
               deck: DECK_URL,
               video: videoUrlOf(proposalOk, media),
             }).text
@@ -228,6 +235,7 @@ export async function runFollowups(): Promise<void> {
     }
     const m = renderVariant(g.variant, {
       school: row.name,
+      country: companies.get(row.companyId)?.country,
       deck: DECK_URL,
       video: videoUrlOf(g.variant, media),
     })
