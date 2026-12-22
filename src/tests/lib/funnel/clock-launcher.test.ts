@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -50,6 +50,25 @@ describe("clock launcher", () => {
       "shared-sync.ts release",
     ])
     expect(existsSync(join(home, ".claude", ".outreach-clock.lock"))).toBe(false)
+  })
+
+  it("on Windows reads the replies first, and not again within 25 minutes", async () => {
+    const step = "inbox.ts --mailbox=sales@databayt.org --apply"
+    const { deps, calls } = setup({ SALES_SHARED: "1" }, {}, "win32")
+    await main(["--tick"], deps)
+    expect(calls.indexOf(step)).toBeGreaterThan(calls.indexOf("shared-sync.ts pull"))
+    expect(calls.indexOf(step)).toBeLessThan(calls.indexOf("email-clock.ts"))
+    const dir = join(deps.repo, "scripts/crm/.data/funnel-loop")
+    mkdirSync(dir, { recursive: true })
+    const stamp = (min: number) =>
+      writeFileSync(join(dir, "inbox-imap.json"), JSON.stringify({ last: new Date(Date.now() - min * 60_000).toISOString() }))
+    stamp(5)
+    calls.length = 0
+    await main(["--tick"], deps)
+    expect(calls).not.toContain(step)
+    stamp(30)
+    await main(["--tick"], deps)
+    expect(calls).toContain(step)
   })
 
   it("never runs the WhatsApp clock on Windows", async () => {

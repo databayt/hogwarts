@@ -87,6 +87,16 @@ function takeLock(fsx, lock, now) {
   }
 }
 
+/** Replies are read every 25 minutes, as loop.sh does every 30. No readable stamp means they never were. */
+function repliesDue(fsx, repo, now) {
+  try {
+    const last = Date.parse(JSON.parse(fsx.readFileSync(path.join(repo, "scripts/crm/.data/funnel-loop/inbox-imap.json"), "utf8")).last);
+    return !(now - last < 25 * 60_000);
+  } catch {
+    return true;
+  }
+}
+
 async function healthy(fetcher, url) {
   try {
     return (await fetcher(`${url}/healthz`, { signal: AbortSignal.timeout(10_000) })).status === 200;
@@ -186,6 +196,8 @@ export async function main(argv, deps = {}) {
         return 1;
       }
       try {
+        // On the Mac loop.sh reads the replies. Without this the email clock stops after two hours unread.
+        if (win && repliesDue(fsx, repo, now().getTime())) script("inbox.ts", ["--mailbox=sales@databayt.org", "--apply"], 3 * 60_000);
         code = clocks();
       } finally {
         // Renew first: a long run may have outlived the lease, and a push needs it.
