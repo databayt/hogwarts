@@ -10,8 +10,10 @@ import type { Locale } from "@/components/internationalization/config"
 import { getDictionary } from "@/components/internationalization/dictionaries"
 import { LumosLessonContent } from "@/components/lumos/dashboard/lesson/content"
 import { getLessonContent } from "@/components/lumos/data/catalog/get-lesson-content"
+import { getLessonStudy } from "@/components/lumos/data/catalog/get-lesson-study"
 import { getLessonWithProgress } from "@/components/lumos/data/catalog/get-lesson-with-progress"
 import { getSubjectDisplayName } from "@/components/lumos/data/catalog/subject-title"
+import { LessonStudySection } from "@/components/lumos/lesson/study"
 import { BreadcrumbTitle } from "@/components/saas-dashboard/breadcrumb-title"
 import { LessonLiveStrip } from "@/components/school-dashboard/live/lesson-live-strip"
 
@@ -59,12 +61,15 @@ export default async function LumosLessonPage({ params }: Props) {
   // The `[slug]` crumb between "Courses" and this lesson is a catalog slug
   // (`sd-g10-literature`) — show the subject's own name in the viewer's
   // language instead.
-  const subjectTitle = await getSubjectDisplayName(
-    lesson.chapter.course.id,
-    lesson.chapter.course.title,
-    schoolId,
-    lang
-  )
+  const [subjectTitle, study] = await Promise.all([
+    getSubjectDisplayName(
+      lesson.chapter.course.id,
+      lesson.chapter.course.title,
+      schoolId,
+      lang
+    ),
+    getLessonStudy(lesson),
+  ])
 
   return (
     <>
@@ -98,6 +103,14 @@ export default async function LumosLessonPage({ params }: Props) {
         subdomain={subdomain}
         lesson={lesson}
         quizQuestions={lessonContent.questions}
+        study={
+          study && (
+            <LessonStudySection
+              study={study}
+              dictionary={dictionary.lumos || {}}
+            />
+          )
+        }
         // Identifies the viewer in the forensic watermark on the lesson's
         // video and materials. Without it neither renders a mark.
         viewer={{

@@ -29,6 +29,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
+import { cdn } from "@/lib/cdn"
 import { gradeLabel as formatGrade } from "@/lib/grade"
 import { enqueue } from "@/lib/offline/outbox"
 import { cn } from "@/lib/utils"
@@ -80,7 +81,6 @@ import {
   updateLessonProgress,
 } from "./catalog-actions"
 import { submitLessonQuiz } from "./quiz-actions"
-import { cdn } from "@/lib/cdn"
 
 interface LumosLessonContentProps {
   dictionary: Record<string, unknown>
@@ -99,6 +99,8 @@ interface LumosLessonContentProps {
    * material viewer. Neither renders a mark when this is absent.
    */
   viewer?: { id: string; email: string | null }
+  /** Summary, homework and free links, rendered on the server. */
+  study?: React.ReactNode
 }
 
 // When a lesson has no playable video of its own (no approved lesson video, or
@@ -127,6 +129,7 @@ export function LumosLessonContent({
   lesson,
   quizQuestions,
   viewer,
+  study,
 }: LumosLessonContentProps) {
   const router = useRouter()
   // The page passes the `lumos` subtree (dictionary.lumos) as `dictionary`,
@@ -1184,6 +1187,8 @@ export function LumosLessonContent({
             : d?.markAsComplete || "Mark as Complete"}
         </button>
       </section>
+
+      {study}
 
       {/* Resources — legacy attachments + catalog lesson materials */}
       {resourceCount > 0 && (

@@ -39,6 +39,8 @@ import { randomUUID } from "crypto"
 import fs from "fs"
 import path from "path"
 import type {
+  BloomLevel,
+  DifficultyLevel,
   Prisma,
   PrismaClient,
   QuestionType,
@@ -127,6 +129,9 @@ interface CQuestion {
   options?: string[]
   answer: string | number | boolean | string[]
   explanation?: string
+  /** Set by the catalog's study packs; older banks carry neither. */
+  difficulty?: "easy" | "medium" | "hard"
+  level?: Lowercase<BloomLevel>
 }
 interface CExam {
   id: string
@@ -885,8 +890,14 @@ async function seedAssessments(
       catalogLessonId: lessonId ?? (chapterId ? spread(chapterId) : null),
       questionText: q.question,
       questionType: type,
-      difficulty,
-      bloomLevel: type === "SHORT_ANSWER" ? "UNDERSTAND" : "REMEMBER",
+      difficulty: q.difficulty
+        ? (q.difficulty.toUpperCase() as DifficultyLevel)
+        : difficulty,
+      bloomLevel: q.level
+        ? (q.level.toUpperCase() as BloomLevel)
+        : type === "SHORT_ANSWER"
+          ? "UNDERSTAND"
+          : "REMEMBER",
       points: 1,
       options: buildOptions(q, lang),
       sampleAnswer:
