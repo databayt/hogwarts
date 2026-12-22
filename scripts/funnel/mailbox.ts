@@ -26,6 +26,9 @@ export const isSalesMailbox = (mailbox: string): boolean =>
 
 /** Keychain password for the mailbox, or "" when the item is absent. */
 export function keychainPassword(account: string = SALES_MAILBOX): string {
+  // Windows has no Keychain: the Kun app hands the password over for the run.
+  if (account === SALES_MAILBOX && process.env.SALES_SMTP_PASSWORD)
+    return process.env.SALES_SMTP_PASSWORD
   if (process.platform !== "darwin") return ""
   const res = spawnSync(
     "security",

@@ -51,6 +51,7 @@ import {
   sendThroughLine,
   workflowIsActive,
 } from "./send"
+import { sendOnce } from "./send-once"
 import {
   addEvent,
   loadAllLedgers,
@@ -255,7 +256,19 @@ export async function runFollowups(): Promise<void> {
     try {
       if (row.lane === "email") {
         if (!REPLY_TO) throw new Error("--reply-to / FUNNEL_MAILBOX missing")
-        const id = await sendEmailTouch(row.to, m.subject ?? "", m.text, fromFor(g.variant.lang), REPLY_TO)
+        // A ledger from the other computer whose school left the CRM has no address.
+        if (!row.to) continue
+        const once = await sendOnce(
+          { companyId: row.companyId, lane: "email", touch: act.n, wave, variant: g.variant.id },
+          () => sendEmailTouch(row.to, m.subject ?? "", m.text, fromFor(g.variant.lang), REPLY_TO)
+        )
+        if (!once.sent) {
+          // Not "✗ [": the email clock reads that as the mail server's refusal.
+          console.log(`    · not sent [${wave}] ${row.companyId}: ${once.why}`)
+          continue
+        }
+        if (once.warning) console.log(`    ! ${once.warning}`)
+        const id = once.value
         await t.rest("PATCH", `companies/${row.companyId}`, {
           outreachStatus: "SENT",
           lastOutreachAt: now.toISOString(),

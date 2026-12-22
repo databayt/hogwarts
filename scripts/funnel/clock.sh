@@ -23,16 +23,22 @@ mkdir -p "$(dirname "$LOG")"
 cd "$REPO" || exit 1
 
 tick() {
-  export TWENTY_API_URL=http://localhost:3100
+  # The public address: the tunnel on :3100 dropped four times on 21 Dec and stopped the emails.
+  export TWENTY_API_URL="${TWENTY_API_URL:-https://crm-api.databayt.org}"
   export TWENTY_API_KEY="$(security find-generic-password -s databayt-twenty -a hogwarts -w 2>/dev/null)"
   if ! curl -s -m 10 -o /dev/null -w '%{http_code}' "$TWENTY_API_URL/healthz" | grep -q 200; then
-    echo "[$(date '+%F %T')] wait: the CRM is down on :3100"; return 0
+    echo "[$(date '+%F %T')] wait: the CRM does not answer"; return 0
   fi
   # node + tsx directly, not pnpm exec: tick.ts is spawned with the same loader.
   node --import tsx scripts/funnel/clock.ts "$@"; local wa=$?
   node --import tsx scripts/funnel/email-clock.ts "$@"; local em=$?
   [ "$wa" = 0 ] && [ "$em" = 0 ]
 }
+
+# Two computers share the work: the Node launcher takes the lease and syncs the files first.
+if [ "${SALES_SHARED:-}" = 1 ] || grep -qE "^SALES_SHARED=[\"']?1" .env 2>/dev/null; then
+  case "${1:---tick}" in --tick|--dry) exec node scripts/funnel/clock.mjs "${1:---tick}" ;; esac
+fi
 
 case "${1:---tick}" in
   --dry) tick --dry ;;

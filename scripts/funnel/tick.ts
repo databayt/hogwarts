@@ -105,6 +105,7 @@ import {
   WORKFLOW_NAME,
   workflowIsActive,
 } from "./send"
+import { sendOnce } from "./send-once"
 import {
   appendRows,
   loadAllLedgers,
@@ -448,13 +449,20 @@ async function main() {
       }
       const m = pick(r)
       try {
-        const id = await sendEmailTouch(
-          r.to,
-          m.subject ?? "",
-          m.text,
-          fromFor(m.v.lang),
-          REPLY_TO
+        const once = await sendOnce(
+          { companyId: r.id, lane: "email", touch: 1, wave: WAVE, variant: m.v.id },
+          () => sendEmailTouch(r.to, m.subject ?? "", m.text, fromFor(m.v.lang), REPLY_TO)
         )
+        if (!once.sent) {
+          console.log(`    · not sent [${r.seg}] ${r.id}: ${once.why}`)
+          if (once.why !== "claimed") break
+          // A note and no touch: the school is settled and the brake stays quiet.
+          if (!loadLedger(WAVE).rows.some((x) => x.companyId === r.id))
+            rows.push(skippedRow(r, m.v.id, "claimed by another run"))
+          continue
+        }
+        if (once.warning) console.log(`    ! ${once.warning}`)
+        const id = once.value
         await t.rest("PATCH", `companies/${r.id}`, {
           stage: "CONTACTED",
           outreachStatus: "SENT",
