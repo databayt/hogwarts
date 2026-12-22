@@ -32,6 +32,11 @@ import {
 import { twentyClient } from "./twenty-rest"
 
 const APPLY = process.argv.includes("--apply")
+/** --only=a,b — these fields and no others (somebody else's planned fields stay theirs to add). */
+const ONLY = process.argv
+  .find((a) => a.startsWith("--only="))
+  ?.slice("--only=".length)
+  .split(",")
 
 type MetaField = {
   id: string
@@ -117,6 +122,7 @@ async function main() {
     console.log(`\n${objectName} (${obj.id})`)
 
     for (const f of fields) {
+      if (ONLY && !ONLY.includes(f.name)) continue
       if (existing.has(f.name)) {
         // SELECT options: append the missing ones, never drop or rewrite a
         // live option — rows store the VALUE, so a dropped option orphans them.
