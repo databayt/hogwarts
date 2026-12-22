@@ -228,10 +228,13 @@ export async function runFollowups(): Promise<void> {
   let refused = 0
   for (const d of due) {
     const { row, wave, act } = d
-    const g = checkFollowUp(loadProposal(wave), row.companyId, act.n, variants, env)
+    const prop = loadProposal(wave)
+    const g = checkFollowUp(prop, row.companyId, act.n, variants, env)
     if (!g.ok) {
-      // An old batch approved without this follow-up stays as it is: not a fault to report every run.
-      if (g.why.endsWith(`was never approved with ${wave}`)) {
+      // An old batch that never had this follow-up stays as it is: not a fault to report every run.
+      // One that had an earlier version of it is a fault: a new text needs its yes carried over.
+      const id = g.why.match(/^follow-up (\S+)@\d+ was never approved with /)?.[1]
+      if (id && !prop?.followUps?.some((f) => f.id.split("@")[0] === id)) {
         console.log(`    · held [${wave}] ${row.companyId} — ${g.why}`)
         continue
       }
@@ -283,7 +286,6 @@ export async function runFollowups(): Promise<void> {
         let via: { messageId: string } | null = null
         if (useLine && !lineDown) {
           if (lineSent > 0) await jitterPause()
-          const prop = loadProposal(wave)
           const out = await sendThroughLine({
             wave,
             companyId: row.companyId,
