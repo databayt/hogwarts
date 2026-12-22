@@ -230,6 +230,11 @@ export async function runFollowups(): Promise<void> {
     const { row, wave, act } = d
     const g = checkFollowUp(loadProposal(wave), row.companyId, act.n, variants, env)
     if (!g.ok) {
+      // An old batch approved without this follow-up stays as it is: not a fault to report every run.
+      if (g.why.endsWith(`was never approved with ${wave}`)) {
+        console.log(`    · held [${wave}] ${row.companyId} — ${g.why}`)
+        continue
+      }
       refused++
       console.log(`    ✗ REFUSED [${wave}] ${row.companyId} — ${g.why}`)
       continue
