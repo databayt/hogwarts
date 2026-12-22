@@ -142,7 +142,21 @@ interface CExam {
   totalMarks?: number
   passingMarks?: number
   questions?: CQuestion[]
+  /** Lesson quizzes point at the bank's questions instead of repeating them. */
+  questionIds?: string[]
 }
+
+/** An exam's questions: those it carries, then those it names by id in the banks. */
+export function examQuestions<Q extends { id: string }>(
+  exam: { questions?: Q[]; questionIds?: string[] },
+  bank: Map<string, Q>
+): Q[] {
+  return [
+    ...(exam.questions ?? []),
+    ...(exam.questionIds ?? []).flatMap((id) => bank.get(id) ?? []),
+  ]
+}
+
 interface Renames {
   subjects: {
     from: string
@@ -855,12 +869,15 @@ async function seedAssessments(
 
   // One row per question text; qbank placement first, exam-only questions at their exam's scope.
   const byText = new Map<string, { q: CQuestion; scope: Scope }>()
+  const byId = new Map(
+    banks.flatMap((b) => b.qs.map((q) => [q.id, q] as const))
+  )
   for (const b of banks)
     for (const q of b.qs)
       if (!byText.has(q.question)) byText.set(q.question, { q, scope: b.scope })
   for (const e of exams)
     for (const x of e.exams)
-      for (const q of x.questions ?? [])
+      for (const q of examQuestions(x, byId))
         if (!byText.has(q.question))
           byText.set(q.question, { q, scope: e.scope })
 
@@ -929,7 +946,7 @@ async function seedAssessments(
     for (const x of e.exams) {
       const qids = [
         ...new Set(
-          (x.questions ?? [])
+          examQuestions(x, byId)
             .map((q) => idByText.get(q.question))
             .filter((v): v is string => !!v)
         ),
