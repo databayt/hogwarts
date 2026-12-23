@@ -63,13 +63,19 @@ export interface Proposal {
 export interface RenderEnv {
   media?: { video?: VideoAsset }
   deck: string
+  /** The phone in the signature. It lives in the shared sending policy, never in this public repo. */
+  phone?: string
 }
 
 /** The text the owner approves: everything but the school's name. */
 export function renderedTemplate(v: Variant, env: RenderEnv): string {
   const video = v.video?.url ?? env.media?.video?.url ?? ""
   const fill = (s: string) =>
-    s.replaceAll("{video}", video).replaceAll("{deck}", env.deck)
+    // With no phone the hole stays, so the hash differs and nothing goes out.
+    s
+      .replaceAll("{video}", video)
+      .replaceAll("{deck}", env.deck)
+      .replaceAll("{phone}", env.phone || "{phone}")
   const text = [v.subject ? fill(v.subject) : "", ...v.body.map(fill)].join("\n")
   // The yes covers the prices too: a changed price list asks again.
   return text.includes("{price}") ? `${text}\n${priceTable()}` : text

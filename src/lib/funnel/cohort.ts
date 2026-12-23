@@ -45,6 +45,8 @@ export interface Policy {
   /** Informational: the line's gate enforces these on every send. */
   cap: string
   quietHours: string
+  /** The phone in the email signature: shared between the computers with the policy, never in git. */
+  signPhone?: string
 }
 
 const isOpener = (v: Variant) => v.touch === undefined || v.touch === 1
@@ -73,6 +75,7 @@ export function buildPolicy(
       film: videoUrlOf(v, env.media),
     })),
     followUps: followUpsFor([{ lane } as ProposalRow], variants, env),
+    ...(env.phone ? { signPhone: env.phone } : {}),
     cap: "enforced by the sales line's daily cap on every send",
     quietHours: "enforced by the sales line's hours gate on every send",
   }

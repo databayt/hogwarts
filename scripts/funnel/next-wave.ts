@@ -28,7 +28,8 @@
  *   --approve-policy --by <login>
  *                           ROLLING QUEUE: one standing yes (order bottom, whatsapp, cohorts of
  *                           10, the variants' hashes) for tick --rolling; stales on a template change
- *                           (--lane=email: the same yes for the email clock, policy-email.json)
+ *                           (--lane=email: the same yes for the email clock, policy-email.json;
+ *                           --phone "+…" sets the phone of the signature, kept from then on)
  *   --resume <cN> --by <login>
  *                           the checkpoint after a cohort's 10 first touches
  *   --approve <wave> --by <login>
@@ -134,7 +135,10 @@ function approvePolicy() {
   const by = opt("by")
   if (!by) throw new Error("usage: next-wave.ts --approve-policy --by <login>")
   const lane = LANE_ONLY === "email" ? "email" : "whatsapp"
-  const pol = buildPolicy(loadVariants(), renderEnv(DECK_URL), by, new Date(), lane)
+  const env = renderEnv(DECK_URL)
+  const phone = opt("phone")
+  if (phone && !/^\+\d[\d ]{7,18}$/.test(phone)) throw new Error("--phone: use +966 5…, digits and spaces only")
+  const pol = buildPolicy(loadVariants(), phone ? { ...env, phone } : env, by, new Date(), lane)
   if (lane === "email") {
     pol.cap = "enforced by the email clock on every send"
     pol.quietHours = "enforced by the email clock on every send"

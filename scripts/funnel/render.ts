@@ -98,6 +98,7 @@ async function main() {
     school,
     ...personalOf(co, railOf(co.country, toE164(co.schoolPhone, co.country))),
     deck: DECK_URL,
+    phone: env.phone,
     video: videoUrlOf(g.variant, loadMedia()),
   })
   out({

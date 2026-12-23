@@ -106,7 +106,7 @@ export function loadMedia(): { video?: VideoAsset } {
 
 /** What a rendered body depends on besides the school's name. */
 export function renderEnv(deck: string): RenderEnv {
-  return { media: loadMedia(), deck }
+  return { media: loadMedia(), deck, phone: loadPolicy("email")?.signPhone }
 }
 
 export function proposalFile(wave: string): string {

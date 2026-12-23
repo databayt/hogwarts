@@ -9,7 +9,7 @@ import {
   nextWaveId,
   supersedeProposal,
 } from "@/lib/funnel/proposal"
-import type { Variant } from "@/lib/funnel/waves"
+import { renderVariant, type Variant } from "@/lib/funnel/waves"
 
 const v: Variant = {
   id: "wa-ar@2",
@@ -52,6 +52,23 @@ describe("wave gate", () => {
     expect(bodyHash(own, env("https://v/1.mp4"))).not.toBe(
       bodyHash(v, env("https://v/1.mp4"))
     )
+  })
+})
+
+describe("the phone in the signature", () => {
+  const signed = { ...v, body: ["hi {school}", "sales@x · {phone} · x.com"] }
+  const at = (phone?: string) => ({ ...env("https://v/1.mp4"), phone })
+
+  it("is part of the yes: a computer without it, or with another, sends nothing", () => {
+    const a = approveProposal(buildProposal("w2", rows, [signed], at("+000 1")), "owner")
+    expect(checkApproval(a, "c1", [signed], at("+000 1")).ok).toBe(true)
+    expect(checkApproval(a, "c1", [signed], at()).ok).toBe(false)
+    expect(checkApproval(a, "c1", [signed], at("+000 2")).ok).toBe(false)
+  })
+  it("is written in the text, and leaves no gap when there is none", () => {
+    const ctx = { school: "S", deck: "d" }
+    expect(renderVariant(signed, { ...ctx, phone: "+000 1" }).text).toContain("sales@x · +000 1 · x.com")
+    expect(renderVariant(signed, ctx).text).toContain("sales@x · x.com")
   })
 })
 

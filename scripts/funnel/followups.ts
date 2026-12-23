@@ -194,6 +194,7 @@ export async function runFollowups(): Promise<void> {
               school: row.name,
               country: co?.country,
               deck: DECK_URL,
+              phone: env.phone,
               video: videoUrlOf(proposalOk, media),
             }).text
           : ""
@@ -246,6 +247,7 @@ export async function runFollowups(): Promise<void> {
       school: row.name,
       country: companies.get(row.companyId)?.country,
       deck: DECK_URL,
+      phone: env.phone,
       video: videoUrlOf(g.variant, media),
     })
     if (TEST_TO) {

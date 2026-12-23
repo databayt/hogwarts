@@ -240,6 +240,7 @@ async function main() {
         country: r.country,
         line: r.line,
         deck: DECK_URL,
+        phone: env.phone,
         video: videoUrlOf(v, media),
       }),
     }

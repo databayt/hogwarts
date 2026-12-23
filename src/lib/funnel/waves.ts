@@ -132,7 +132,7 @@ export function videoUrlOf(v: Variant, media?: { video?: VideoAsset }): string {
 
 export function renderVariant(
   v: Variant,
-  ctx: { school: string; deck: string; video?: string } & Personal
+  ctx: { school: string; deck: string; video?: string; phone?: string } & Personal
 ): { subject?: string; text: string } {
   const video = ctx.video ?? v.video?.url ?? ""
   const line = (ctx.line ?? "").trim()
@@ -147,6 +147,8 @@ export function renderVariant(
       .replaceAll("{school}", schoolName(ctx.school, v.lang))
       .replaceAll("{deck}", ctx.deck)
       .replaceAll("{video}", video)
+      // The signature's phone. Without one its separator goes too.
+      .replace(ctx.phone ? /\{phone\}/g : /\{phone\}( · )?/g, () => ctx.phone ?? "")
       // A country with no price: the sentence goes with the space after it.
       .replace(price ? /\{price\}/g : /\{price\}\s*/g, () => price)
       // Last, so a line a person wrote is never read as a template.
