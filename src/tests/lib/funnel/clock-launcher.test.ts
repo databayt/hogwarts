@@ -105,6 +105,15 @@ describe("clock launcher", () => {
     expect(win.calls).toEqual([])
   })
 
+  it("a dry run on Windows pulls the batches first, and never takes the lease or pushes", async () => {
+    const { deps, calls } = setup({ SALES_SHARED: "1" }, {}, "win32")
+    expect(await main(["--dry"], deps)).toBe(0)
+    expect(calls).toEqual(["shared-sync.ts pull", "email-clock.ts --dry"])
+    const bad = setup({ SALES_SHARED: "1" }, { "shared-sync.ts pull": 1 }, "win32")
+    expect(await main(["--dry"], bad.deps)).toBe(1)
+    expect(bad.calls).toEqual(["shared-sync.ts pull"])
+  })
+
   it("waits when the CRM does not answer, and while another run holds the lock", async () => {
     const down = setup({ SALES_SHARED: "1" })
     down.deps.fetcher = (async () => Promise.reject(new Error("down"))) as unknown as typeof fetch

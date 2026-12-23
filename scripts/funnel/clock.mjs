@@ -2,7 +2,7 @@
 // The outreach clock's launcher for macOS and Windows: what clock.sh --tick and --dry do, in Node.
 //
 //   node scripts/funnel/clock.mjs --tick        one run
-//   node scripts/funnel/clock.mjs --dry         what it would do now; no lease, no pull, no push
+//   node scripts/funnel/clock.mjs --dry         what it would do now; no lease, no push, and a pull only on Windows
 //   node scripts/funnel/clock.mjs --install | --uninstall | --status     Windows only (schtasks)
 //
 // With SALES_SHARED=1 (two computers): lease, pull, email clock, push, release. A lease held by the
@@ -177,9 +177,16 @@ export async function main(argv, deps = {}) {
       const em = script("email-clock.ts", args, 8 * 60_000);
       return wa === 0 && em === 0 ? 0 : 1;
     };
+    const sync = (v) => script("shared-sync.ts", [v], 2 * 60_000);
+    if (dry && win && shared) {
+      // A new laptop has no batches yet, and its dry run is compared with the Mac's. A pull only reads from kun.
+      if (sync("pull") !== 0) {
+        note("pull failed: this computer has no fresh copy of the batches");
+        return 1;
+      }
+    }
     if (dry || !shared) return clocks();
 
-    const sync = (v) => script("shared-sync.ts", [v], 2 * 60_000);
     const took = sync("take");
     if (took === 3) {
       note("the other computer is running the outreach: nothing to do");
