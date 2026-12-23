@@ -54,7 +54,7 @@
  * Drafts already held one · rejected = the text broke a rule, a person writes it.
  */
 import { spawnSync } from "node:child_process"
-import { createHmac, randomUUID } from "node:crypto"
+import { randomUUID } from "node:crypto"
 import {
   existsSync,
   mkdirSync,
@@ -79,6 +79,7 @@ import {
   isAddress,
   isArabic,
   judge,
+  leadHash,
   normId,
   parseModelOut,
   repliedIds,
@@ -204,11 +205,8 @@ async function findCompany(
 
 /** The sender as a keyed hash: the ledger can tell two people apart, nobody can read who. */
 function leadKeyOf(from: string): string | undefined {
-  const secret = (process.env.SALES_LINE_SECRET ?? "").trim()
   const addr = senderAddress(from).toLowerCase()
-  return secret && isAddress(addr)
-    ? createHmac("sha256", secret).update(addr).digest("hex").slice(0, 32)
-    : undefined
+  return isAddress(addr) ? leadHash(addr, process.env.SALES_LEAD_KEY) : undefined
 }
 
 /** Tell the door ledger who wrote and who was answered. Stops at the first refusal; the next run goes on. */

@@ -13,7 +13,7 @@
  *  - A draft promises no price or discount, carries no credential and no link
  *    we cannot prove; a draft that does is thrown away and a person answers.
  */
-import { createHash } from "node:crypto"
+import { createHash, createHmac } from "node:crypto"
 
 import {
   classifySchoolReply,
@@ -545,6 +545,15 @@ export interface IndexItem {
   leadKey?: string
   /** What the door ledger already knows about this message. */
   doorSaved?: "open" | "answered"
+}
+
+/**
+ * The sender as a keyed hash. The key is SALES_LEAD_KEY and nothing else: with a
+ * fallback, a changed line secret would make every past sender look new.
+ */
+export const leadHash = (addr: string, key: string | undefined): string | undefined => {
+  const k = (key ?? "").trim()
+  return k ? createHmac("sha256", k).update(addr).digest("hex").slice(0, 32) : undefined
 }
 
 /** Messages the door ledger still has to hear about: a new lead, or its answer. */

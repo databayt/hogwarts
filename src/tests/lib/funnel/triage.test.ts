@@ -8,6 +8,7 @@ import {
   encodeHeader,
   formReplyTo,
   judge,
+  leadHash,
   parseModelOut,
   parseRefHeaders,
   repliedIds,
@@ -378,5 +379,17 @@ describe("the draft as MIME", () => {
     expect(replySubject("Re: Re: hi")).toBe("Re: hi")
     expect(replySubject("hello")).toBe("Re: hello")
     expect(encodeHeader("plain")).toBe("plain")
+  })
+})
+
+describe("leadHash", () => {
+  it("keeps one sender under one key, whatever the line secret is", () => {
+    expect(leadHash("someone@example.com", " k1 \n")).toBe(leadHash("someone@example.com", "k1"))
+    expect(leadHash("someone@example.com", "k1")).toMatch(/^[0-9a-f]{32}$/)
+    expect(leadHash("someone@example.com", "k2")).not.toBe(leadHash("someone@example.com", "k1"))
+  })
+  it("records nothing without a key", () => {
+    expect(leadHash("someone@example.com", undefined)).toBeUndefined()
+    expect(leadHash("someone@example.com", "  ")).toBeUndefined()
   })
 })
