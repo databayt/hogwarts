@@ -24,6 +24,7 @@ import {
   parsePacket,
   safeDrafts,
   saveBusiness,
+  screenStatus,
   sendTimes,
   textHash,
   topBusiness,
@@ -70,7 +71,7 @@ const ofBusiness = (r: BusinessRow): Row => {
   const open = r.status === "queued" || r.status === "held"
   return {
     id: `databayt:${r.id}`, brand: "databayt", kind: "opener", name: r.name, to: r.to, subject: r.subject, body: r.body,
-    status: r.status, edited: r.edited, canEdit: open, canHold: open, canTop: open, note: r.note, sentAt: r.sentAt,
+    ...screenStatus(r.status, r.note), edited: r.edited, canEdit: open, canHold: open, canTop: open, sentAt: r.sentAt,
   }
 }
 
@@ -133,7 +134,7 @@ async function list() {
   const status = readJson<{ why?: string; needsPerson?: boolean }>(join(STATE, "databayt/email-clock.json"))
   const queued = [...mine, ...s.open].filter((r) => r.status === "queued")
   const held = [...mine, ...s.open].filter((r) => r.status === "held")
-  const gone = [...mine.filter((r) => r.sentAt), ...s.sent].sort((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? "")).slice(0, 50)
+  const gone = [...mine.filter((r) => r.status !== "queued" && r.status !== "held"), ...s.sent].sort((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? "")).slice(0, 50)
   const waiting = (b: string) => queued.filter((r) => r.brand === b).length
   return {
     asOf: now.toISOString(),

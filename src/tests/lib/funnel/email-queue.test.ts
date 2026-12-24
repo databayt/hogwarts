@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { emailStep } from "@/lib/funnel/email-clock"
 import {
   businessEmail, businessStep, cleanText, emptyQueue, holdBusiness, isHeldBy, overrideFor, parsePacket, safeDrafts,
+  screenStatus,
   saveBusiness, sendTimes, textHash, topBusiness, withOverride, type BusinessQueue, type BusinessRow,
 } from "@/lib/funnel/email-queue"
 
@@ -93,6 +94,12 @@ describe("a person's changes", () => {
     expect(withOverride({ subject: "S", text: "B" }, overrideFor(o, "a", 1))).toEqual({ subject: "S", text: "B" })
     expect([isHeldBy(o, "a", 2), isHeldBy(o, "a", 1), isHeldBy(o, "b", 2)]).toEqual([true, false, false])
   })
+})
+
+it("the screen is told one of its five states, whatever the row says", () => {
+  expect(["queued", "held", "sent", "failed", "bounced"].map((s) => screenStatus(s, "n"))).toEqual(["queued", "held", "sent", "failed", "bounced"].map((status) => ({ status, note: "n" })))
+  expect(screenStatus("replied", "")).toMatchObject({ status: "sent", note: expect.stringMatching(/replied/) })
+  expect(screenStatus("opted_out", "")).toMatchObject({ status: "sent", note: expect.stringMatching(/stop/) })
 })
 
 describe("filling", () => {

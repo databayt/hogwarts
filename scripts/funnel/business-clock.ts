@@ -3,6 +3,7 @@
  *
  *   tsx scripts/funnel/business-clock.ts          decide, and do it
  *   tsx scripts/funnel/business-clock.ts --dry    decide and print
+ *   ... --dry --show --at=<ISO>                   rehearse another hour, and read the email
  *   tsx scripts/funnel/business-clock.ts --clear  a person looked at the brake: go on
  *
  * clock.mjs runs it on the Mac before the school clock, under the same lease and
@@ -17,7 +18,7 @@ import { BUSINESS_WAVE, businessStep, type QueueStatus } from "@/lib/funnel/emai
 
 import { markContacted, untouched } from "./databayt-crm"
 import { kunApi } from "./kun-api"
-import { flag, loadEnv } from "./lib"
+import { argv, flag, loadEnv } from "./lib"
 import { readConfig, readJson } from "./loop-config"
 import { SALES_MAILBOX } from "./mailbox"
 import { postCard } from "./notify"
@@ -40,7 +41,9 @@ async function main() {
     console.log("the Databayt brake is cleared")
     return
   }
-  const now = new Date()
+  // A rehearsal may pretend it is another hour; a real run never does.
+  const at = DRY ? argv("at") : ""
+  const now = at ? new Date(at) : new Date()
   const config = await readConfig("email", "databayt")
   const listed = await kunApi().listSends(new Date(now.getTime() - 48 * 3_600_000))
   const last = readState<{ last?: string }>("inbox-imap", {}).last
@@ -54,7 +57,7 @@ async function main() {
       (process.env.FUNNEL_SEND ?? "").toLowerCase() === "off" ||
       // Without the shared claims nothing stops a second email or counts the day.
       process.env.SALES_SHARED !== "1",
-    inboxReadAt: last ? Date.parse(last) : null,
+    inboxReadAt: at ? now.getTime() : last ? Date.parse(last) : null,
     sends: listed.ok ? listed.data : null,
     queue,
   })
@@ -62,8 +65,10 @@ async function main() {
   let needsPerson = step.do === "wait" && !!step.needsPerson
   if (step.do === "send") {
     const r = queue.rows.find((x) => x.id === step.id)!
-    if (DRY) why = `would send ${r.id}`
-    else if (!(await untouched(r.id))) {
+    if (DRY) {
+      why = `would send ${r.id} · card ${(await untouched(r.id)) ? "free" : "taken"}`
+      if (flag("show")) console.log(`From: ${FROM}\nTo: ${r.to}\nReply-To: ${SALES_MAILBOX}\nSubject: ${r.subject}\n\n${r.body}\n`)
+    } else if (!(await untouched(r.id))) {
       await settle(r.id, "held", "somebody already wrote to this business, or its card is gone")
       why = "held one: its card has moved on"
     } else {

@@ -262,7 +262,7 @@ export async function runFollowups(): Promise<void> {
       continue
     }
     if (!APPLY) {
-      console.log(`    · would send [${wave}] ${row.companyId} ${g.variant.id} (${row.lane}, due ${act.dueAt.slice(0, 10)})`)
+      console.log(`    · would send [${wave}] ${row.companyId} ${g.variant.id} (${row.lane}, due ${act.dueAt.slice(0, 10)})${m === approved ? "" : " · a person's words"}`)
       continue
     }
     if (sent >= room) {

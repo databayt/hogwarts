@@ -227,3 +227,11 @@ export function businessEmail(d: PacketDraft): { subject: string; body: string }
     : 'Osman\nDatabayt · databayt.org\n\nNot for you? Reply "stop" and we will not write again.'
   return { subject: ar ? `موقع ${d.name}` : `A website for ${d.name}`, body: `${paras}\n\n${end}` }
 }
+
+/** The screen knows five states; an answer is a sent email with a note. Anything else a row may say is shown as it is known. */
+export function screenStatus(status: string, note: string): { status: "queued" | "held" | "sent" | "failed" | "bounced"; note: string } {
+  if (status === "queued" || status === "held" || status === "failed" || status === "bounced") return { status, note }
+  if (status === "replied") return { status: "sent", note: note || "They replied: read it in the sales inbox." }
+  if (status === "opted_out") return { status: "sent", note: note || "They asked us to stop: nothing more goes to them." }
+  return { status: "sent", note }
+}

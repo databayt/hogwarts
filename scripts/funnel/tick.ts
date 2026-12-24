@@ -289,13 +289,14 @@ async function main() {
 
   if (!APPLY) {
     for (const lane of ["whatsapp", "email"] as const) {
+      if (LANE && LANE !== lane) continue
       const batch = laneQueue(lane).slice(0, LIMIT || 10)
       console.log(
         `  ${lane} — next ${batch.length} (dry)${lane === "email" ? ` · transport ${resolveTransport()} · from ${fromFor("ar")} · replies → ${REPLY_TO}` : ""}:`
       )
       for (const r of batch)
         console.log(
-          `    [${r.seg}] ${r.name.slice(0, 48)} → ${r.to}  (${pick(r).v.id}${WAVE ? (() => { const g = gate(r); return g.ok ? ", approved" : `, would REFUSE: ${g.why}` })() : ""})`
+          `    [${r.seg}] ${r.name.slice(0, 48)} → ${r.to}  (${pick(r).v.id}${WAVE ? (() => { const g = gate(r); return g.ok ? ", approved" : `, would REFUSE: ${g.why}` })() : ""}${r.lane === "email" && pick(r).text === overrideFor(overrides, r.id, 1)?.body ? ", a person's words" : ""})`
         )
       console.log("")
     }
