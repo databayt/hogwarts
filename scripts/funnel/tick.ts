@@ -72,6 +72,7 @@ import {
   sentCount,
   stampCohort,
 } from "@/lib/funnel/cohort"
+import { isHeldBy, overrideFor, withOverride } from "@/lib/funnel/email-queue"
 import { buildProposal, checkApproval, type Proposal } from "@/lib/funnel/proposal"
 import {
   chooseVariant,
@@ -105,6 +106,7 @@ import {
   WORKFLOW_NAME,
   workflowIsActive,
 } from "./send"
+import { loadOverrides } from "./queue-store"
 import { sendOnce } from "./send-once"
 import {
   appendRows,
@@ -228,22 +230,22 @@ async function main() {
       )
   }
   const gate = (r: QueueRow) => checkApproval(proposal, r.id, variants, env)
+  const overrides = loadOverrides()
   const pick = (r: QueueRow) => {
     const fixed = proposal?.rows.find((x) => x.companyId === r.id)?.variantId
     const v =
       variants.find((x) => x.id === fixed) ??
       chooseVariant(r.id, r.lane, variants, stats, r.lang, marketOf(r.seg))
-    return {
-      v,
-      ...renderVariant(v, {
-        school: r.name,
-        country: r.country,
-        line: r.line,
-        deck: DECK_URL,
-        phone: env.phone,
-        video: videoUrlOf(v, media),
-      }),
-    }
+    const approved = renderVariant(v, {
+      school: r.name,
+      country: r.country,
+      line: r.line,
+      deck: DECK_URL,
+      phone: env.phone,
+      video: videoUrlOf(v, media),
+    })
+    // A person's own words for this one school win over the approved text.
+    return { v, ...(r.lane === "email" ? withOverride(approved, overrideFor(overrides, r.id, 1)) : approved) }
   }
   let refused = 0
   const refuse = (r: QueueRow, why: string) => {
@@ -266,7 +268,9 @@ async function main() {
   )
 
   if (TEST_TO) {
-    const batch = laneQueue(LANE).slice(0, LIMIT)
+    const batch = laneQueue(LANE)
+    .filter((r) => r.lane !== "email" || !isHeldBy(overrides, r.id, 1))
+    .slice(0, LIMIT)
     if (!batch.length)
       throw new Error(`nothing in the ${LANE} lane for segment ${SEGMENT}.`)
     console.log(

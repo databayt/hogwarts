@@ -38,7 +38,7 @@ function machineToken(): string {
 }
 
 /** The loop settings for one network; the last good copy when kun cannot be reached. */
-export async function readConfig(network: "whatsapp" | "email" = "whatsapp"): Promise<ClockConfig | null> {
+export async function readConfig(network: "whatsapp" | "email" = "whatsapp", brand = "hogwarts"): Promise<ClockConfig | null> {
   try {
     const res = await fetch(`${process.env.KUN_API || "https://kun.databayt.org"}/api/machine/loops/outreach/config`, {
       headers: { authorization: `Bearer ${machineToken()}` },
@@ -46,7 +46,7 @@ export async function readConfig(network: "whatsapp" | "email" = "whatsapp"): Pr
     })
     if (!res.ok) throw new Error(`http ${res.status}`)
     const doc: unknown = await res.json()
-    const c = parseClockConfig(doc, "hogwarts", network)
+    const c = parseClockConfig(doc, brand, network)
     if (!c) throw new Error("unexpected shape")
     if (!DRY) {
       mkdirSync(STATE_DIR, { recursive: true })
@@ -55,6 +55,6 @@ export async function readConfig(network: "whatsapp" | "email" = "whatsapp"): Pr
     return c
   } catch (e) {
     console.log(`  settings: ${e instanceof Error ? e.message : e}; using the last copy`)
-    return parseClockConfig(readJson(CONFIG_COPY), "hogwarts", network)
+    return parseClockConfig(readJson(CONFIG_COPY), brand, network)
   }
 }

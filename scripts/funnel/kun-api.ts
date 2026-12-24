@@ -95,6 +95,13 @@ export function kunApi(deps: ApiDeps = {}) {
       call("POST", "sends", { action: "import", rows }, (b) =>
         b.ok === true && typeof b.added === "number" ? { added: b.added } : null
       ),
+    /** Every brand's claims since `since`, newest first. */
+    listSends: (since: Date) =>
+      call("GET", `sends?since=${encodeURIComponent(since.toISOString())}`, undefined, (b) =>
+        Array.isArray(b.sends) && b.sends.every((s) => isObj(s) && str(s.wave) && str(s.lane) && str(s.claimedAt))
+          ? (b.sends as { wave: string; lane: string; claimedAt: string }[])
+          : null
+      ),
     listDocs: () =>
       call("GET", "shared", undefined, (b) =>
         Array.isArray(b.docs) && b.docs.every((d) => isObj(d) && str(d.name) && str(d.version))

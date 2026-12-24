@@ -99,6 +99,8 @@ export function emailStep(i: {
   finishedAt: number | null
   rows: LedgerRow[]
   clearedAt: string | null
+  /** Emails other brands sent from the same domain, ms; null when they could not be read. */
+  others?: number[] | null
 }): EmailStep {
   if (i.paused) return { do: "wait", why: "the funnel is paused on this Mac" }
   if (!i.config) return { do: "wait", why: "the loop settings could not be read" }
@@ -113,10 +115,14 @@ export function emailStep(i: {
   }
   if (isQuiet(i.now, i.config, i.tz))
     return { do: "wait", why: `quiet hours (${i.config.quietStart}–${i.config.quietEnd} ${i.tz})` }
-  const n = emailsToday(i.rows, i.now, i.tz)
+  if (i.others === null) return { do: "wait", why: "today's sends could not be read from kun" }
+  const others = i.others ?? []
+  const today = localClock(i.now, i.tz).date
+  const n = emailsToday(i.rows, i.now, i.tz) + others.filter((ms) => localClock(new Date(ms), i.tz).date === today).length
   const cap = emailCap(i.rows, i.config.dailyCap)
   if (n >= cap) return { do: "wait", why: `daily cap reached (${n}/${cap})` }
-  const last = lastEmail(i.rows)
+  const own = lastEmail(i.rows)
+  const last = own === null && !others.length ? null : Math.max(own ?? 0, ...others)
   if (last !== null && i.now.getTime() < last + EMAIL_GAP_MS + gapAfter(last))
     return { do: "wait", why: "the gap since the last email" }
   if (i.inboxReadAt === null || i.now.getTime() - i.inboxReadAt > INBOX_FRESH_MS)

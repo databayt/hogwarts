@@ -31,6 +31,7 @@ import {
   whatsappClosed,
   type NextAction,
 } from "@/lib/funnel/followup"
+import { isHeldBy, overrideFor, withOverride } from "@/lib/funnel/email-queue"
 import { checkFollowUp } from "@/lib/funnel/proposal"
 import {
   followUpVariant,
@@ -51,6 +52,7 @@ import {
   sendThroughLine,
   workflowIsActive,
 } from "./send"
+import { loadOverrides } from "./queue-store"
 import { sendOnce } from "./send-once"
 import {
   addEvent,
@@ -111,6 +113,7 @@ export async function runFollowups(): Promise<void> {
   const lanePass = (r: LedgerRow) => !LANE || r.lane === LANE
   const waClosed = whatsappClosed(variants)
   let unapproved = 0
+  const overrides = loadOverrides()
 
   console.log(
     `\n═══ Follow-ups ${APPLY ? "(APPLY)" : TEST_TO ? "(TEST)" : "(dry)"} — cap ${CAP}, sent today ${sentToday}, room ${room} ═══`
@@ -179,7 +182,10 @@ export async function runFollowups(): Promise<void> {
             })
             .catch(() => {})
         }
-      } else if (act.kind === "touch") due.push({ wave: l.wave, row, act })
+      } else if (act.kind === "touch") {
+        if (row.lane === "email" && isHeldBy(overrides, row.companyId, act.n)) bump("held-by-a-person")
+        else due.push({ wave: l.wave, row, act })
+      }
       else if (act.kind === "draft") {
         console.log(`  ✎ DRAFT ${act.n}  [${l.wave}] ${row.companyId} (${row.lane})`)
         if (!APPLY || TEST_TO) continue
@@ -243,13 +249,14 @@ export async function runFollowups(): Promise<void> {
       console.log(`    ✗ REFUSED [${wave}] ${row.companyId} — ${g.why}`)
       continue
     }
-    const m = renderVariant(g.variant, {
+    const approved = renderVariant(g.variant, {
       school: row.name,
       country: companies.get(row.companyId)?.country,
       deck: DECK_URL,
       phone: env.phone,
       video: videoUrlOf(g.variant, media),
     })
+    const m = row.lane === "email" ? withOverride(approved, overrideFor(overrides, row.companyId, act.n)) : approved
     if (TEST_TO) {
       console.log(`    → ${TEST_TO} [${wave}] ${g.variant.id} (approved) ${waLink(TEST_TO, m.text).slice(0, 100)}…`)
       continue

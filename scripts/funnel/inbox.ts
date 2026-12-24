@@ -51,6 +51,7 @@ import {
   NOT_CONNECTED,
 } from "./mailbox"
 import { postCard } from "./notify"
+import { changeBusiness, loadBusiness } from "./queue-store"
 import { addEvent, loadAllLedgers, readState, writeState } from "./store"
 
 loadEnv()
@@ -136,7 +137,11 @@ async function main() {
           wave: l.wave,
           name: r.name,
         })
-  if (!targets.length) {
+  // Databayt's businesses share the mailbox and live in the email queue, not in a wave (hogwarts#688).
+  const businesses = loadBusiness()
+    .rows.filter((r) => r.status === "sent" && r.sentAt)
+    .map((r) => ({ companyId: r.id, email: r.to, at: r.sentAt!, name: r.name }))
+  if (!targets.length && !businesses.length) {
     console.log("no emailed schools in any wave ledger — nothing to match")
     return
   }
@@ -170,6 +175,20 @@ async function main() {
   for (const m of mail) {
     const key = `${m.from}|${m.subject}|${m.date}`
     if (seen.has(key)) continue
+    const when = receivedAt(m.date)
+    const business = SOURCE === "imap" ? (matchBounce(m, when, businesses) ?? matchSender(m.from, when, businesses)) : null
+    if (business) {
+      matched++
+      const kind = classifySchoolReply(m)
+      console.log(`  ${kind.padEnd(10)} databayt ${business.companyId}`)
+      if (!APPLY) continue
+      seen.add(key)
+      const status = ({ bounce: "bounced", opt_out: "opted_out", reply: "replied" } as const)[kind as "bounce" | "opt_out" | "reply"]
+      if (status) await changeBusiness((q) => ({ ...q, rows: q.rows.map((r) => (r.id === business.companyId ? { ...r, status } : r)) }))
+      const name = businesses.find((b) => b.companyId === business.companyId)!.name
+      if (kind !== "auto_reply") postCard(`*${name}* (Databayt): ${kind}. Read it in ${MAILBOX}.`, "Databayt · email")
+      continue
+    }
     const bounced = matchBounce(m, receivedAt(m.date), targets)
     if (bounced) {
       matched++

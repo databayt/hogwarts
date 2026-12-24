@@ -44,6 +44,7 @@ describe("clock launcher", () => {
       "shared-sync.ts take",
       "shared-sync.ts pull",
       "clock.ts",
+      "business-clock.ts",
       "email-clock.ts",
       "shared-sync.ts take",
       "shared-sync.ts push",
@@ -99,7 +100,7 @@ describe("clock launcher", () => {
     expect(off.calls).toEqual(["clock.ts", "email-clock.ts"])
     const dry = setup({ SALES_SHARED: "1" })
     await main(["--dry"], dry.deps)
-    expect(dry.calls).toEqual(["clock.ts --dry", "email-clock.ts --dry"])
+    expect(dry.calls).toEqual(["clock.ts --dry", "business-clock.ts --dry", "email-clock.ts --dry"])
     const win = setup({}, {}, "win32")
     expect(await main(["--tick"], win.deps)).toBe(1)
     expect(win.calls).toEqual([])

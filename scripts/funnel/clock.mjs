@@ -174,6 +174,8 @@ export async function main(argv, deps = {}) {
       // clock.sh passes nothing on a tick.
       const args = dry ? ["--dry"] : [];
       const wa = win ? 0 : script("clock.ts", args, 6 * 60_000);
+      // Databayt's one email a day goes first; the school clock counts it. Its queue is on the Mac only.
+      if (!win && shared) script("business-clock.ts", args, 3 * 60_000);
       const em = script("email-clock.ts", args, 8 * 60_000);
       return wa === 0 && em === 0 ? 0 : 1;
     };

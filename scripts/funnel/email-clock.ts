@@ -27,14 +27,17 @@ import {
   stampCohort,
 } from "@/lib/funnel/cohort"
 import { EMAIL_TZ, emailsToday, emailStep, type EmailStep } from "@/lib/funnel/email-clock"
+import { isHeldBy, sendTimes } from "@/lib/funnel/email-queue"
 import { buildProposal } from "@/lib/funnel/proposal"
 import { chooseVariant, marketOf, variantStats, type LedgerRow } from "@/lib/funnel/waves"
 
 import { writeCohortDigest } from "./cohort-digest"
 import { drawWave } from "./draw"
+import { kunApi } from "./kun-api"
 import { argv, DECK_URL, flag, loadEnv } from "./lib"
 import { readConfig, readJson } from "./loop-config"
 import { postCard } from "./notify"
+import { loadOverrides } from "./queue-store"
 import {
   appendRows,
   loadAllLedgers,
@@ -100,7 +103,10 @@ async function draw(id: string, size: number): Promise<boolean> {
   const policy = loadPolicy("email")!
   const variants = loadVariants()
   const ledgers = loadAllLedgers().filter((l) => !l.wave.startsWith("e2e"))
-  const { picked, fitOf } = await drawWave({ next: id, size, order: policy.order, laneOnly: "email", ledgers, only: loadChecked(), commands: false })
+  // A school a person holds is not drawn.
+  const held = loadOverrides()
+  const free = new Set([...loadChecked()].filter((c) => !isHeldBy(held, c, 1)))
+  const { picked, fitOf } = await drawWave({ next: id, size, order: policy.order, laneOnly: "email", ledgers, only: free, commands: false })
   if (!picked.length) return false
   const stats = variantStats(ledgers)
   const p = stampCohort(
@@ -171,7 +177,11 @@ async function main() {
     checkPolicy(loadPolicy("email"), loadVariants(), renderEnv(DECK_URL)),
     "email"
   )
+  // The other brands' emails leave from the same domain: one day, one limit (hogwarts#688).
+  const shared = process.env.SALES_SHARED === "1" ? await kunApi().listSends(new Date(now.getTime() - 48 * 3_600_000)) : null
+  const others = !shared ? [] : shared.ok ? sendTimes(shared.data, "databayt") : null
   let step: EmailStep = emailStep({
+    others,
     now,
     tz: TZ,
     config,
