@@ -20,6 +20,29 @@ export function filterByRole(items: SearchItem[], role?: Role): SearchItem[] {
 }
 
 /**
+ * Give static items their title in the reader's language.
+ *
+ * The hand-written configs are in English; `commandMenu.items` holds the
+ * translation by item id and `commandMenu.crumbs` by English crumb. The
+ * English words stay as keywords, so either language finds the page.
+ */
+export function localizeItems(
+  items: SearchItem[],
+  commandMenu?: Record<string, unknown>
+): SearchItem[] {
+  const titles = commandMenu?.items as Record<string, string> | undefined
+  const crumbs = commandMenu?.crumbs as Record<string, string> | undefined
+  if (!titles && !crumbs) return items
+
+  return items.map((item) => ({
+    ...item,
+    title: titles?.[item.id] ?? item.title,
+    breadcrumb: item.breadcrumb?.map((crumb) => crumbs?.[crumb] ?? crumb),
+    keywords: [...(item.keywords ?? []), item.title],
+  }))
+}
+
+/**
  * Get recent items from localStorage
  */
 export function getRecentItems(): RecentItem[] {

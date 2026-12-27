@@ -89,10 +89,15 @@ export const GLASS = "bg-muted border border-muted-foreground/20 shadow-2xl"
 function SpotlightDialog({
   children,
   open,
+  title = "Search",
+  description = "Search for a command or page",
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root> & {
   children: React.ReactNode
   open?: boolean
+  /** Read by screen readers only. */
+  title?: string
+  description?: string
 }) {
   return (
     <DialogPrimitive.Root data-slot="spotlight-dialog" open={open} {...props}>
@@ -114,9 +119,9 @@ function SpotlightDialog({
               key="spotlight-content"
               forceMount
               className={cn(
-                "fixed start-[50%] top-[15vh] z-50",
+                // Centred by margins: a translate would need a sign per direction.
+                "fixed inset-x-0 top-[15vh] z-50 mx-auto",
                 "w-[calc(100%-2rem)] max-w-[540px]",
-                "translate-x-[-50%] rtl:-translate-x-[50%]",
                 "flex flex-col items-center",
                 "outline-none"
               )}
@@ -131,15 +136,18 @@ function SpotlightDialog({
                 className="flex w-full flex-col items-center"
               >
                 <DialogPrimitive.Title className="sr-only">
-                  Search
+                  {title}
                 </DialogPrimitive.Title>
                 <DialogPrimitive.Description className="sr-only">
-                  Search for a command or page
+                  {description}
                 </DialogPrimitive.Description>
 
                 <CommandPrimitive
                   className="flex w-full flex-col items-center"
                   loop
+                  // Callers filter: cmdk's own matcher does not know that
+                  // أ and ا, or ة and ه, are the same letter to a searcher.
+                  shouldFilter={false}
                 >
                   {children}
                 </CommandPrimitive>
@@ -259,13 +267,17 @@ function SpotlightCategoryIcons({
   onHover,
   className,
   categories = SPOTLIGHT_CATEGORIES,
+  rtl = false,
 }: {
   activeCategory: SpotlightCategoryId | null
   onSelect: (id: SpotlightCategoryId) => void
   onHover?: (id: SpotlightCategoryId | null) => void
   className?: string
   categories?: readonly SpotlightCategory[]
+  rtl?: boolean
 }) {
+  // The icons split out of the bar's end edge, so they start towards the bar.
+  const fromBar = rtl ? 20 : -20
   return (
     <div
       data-slot="spotlight-category-icons"
@@ -280,11 +292,11 @@ function SpotlightCategoryIcons({
             type="button"
             data-active={isActive}
             title={`${cat.label} (${cat.shortcut})`}
-            initial={{ opacity: 0, x: -20, scale: 0.6 }}
+            initial={{ opacity: 0, x: fromBar, scale: 0.6 }}
             animate={{ opacity: 1, x: 0, scale: 1 }}
             exit={{
               opacity: 0,
-              x: -20,
+              x: fromBar,
               scale: 0.6,
               transition: { duration: 0.15 },
             }}

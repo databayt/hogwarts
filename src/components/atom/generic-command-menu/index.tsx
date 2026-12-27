@@ -12,6 +12,7 @@ import { useTheme } from "next-themes"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { useDictionary } from "@/components/internationalization/use-dictionary"
+import { useLocale } from "@/components/internationalization/use-locale"
 
 import { kindIconMap } from "./kind-icon-map"
 import { getKindLabel, SpotlightResultRow } from "./result-renderer"
@@ -38,7 +39,7 @@ import type {
 } from "./types"
 import { useRecentItems } from "./use-recent-items"
 import { useSpotlightSearch } from "./use-spotlight-search"
-import { filterByQuery, filterByRole } from "./utils"
+import { filterByQuery, filterByRole, localizeItems } from "./utils"
 
 interface GenericCommandMenuProps extends DialogProps {
   config: SearchConfig
@@ -66,6 +67,7 @@ export function GenericCommandMenu({
   const { setTheme } = useTheme()
   const { recentSearchItems, addRecentItem } = useRecentItems()
   const { dictionary } = useDictionary()
+  const { isRTL } = useLocale()
 
   // Ref to read showDropdown in callbacks without stale closures
   const showDropdownRef = React.useRef(false)
@@ -208,24 +210,24 @@ export function GenericCommandMenu({
 
   // Filter items by role and query
   const filteredNavigation = React.useMemo(() => {
-    let items = config.navigation || []
+    let items = localizeItems(config.navigation || [], commandMenuDict)
     items = filterByRole(items, context?.currentRole)
     items = filterByQuery(items, query)
     return items
-  }, [config.navigation, context?.currentRole, query])
+  }, [config.navigation, context?.currentRole, query, commandMenuDict])
 
   const filteredActions = React.useMemo(() => {
-    let items = config.actions || []
+    let items = localizeItems(config.actions || [], commandMenuDict)
     items = filterByRole(items, context?.currentRole)
     items = filterByQuery(items, query)
     return items
-  }, [config.actions, context?.currentRole, query])
+  }, [config.actions, context?.currentRole, query, commandMenuDict])
 
   const filteredSettings = React.useMemo(() => {
-    let items = config.settings || []
+    let items = localizeItems(config.settings || [], commandMenuDict)
     items = filterByQuery(items, query)
     return items
-  }, [config.settings, query])
+  }, [config.settings, query, commandMenuDict])
 
   const filteredRecent = React.useMemo(() => {
     if (!config.showRecent) return []
@@ -234,6 +236,38 @@ export function GenericCommandMenu({
       config.maxRecent || 5
     )
   }, [config.showRecent, config.maxRecent, recentSearchItems, query])
+
+  const filteredThemes = React.useMemo(() => {
+    const themeLabel = commandMenuDict?.theme || "Theme"
+    const items: SearchItem[] = [
+      {
+        id: "light",
+        title: commandMenuDict?.light || "Light",
+        type: "setting",
+        icon: Sun,
+        keywords: ["light", "theme", themeLabel],
+      },
+      {
+        id: "dark",
+        title: commandMenuDict?.dark || "Dark",
+        type: "setting",
+        icon: Moon,
+        keywords: ["dark", "theme", themeLabel],
+      },
+      {
+        id: "system",
+        title: commandMenuDict?.system || "System",
+        type: "setting",
+        icon: Laptop,
+        keywords: ["system", "theme", themeLabel],
+      },
+    ]
+    return filterByQuery(items, query).map((item) => ({
+      ...item,
+      id: `theme-${item.id}`,
+      action: () => setTheme(item.id),
+    }))
+  }, [query, commandMenuDict, setTheme])
 
   // Command execution handler
   const runCommand = React.useCallback((command: () => unknown) => {
@@ -287,7 +321,7 @@ export function GenericCommandMenu({
     return (
       <SpotlightItem
         key={item.id}
-        value={`${item.title} ${item.keywords?.join(" ") || ""}`}
+        value={item.id}
         onSelect={() => handleItemSelect(item)}
       >
         {Icon && (
@@ -338,7 +372,12 @@ export function GenericCommandMenu({
         <span className="sr-only">{commandMenuDict?.search || "Search"}</span>
       </Button>
 
-      <SpotlightDialog open={open} onOpenChange={setOpen}>
+      <SpotlightDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={commandMenuDict?.search}
+        description={basePlaceholder}
+      >
         <div className="flex w-full flex-col items-center">
           <div className="flex w-full items-center justify-center gap-2">
             {/* Unified container: bar + dropdown */}
@@ -400,7 +439,7 @@ export function GenericCommandMenu({
                               return (
                                 <SpotlightItem
                                   key={item.id}
-                                  value={item.title}
+                                  value={`recent-${item.id}`}
                                   onSelect={() => handleItemSelect(item)}
                                 >
                                   <div data-slot="icon-wrapper">
@@ -464,36 +503,12 @@ export function GenericCommandMenu({
                         )}
 
                       {/* Theme switcher */}
-                      {shouldShowGroup("theme") && (
-                        <SpotlightGroup>
-                          <SpotlightItem
-                            onSelect={() => runCommand(() => setTheme("light"))}
-                          >
-                            <div data-slot="icon-wrapper">
-                              <Sun className="size-5" />
-                            </div>
-                            {commandMenuDict?.light || "Light"}
-                          </SpotlightItem>
-                          <SpotlightItem
-                            onSelect={() => runCommand(() => setTheme("dark"))}
-                          >
-                            <div data-slot="icon-wrapper">
-                              <Moon className="size-5" />
-                            </div>
-                            {commandMenuDict?.dark || "Dark"}
-                          </SpotlightItem>
-                          <SpotlightItem
-                            onSelect={() =>
-                              runCommand(() => setTheme("system"))
-                            }
-                          >
-                            <div data-slot="icon-wrapper">
-                              <Laptop className="size-5" />
-                            </div>
-                            {commandMenuDict?.system || "System"}
-                          </SpotlightItem>
-                        </SpotlightGroup>
-                      )}
+                      {shouldShowGroup("theme") &&
+                        filteredThemes.length > 0 && (
+                          <SpotlightGroup>
+                            {filteredThemes.map(renderItem)}
+                          </SpotlightGroup>
+                        )}
                     </SpotlightList>
                   </SpotlightDropdown>
                 )}
@@ -509,6 +524,7 @@ export function GenericCommandMenu({
                   onSelect={handleCategorySelect}
                   onHover={setHoveredCategory}
                   categories={categories}
+                  rtl={isRTL}
                 />
               )}
             </AnimatePresence>

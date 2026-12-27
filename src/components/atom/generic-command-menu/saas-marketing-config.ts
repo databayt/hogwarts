@@ -81,7 +81,7 @@ export const saasMarketingSearchConfig: SearchConfig = {
       description: "Start using the platform",
     },
     {
-      id: "dashboard",
+      id: "go-to-dashboard",
       title: "Go to Dashboard",
       type: "action",
       href: "/dashboard",
