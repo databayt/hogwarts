@@ -1043,7 +1043,7 @@ export function BookReader({
         dates={bookmarkDates}
         currentPage={snap.page}
         nameOf={(page) =>
-          toc.findLast((ch) => ch.page != null && ch.page <= page)?.name ??
+          toc.filter((ch) => ch.page != null && ch.page <= page).pop()?.name ??
           labels.frontMatter
         }
         printed={(page) =>

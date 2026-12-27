@@ -1271,9 +1271,12 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   min-height: 2.75rem;
   padding-block: 0.4rem;
 }
-.book-sheet-contents .book-toc-row:hover {
-  background: color-mix(in srgb, var(--toc-current) 50%, transparent);
-  border-radius: 0.75rem;
+/* A real pointer only: on a phone the last tapped row would keep it. */
+@media (hover: hover) {
+  .book-sheet-contents .book-toc-row:hover {
+    background: color-mix(in srgb, var(--toc-current) 50%, transparent);
+    border-radius: 0.75rem;
+  }
 }
 /* The chapter being read: a capsule the width of the sheet, its own hairline
    and its neighbour's given up so the fill is not cut by a rule. */
