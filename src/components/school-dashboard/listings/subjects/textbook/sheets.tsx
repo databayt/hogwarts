@@ -13,7 +13,7 @@ import {
 } from "react"
 import {
   AlignJustify,
-  Bookmark,
+  Check,
   FileText,
   List,
   Mic,
@@ -22,6 +22,7 @@ import {
   Settings,
   Share,
   Sun,
+  Trash2,
   X,
 } from "lucide-react"
 
@@ -62,10 +63,48 @@ export function MenuIcon() {
       strokeLinecap="round"
       aria-hidden="true"
     >
-      <path d="M4 7h16M4 12h16" />
-      <circle cx="6" cy="17.5" r="1.3" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="17.5" r="1.3" fill="currentColor" stroke="none" />
-      <circle cx="18" cy="17.5" r="1.3" fill="currentColor" stroke="none" />
+      <path d="M4.4 6.2h15.2M4.4 11.7h15.2" />
+      <circle cx="5.2" cy="17.4" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="17.4" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="18.8" cy="17.4" r="1.5" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+/** The bookmark, narrower than the icon set's: 15 by 23 in the reference. */
+export function BookmarkIcon({ filled }: { filled?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M6.2 4.1A1.9 1.9 0 0 1 8.1 2.2h7.8a1.9 1.9 0 0 1 1.9 1.9v17.3L12 16.2l-5.8 5.2z"
+        fill={filled ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/** Choosing from a list: one row ticked, one not. */
+function SelectIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <circle cx="5" cy="6.6" r="3.3" fill="currentColor" stroke="none" />
+      <path
+        d="m3.7 6.7 1 1.1 1.7-2.3"
+        stroke="var(--toc-close-bg)"
+        strokeWidth="1.1"
+      />
+      <circle cx="5" cy="17.4" r="3.1" strokeWidth="1.5" />
+      <path d="M12 6.6h10M12 17.4h10" />
     </svg>
   )
 }
@@ -76,7 +115,12 @@ export function MenuIcon() {
  */
 export function RotationLockIcon({ locked }: { locked: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      data-glyph="rotation"
+      aria-hidden="true"
+    >
       <path
         d="M16.68 4.79A8.6 8.6 0 1 0 18.08 18.08"
         stroke="currentColor"
@@ -109,7 +153,7 @@ export function RotationLockIcon({ locked }: { locked: boolean }) {
 /** Line guide — stacked rules with the read one caught in its capsule. */
 export function LineGuideIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" data-glyph="guide" aria-hidden="true">
       <rect
         x="5"
         y="6.1"
@@ -254,7 +298,7 @@ function ProgressPill({
       <span className="book-scrub-fill" aria-hidden="true" />
       <span className="book-scrub-face">
         <span>{label}</span>
-        <List className="size-5" />
+        <List />
       </span>
       <span
         className="book-scrub-face book-scrub-face-read"
@@ -267,7 +311,7 @@ function ProgressPill({
         }
       >
         <span>{label}</span>
-        <List className="size-5" />
+        <List />
       </span>
     </button>
   )
@@ -287,10 +331,12 @@ export function ReadingMenu({
   rotationLocked,
   guide,
   bookmarked,
+  bookmarkCount,
   canBookmark,
   onClose,
   onContents,
   onScrub,
+  onBookmarks,
   onSearch,
   onSettings,
   onShare,
@@ -305,10 +351,13 @@ export function ReadingMenu({
   rotationLocked: boolean
   guide: boolean
   bookmarked: boolean
+  /** The bookmarks pill is there only when there is something behind it. */
+  bookmarkCount: number
   canBookmark: boolean
   onClose: () => void
   onContents: () => void
   onScrub: (ratio: number) => void
+  onBookmarks: () => void
   onSearch: () => void
   onSettings: () => void
   onShare: () => void
@@ -333,6 +382,19 @@ export function ReadingMenu({
           onContents={onContents}
           onScrub={onScrub}
         />
+        {bookmarkCount > 0 && (
+          <button
+            type="button"
+            role="menuitem"
+            className="book-pill book-pill-bookmarks"
+            onClick={onBookmarks}
+          >
+            <span>{labels.bookmarks}</span>
+            <span className="book-pill-count">
+              {formatNumber(bookmarkCount, lang)}
+            </span>
+          </button>
+        )}
         <button
           type="button"
           role="menuitem"
@@ -340,7 +402,7 @@ export function ReadingMenu({
           onClick={onSearch}
         >
           <span>{labels.searchBook}</span>
-          <Search className="size-5" />
+          <Search />
         </button>
         <button
           type="button"
@@ -394,7 +456,7 @@ export function ReadingMenu({
             disabled={!canBookmark}
             onClick={onBookmark}
           >
-            <Bookmark className={bookmarked ? "fill-current" : undefined} />
+            <BookmarkIcon filled={bookmarked} />
           </button>
         </div>
       </div>
@@ -495,7 +557,6 @@ export function ContentsSheet({
   toc,
   offset,
   currentPage,
-  bookmarks,
   onNavigate,
   cover,
   bookTitle,
@@ -509,7 +570,6 @@ export function ContentsSheet({
   toc: TocChapter[]
   offset: number | null
   currentPage: number | null
-  bookmarks: number[]
   onNavigate: (page: number) => void
   cover: CoverInfo
   bookTitle: string
@@ -517,11 +577,6 @@ export function ContentsSheet({
   globalPage: number | null
   totalPages: number
 }) {
-  const printed = (page: number) =>
-    formatNumber(
-      offset != null && page - offset > 0 ? page - offset : page,
-      lang
-    )
   /* The reference leads with the book itself: its jacket, its title and the
      folio the reader is standing on, with only the word "Page" set back. */
   const head = (
@@ -583,31 +638,149 @@ export function ContentsSheet({
           currentPage={currentPage}
           onNavigate={onNavigate}
         />
-        <h3 className="book-sheet-heading">{labels.bookmarks}</h3>
-        {bookmarks.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{labels.noBookmarks}</p>
-        ) : (
-          <ol className="book-toc-list">
-            {bookmarks.map((page) => (
-              <li key={page}>
-                <a
-                  href={`#p-${page}`}
-                  className="book-toc-row"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    onNavigate(page)
-                  }}
-                >
-                  <Bookmark className="size-4 fill-current" />
-                  <span className="book-toc-title">
-                    {fill(labels.pageN, { page: printed(page) })}
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ol>
-        )}
       </div>
+    </Sheet>
+  )
+}
+
+/** When a bookmark was set, as the reference says it: Today, then the date. */
+function markedOn(iso: string | undefined, lang: string): string | null {
+  const then = iso ? new Date(iso) : null
+  if (!then || Number.isNaN(then.getTime())) return null
+  const day = (d: Date) =>
+    new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const ago = Math.round((day(new Date()) - day(then)) / 86_400_000)
+  if (ago === 0 || ago === 1) {
+    const words = new Intl.RelativeTimeFormat(lang, {
+      numeric: "auto",
+    }).format(-ago, "day")
+    return words.charAt(0).toUpperCase() + words.slice(1)
+  }
+  return new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(then)
+}
+
+/**
+ * The bookmarks (IMG_2614, IMG_2616): a row for each marked page, and a
+ * select mode that removes the ticked ones.
+ */
+export function BookmarksSheet({
+  open,
+  onClose,
+  labels,
+  lang,
+  title,
+  bookmarks,
+  dates,
+  currentPage,
+  nameOf,
+  printed,
+  onNavigate,
+  onRemove,
+}: {
+  open: boolean
+  onClose: () => void
+  labels: ReaderLabels
+  lang: string
+  /** The book's own name. */
+  title: string
+  bookmarks: number[]
+  /** When each page was marked; pages marked before this was kept have none. */
+  dates: Record<string, string>
+  currentPage: number | null
+  /** What stands on the page: its chapter, or how it begins. */
+  nameOf: (page: number) => string
+  printed: (page: number) => string
+  onNavigate: (page: number) => void
+  onRemove: (pages: number[]) => void
+}) {
+  const [picked, setPicked] = useState<number[] | null>(null)
+  const selecting = picked !== null
+  const close = () => {
+    setPicked(null)
+    onClose()
+  }
+  const toggle = (page: number) =>
+    setPicked((p) =>
+      p?.includes(page) ? p.filter((x) => x !== page) : [...(p ?? []), page]
+    )
+  return (
+    <Sheet
+      open={open}
+      onClose={close}
+      title={labels.bookmarks}
+      description={labels.bookmarks}
+      className="book-sheet-contents book-sheet-marks"
+      tall
+      head={
+        <div className="book-marks-head">
+          <button
+            type="button"
+            className="book-round book-marks-select"
+            aria-label={selecting ? labels.cancel : labels.selectBookmarks}
+            onClick={() => setPicked(selecting ? null : [])}
+          >
+            {selecting ? <X /> : <SelectIcon />}
+          </button>
+          <DrawerTitle className="book-marks-title">{title}</DrawerTitle>
+          <DrawerDescription className="sr-only">
+            {labels.bookmarks}
+          </DrawerDescription>
+          <button
+            type="button"
+            className="book-round book-marks-done"
+            aria-label={labels.close}
+            onClick={close}
+          >
+            <Check />
+          </button>
+        </div>
+      }
+    >
+      <ul className="book-marks-list">
+        {bookmarks.map((page) => {
+          const date = markedOn(dates[page], lang)
+          return (
+            <li key={page}>
+              <button
+                type="button"
+                role={selecting ? "checkbox" : undefined}
+                aria-checked={selecting ? picked.includes(page) : undefined}
+                className="book-mark-row"
+                data-current={(!selecting && page === currentPage) || undefined}
+                onClick={() => (selecting ? toggle(page) : onNavigate(page))}
+              >
+                {selecting && (
+                  <span className="book-mark-check" aria-hidden="true">
+                    {picked.includes(page) && <Check />}
+                  </span>
+                )}
+                <span className="book-mark-words">
+                  <span className="book-mark-name">{nameOf(page)}</span>
+                  {date && <span className="book-mark-date">{date}</span>}
+                </span>
+                <span className="book-mark-page">{printed(page)}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {selecting && (
+        <div className="book-marks-foot">
+          {picked.length === 0 && <span>{labels.selectBookmarks}</span>}
+          <button
+            type="button"
+            className="book-round book-marks-trash"
+            aria-label={labels.removeBookmarks}
+            disabled={picked.length === 0}
+            onClick={() => {
+              setPicked(null)
+              onRemove(picked)
+            }}
+          >
+            <Trash2 />
+          </button>
+        </div>
+      )}
     </Sheet>
   )
 }
@@ -932,7 +1105,10 @@ export function SettingsSheet({
             </div>
           </div>
           <div className="book-slider-row">
-            <Sun className="book-slider-mark size-3.5" aria-hidden="true" />
+            <Sun
+              className="book-slider-mark size-[1.1875rem]"
+              aria-hidden="true"
+            />
             <span
               className="book-slider"
               style={
@@ -952,7 +1128,10 @@ export function SettingsSheet({
                 onChange={(e) => onBrightness(Number(e.target.value))}
               />
             </span>
-            <Sun className="book-slider-mark size-5" aria-hidden="true" />
+            <Sun
+              className="book-slider-mark size-[1.3125rem]"
+              aria-hidden="true"
+            />
           </div>
         </div>
       }
@@ -980,7 +1159,7 @@ export function SettingsSheet({
           ))}
         </div>
         <button type="button" className="book-customize" onClick={onCustomize}>
-          <Settings className="size-5" aria-hidden="true" />
+          <Settings className="size-[1.3125rem]" aria-hidden="true" />
           <span>{labels.customize}</span>
         </button>
       </div>
@@ -1055,7 +1234,7 @@ export function CustomizeSheet({
         <h3 className="book-sheet-heading">{labels.lineSpacing}</h3>
         <div className="book-slider-row">
           <AlignJustify
-            className="book-slider-mark size-3.5"
+            className="book-slider-mark size-[1.1875rem]"
             aria-hidden="true"
           />
           <span
@@ -1081,7 +1260,7 @@ export function CustomizeSheet({
             />
           </span>
           <AlignJustify
-            className="book-slider-mark size-5"
+            className="book-slider-mark size-[1.3125rem]"
             aria-hidden="true"
           />
         </div>

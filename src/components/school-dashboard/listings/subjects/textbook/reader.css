@@ -8,6 +8,12 @@
 /* The chrome speaks the platform's UI face, as the reference does. Declared
    on :root because the sheets portal to <body>, outside .book. */
 :root {
+  /* The phone's own insets. The captures are full screens (47 above, 34
+     below); in a browser tab both are 0, so every edge below keeps a floor. */
+  --book-inset-top: env(safe-area-inset-top, 0px);
+  --book-inset-bottom: env(safe-area-inset-bottom, 0px);
+  /* Where the bottom discs and the folio stand: on the home indicator's line. */
+  --book-dock: max(0.75rem, var(--book-inset-bottom));
   --book-ui:
     -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
@@ -24,12 +30,12 @@
   z-index: 45;
   --book-bg: #ffffff;
   --book-fg: #1c1c1e;
-  --book-muted: #8e8e93;
+  --book-muted: #89898d;
   --book-rule: rgba(0, 0, 0, 0.12);
-  --book-chrome-bg: rgba(255, 255, 255, 0.84);
-  --book-chrome-fg: #1c1c1e;
-  --book-pill: #e6e6e9;
-  --book-pill-fg: #1c1c1e;
+  --book-chrome-bg: rgba(253, 253, 253, 0.9);
+  --book-chrome-fg: #000000;
+  --book-pill: #e7e6eb;
+  --book-pill-fg: #000000;
   --book-pill-dark: #36363a;
   --book-pill-dark-fg: #ffffff;
   --book-scrub-empty: #343338;
@@ -39,7 +45,7 @@
   --book-tint: #2b3a4a;
   --book-font:
     var(--font-thmanyah-text), ui-serif, Georgia, "Times New Roman", serif;
-  --book-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --book-safe-bottom: var(--book-inset-bottom);
   --book-lh: 1.9;
   --book-weight: 400;
   background: var(--book-bg);
@@ -144,16 +150,21 @@
 .book-guide-lens {
   position: absolute;
   top: 0;
-  inset-inline: clamp(1.25rem, 4vw, calc(50% - 21rem));
+  inset-inline: max(6.15vw, calc(50% - 21rem));
   height: var(--book-guide-h);
-  --book-guide-h: calc(1.125rem * var(--book-scale) * var(--book-lh) + 0.6rem);
+  /* book.tsx sets the height from the line it holds; this is the first paint. */
+  --book-guide-h: var(
+    --book-guide-line,
+    calc(1.125rem * var(--book-scale) * var(--book-lh) + 2px)
+  );
   --book-guide-veil: color-mix(in srgb, var(--book-bg) 84%, transparent);
   transform: translateY(calc(var(--book-guide-y) - var(--book-guide-h) / 2));
-  border-radius: 0.875rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(rgba(0, 0, 0, 0.035), transparent 0.875rem);
   box-shadow:
-    0 0 0 100vmax var(--book-guide-veil),
     inset 0 0 0 0.5px var(--book-rule),
-    0 2px 8px rgba(0, 0, 0, 0.06);
+    0 2px 10px rgba(0, 0, 0, 0.09),
+    0 0 0 100vmax var(--book-guide-veil);
   will-change: transform;
 }
 .book[data-guide-dim="medium"] .book-guide-lens {
@@ -183,14 +194,22 @@
   --book-guide-veil: transparent;
 }
 
+/* The reference dims the text alone: the head and the folio keep their ink. */
+.book[data-guide] :is(.book-running-head, .book-counter) {
+  z-index: 30;
+}
 /* The guide disc — the bottom-corner control that opens the dimming menu,
    the counterpart to the reading-menu button while the guide is on. It sits
    above the veil so it stays reachable, mirrors under RTL. */
 .book-guide-disc {
   position: absolute;
-  bottom: calc(0.75rem + var(--book-safe-bottom));
-  inset-inline-start: 2.1875rem;
+  bottom: var(--book-dock);
+  inset-inline-start: 2.125rem;
   z-index: 31;
+}
+.book-round.book-guide-disc svg {
+  width: 1.875rem;
+  height: 1.875rem;
 }
 .book-guide-menu-backdrop {
   position: absolute;
@@ -199,31 +218,45 @@
 }
 .book-guide-menu {
   position: absolute;
-  bottom: calc(4.3125rem + var(--book-safe-bottom));
-  inset-inline-start: 1.25rem;
+  /* It opens over its own disc: 249 by 280, its foot on the dock line. */
+  bottom: var(--book-dock);
+  inset-inline-start: 1.65625rem;
   z-index: 33;
-  min-width: 15rem;
-  padding: 0.375rem 0;
-  border-radius: 0.875rem;
-  background: color-mix(in srgb, var(--book-bg) 80%, transparent);
+  width: 15.59375rem;
+  padding: 0 0 0.65625rem;
+  border-radius: 2.125rem;
+  background: color-mix(in srgb, var(--book-bg) 82%, transparent);
   backdrop-filter: blur(30px) saturate(180%);
   box-shadow:
-    0 8px 30px rgba(0, 0, 0, 0.18),
-    0 0 0 0.5px var(--book-rule);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.7),
+    0 0 0 0.5px rgba(0, 0, 0, 0.04),
+    0 8px 40px rgba(0, 0, 0, 0.12);
   font-family: var(--book-ui);
 }
+.book[data-mode="dark"] .book-guide-menu,
+.book[data-theme="quiet"] .book-guide-menu {
+  background: color-mix(in srgb, #3a3a3c 82%, transparent);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 8px 40px rgba(0, 0, 0, 0.4);
+}
 .book-guide-menu-title {
-  padding: 0.5rem 1rem 0.25rem;
+  height: 2.40625rem;
+  padding-top: 0.8125rem;
+  padding-inline: 2.71875rem 1.25rem;
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1.0625rem;
   color: var(--book-muted);
 }
 .book-guide-menu-item {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.5625rem;
   width: 100%;
-  padding: 0.625rem 1rem;
+  height: 2.625rem;
+  padding: 0;
+  padding-inline: 1.21875rem 1.25rem;
   border: 0;
   background: transparent;
   color: var(--book-fg);
@@ -237,17 +270,24 @@
 }
 .book-guide-check {
   flex: none;
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+.book-guide-check svg {
+  stroke-width: 2.75;
 }
 .book-guide-check svg {
   width: 100%;
   height: 100%;
 }
 .book-guide-menu-divider {
-  height: 0.5px;
-  margin: 0.375rem 0;
-  background: var(--book-rule);
+  height: 1px;
+  margin: 0.625rem 1.46875rem;
+  background: color-mix(in srgb, var(--book-fg) 10%, transparent);
+}
+/* The assistant's launcher would sit on the menu disc. */
+body:has(.book) [data-chat-button] {
+  display: none;
 }
 /* The brightness veil — the last thing over the page, never over a tap. */
 .book-dim {
@@ -277,10 +317,12 @@
 }
 .book-viewport {
   position: absolute;
-  top: 3.75rem;
-  bottom: 3.5rem;
+  /* 76 under the status bar and 54 over the dock on the phone; tighter where
+     the browser's own bars already take that room. */
+  top: calc(3.75rem + var(--book-inset-top) * 1.34);
+  bottom: calc(3.5rem + var(--book-inset-bottom) * 0.94);
   inset-inline: 0;
-  width: min(100% - 2 * clamp(1.25rem, 6vw, 4rem), 44rem);
+  width: min(100% - 2 * clamp(1.25rem, 9.75vw, 4rem), 44rem);
   margin-inline: auto;
 }
 .book-section {
@@ -453,7 +495,7 @@
   text-indent: 0;
 }
 .book-opener h2 {
-  font-size: 1.9em;
+  font-size: 2em;
   font-weight: 700;
   line-height: 1.3;
   margin: 0 0 0.5em;
@@ -466,7 +508,7 @@
 }
 .book-ornament {
   display: block;
-  width: 8.5em;
+  width: 5.8333em;
   height: auto;
   margin: 0 auto;
   opacity: 0.85;
@@ -556,16 +598,17 @@
 /* ── Chrome ────────────────────────────────────────────────────────────── */
 .book-running-head {
   position: absolute;
-  top: 0.75rem;
+  top: calc(0.75rem + var(--book-inset-top));
   inset-inline: 0;
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 2.875rem;
+  height: 3rem;
   padding-inline: 5.5rem;
   font-family: var(--book-ui);
   font-size: 0.9375rem;
+  font-weight: 500;
   color: var(--book-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -574,16 +617,17 @@
 }
 .book-counter {
   position: absolute;
-  bottom: calc(0.75rem + var(--book-safe-bottom));
+  bottom: var(--book-dock);
   inset-inline: 0;
   /* Above the open menu's scrim: the reference keeps "N of T" in view. */
   z-index: 5;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 2.875rem;
+  height: 3rem;
   font-family: var(--book-ui);
   font-size: 0.9375rem;
+  font-weight: 500;
   color: var(--book-muted);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -592,18 +636,25 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.875rem;
-  height: 2.875rem;
+  width: 3rem;
+  height: 3rem;
   border-radius: 9999px;
   border: 0;
   background: var(--book-chrome-bg);
   color: var(--book-chrome-fg);
+  /* Glass, not a button on a shadow: a white rim and a wide, faint halo. */
   box-shadow:
-    0 2px 10px rgba(0, 0, 0, 0.12),
-    0 0 0 1px rgba(0, 0, 0, 0.04);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.85),
+    0 2px 26px rgba(0, 0, 0, 0.09);
   backdrop-filter: blur(12px);
   cursor: pointer;
   transition: transform 0.15s ease;
+}
+.book[data-mode="dark"] .book-round,
+.book[data-theme="quiet"] .book-round {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 2px 26px rgba(0, 0, 0, 0.3);
 }
 .book-round:active {
   transform: scale(0.94);
@@ -618,9 +669,10 @@
 }
 .book-close {
   position: absolute;
-  top: 0.75rem;
-  inset-inline-end: 2.1875rem;
+  top: calc(0.75rem + var(--book-inset-top));
+  inset-inline-end: 2.125rem;
   z-index: 3;
+  color: var(--book-muted);
 }
 .book-close svg {
   width: 1.75rem;
@@ -629,13 +681,81 @@
 }
 .book-menu-button {
   position: absolute;
-  bottom: calc(0.75rem + var(--book-safe-bottom));
-  inset-inline-end: 2.1875rem;
+  bottom: var(--book-dock);
+  inset-inline-end: 2.125rem;
   z-index: 3;
 }
 .book-menu-button svg {
-  width: 2.15rem;
-  height: 2.15rem;
+  width: 2rem;
+  height: 2rem;
+}
+
+/* A bookmarked page: a red badge on the menu disc, and with the chrome put
+   away the whole disc turns red. */
+.book-menu-button .book-badge {
+  position: absolute;
+  top: -0.1875rem;
+  inset-inline-end: -0.1875rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  background: #ff383c;
+  color: #ffffff;
+}
+.book-menu-button .book-badge svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.book .book-round.book-marked-disc {
+  background: #ff383c;
+  color: #ffffff;
+  box-shadow: none;
+}
+.book-round.book-marked-disc svg {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+.book-running-head strong {
+  margin-inline-end: 0.35em;
+  font-weight: 600;
+}
+/* Back to where the reader was before a jump, on the running head's line. */
+.book-return {
+  position: absolute;
+  top: calc(0.75rem + var(--book-inset-top));
+  inset-inline-start: 1.8125rem;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 3rem;
+  padding: 0 0.375rem;
+  border: 0;
+  background: none;
+  color: var(--book-chrome-fg);
+  font-family: var(--book-ui);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.book-return-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  border-radius: 9999px;
+  background: var(--book-chrome-fg);
+  color: var(--book-bg);
+}
+.book-return-mark svg {
+  width: 0.625rem;
+  height: 0.625rem;
+  stroke-width: 3.5;
 }
 
 /* ── Reading menu ──────────────────────────────────────────────────────── */
@@ -643,31 +763,38 @@
   position: absolute;
   inset: 0;
   z-index: 4;
-  /* The reference does not whiten the page, it dissolves it: a blur strong
-     enough that the words become a wash whose weight follows the ink under
-     it, veiled slightly toward the paper, fading to a sharp page above the
-     first pill. */
-  background: color-mix(in srgb, var(--book-bg) 35%, transparent);
-  backdrop-filter: blur(24px);
-  mask-image: linear-gradient(to top, black 30%, transparent 46%);
+  overflow: hidden;
 }
 .book-menu {
   position: absolute;
-  /* The round row ends 34pt above the counter's centre line. */
-  bottom: calc(4.3125rem + var(--book-safe-bottom));
-  inset-inline-end: 1rem;
+  /* The round row ends 56 over the dock line; the column is 273 wide. */
+  bottom: calc(3.5rem + var(--book-dock));
+  inset-inline-end: 1.09375rem;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 0.3125rem;
-  width: min(17.125rem, calc(100% - 2rem));
+  width: min(17.0625rem, calc(100% - 2.1875rem));
+}
+/* The page behind stays sharp. What sets the menu off is one wide soft shade
+   the size of the stack: sampled off IMG_2579 and IMG_2595, black at 41% with
+   a 95pt deviation lands within a few levels of the paper everywhere. */
+.book-menu::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(0, 0, 0, 0.41);
+  filter: blur(95px);
+  pointer-events: none;
 }
 .book-pill {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  height: 2.8125rem;
-  padding-inline: 1rem 1.25rem;
+  height: 2.9375rem;
+  padding-inline: 1.0625rem 1.125rem;
   border: 0;
   border-radius: 9999px;
   background: var(--book-pill);
@@ -676,14 +803,24 @@
   font-size: 1.0625rem;
   line-height: 1;
   text-align: start;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.06);
-  backdrop-filter: blur(12px);
   cursor: pointer;
 }
+/* Every trailing mark is centred in the same 28pt cell. */
 .book-pill svg {
   flex: none;
-  width: 1.375rem;
-  height: 1.375rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  stroke-width: 1.75;
+}
+.book-pill svg.lucide-search {
+  padding: 0.09375rem;
+  stroke-width: 2.25;
+}
+.book-pill-count {
+  width: 1.75rem;
+  color: color-mix(in srgb, var(--book-pill-fg) 70%, transparent);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 .book-pill-dark {
   background: var(--book-pill-dark);
@@ -715,7 +852,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding-inline: 1rem 1.25rem;
+  padding-inline: 1.0625rem 1.125rem;
 }
 .book-scrub-face-read {
   position: absolute;
@@ -726,16 +863,19 @@
   );
 }
 .book-aa {
+  direction: ltr;
   display: inline-flex;
   align-items: baseline;
+  justify-content: center;
+  width: 1.75rem;
   font-family: var(--book-ui);
-  font-weight: 500;
-  font-size: 1.25rem;
+  font-weight: 600;
+  font-size: 1.4375rem;
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 .book-aa-small {
-  font-size: 0.75em;
+  font-size: 0.7em;
 }
 .book-menu-round-row {
   display: flex;
@@ -747,11 +887,21 @@
   height: 2.9375rem;
   border-radius: 1.46875rem;
   background: var(--book-pill);
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.06);
+  color: var(--book-pill-fg);
+  box-shadow: none;
 }
 .book-menu-round-row .book-round svg {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.625rem;
+  height: 1.625rem;
+}
+/* Our own two glyphs carry more air in their box than the drawn ones. */
+.book-menu-round-row .book-round svg[data-glyph="rotation"] {
+  width: 2.3125rem;
+  height: 2.3125rem;
+}
+.book-menu-round-row .book-round svg[data-glyph="guide"] {
+  width: 1.875rem;
+  height: 1.875rem;
 }
 /* A held action wears the dark pill, the way the bookmark fills when set. */
 .book-menu-round-row .book-round[aria-checked="true"] {
@@ -889,6 +1039,31 @@
   margin-inline: auto;
   font-family: var(--book-ui);
 }
+/* The sheets are the platform's greys, whatever the site's own palette is. */
+.book-sheet {
+  --background: #ffffff;
+  --foreground: #000000;
+  --muted: #ececee;
+  --muted-foreground: #86858a;
+  --border: #d8d8da;
+  color: var(--foreground);
+}
+.dark .book-sheet,
+.book-sheet.dark {
+  --background: #1c1c1e;
+  --foreground: #f2f2f7;
+  --muted: #2c2c2e;
+  --muted-foreground: #98989d;
+  --border: rgba(255, 255, 255, 0.14);
+}
+body:has(.book-sheet) [data-slot="drawer-overlay"],
+body:has(.book-sheet) [data-slot="dialog-overlay"] {
+  background: rgb(0 0 0 / 0.2);
+}
+body:has(.book-sheet-panel) [data-slot="drawer-overlay"],
+body:has(.book-sheet-panel) [data-slot="dialog-overlay"] {
+  background: rgb(0 0 0 / 0.4);
+}
 /* The drawer's own bottom-direction rule caps height at 80vh; the search
    sheet reaches the status bar in the reference, so outrank it. */
 .book-sheet.book-sheet-tall[data-vaul-drawer-direction] {
@@ -900,8 +1075,10 @@
   display: none;
 }
 .book-sheet-title {
+  font-family: var(--book-ui);
   font-size: 1.0625rem;
   font-weight: 600;
+  color: inherit;
 }
 .book-sheet-close {
   position: absolute;
@@ -941,20 +1118,24 @@
    they are declared here rather than read from `.book`, because the sheet
    portals to <body> and never inherits the reader's theme variables. */
 .book-sheet.book-sheet-contents {
-  --toc-gutter: 1.125rem;
+  --toc-gutter: 1.5625rem;
   --toc-surface: #f5f5f5;
   --toc-current: #dfdfdf;
   --toc-rule: rgba(0, 0, 0, 0.13);
-  --toc-muted: #8e8e93;
+  --toc-muted: #86858a;
   --toc-close-fg: #88878c;
   --toc-close-bg: #ffffff;
-  width: calc(100% - 1rem);
-  max-width: 34rem;
   border: 0;
-  border-radius: 0.875rem 0.875rem 0 0;
   background: var(--toc-surface);
-  color: #1c1c1e;
+  color: #000000;
   font-family: var(--book-ui);
+}
+/* From under the status bar to the floor, on the screen's own corner. */
+.book-sheet.book-sheet-contents[data-vaul-drawer-direction] {
+  width: 100%;
+  height: calc(100svh - 2.9375rem);
+  max-height: calc(100svh - 2.9375rem);
+  border-radius: 2.40625rem 2.40625rem 0 0;
 }
 .dark .book-sheet.book-sheet-contents {
   --toc-surface: #1c1c1e;
@@ -979,14 +1160,15 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   display: flex;
   align-items: center;
   gap: 1rem;
-  padding: 1rem var(--toc-gutter) 0.875rem;
+  padding-block: 1.1875rem 0.625rem;
+  padding-inline: 1.75rem 1rem;
 }
 .book-contents-jacket {
   flex: none;
-  width: 3.25rem;
-  height: 4.5rem;
+  width: 2.9375rem;
+  height: 4.6875rem;
   object-fit: cover;
-  border-radius: 0.25rem;
+  border-radius: 0.1875rem;
   background: var(--toc-current);
   box-shadow: 0 1px 5px rgba(0, 0, 0, 0.22);
 }
@@ -999,14 +1181,17 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  font-size: 1.375rem;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-family: var(--book-ui);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  letter-spacing: 0;
+  color: inherit;
 }
 .book-contents-folio {
-  margin-top: 0.25rem;
-  font-size: 1.0625rem;
+  margin-top: 0.3125rem;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
   font-variant-numeric: tabular-nums;
 }
 /* Only the word is set back; the numbers carry the text colour. */
@@ -1015,6 +1200,8 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
 }
 .book-contents-close {
   flex: none;
+  align-self: flex-start;
+  margin-top: -0.1875rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1024,7 +1211,7 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   border-radius: 9999px;
   background: var(--toc-close-bg);
   color: var(--toc-close-fg);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 24px rgba(0, 0, 0, 0.08);
   cursor: pointer;
   transition: transform 0.15s ease;
 }
@@ -1032,9 +1219,9 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   transform: scale(0.94);
 }
 .book-contents-close svg {
-  width: 1.375rem;
-  height: 1.375rem;
-  stroke-width: 2.2;
+  width: 1.75rem;
+  height: 1.75rem;
+  stroke-width: 1.75;
 }
 
 .book-sheet-contents .book-sheet-body {
@@ -1042,7 +1229,7 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
 }
 .book-sheet-contents .book-toc-list {
   font-family: var(--book-ui);
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
   line-height: 1.35;
 }
 .book-sheet-contents .book-toc-num,
@@ -1064,18 +1251,21 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   flex: 1 1 auto;
 }
 .book-sheet-contents .book-toc-page {
-  font-size: 1.0625rem;
+  padding-inline-end: 0.5625rem;
+  font-family: var(--book-ui);
+  font-size: 0.9375rem;
+  font-weight: 400;
   color: var(--toc-muted);
 }
 .book-sheet-contents .book-toc-chapter > .book-toc-row {
-  font-weight: 700;
+  font-weight: 600;
 }
 .book-sheet-contents .book-toc-row[aria-disabled] {
   color: var(--toc-muted);
 }
 .book-sheet-contents .book-toc-lessons {
   padding-inline-start: 1.25rem;
-  font-size: 1rem;
+  font-size: 0.9375rem;
 }
 .book-sheet-contents .book-toc-lessons .book-toc-row {
   min-height: 2.75rem;
@@ -1088,10 +1278,12 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
 /* The chapter being read: a capsule the width of the sheet, its own hairline
    and its neighbour's given up so the fill is not cut by a rule. */
 .book-sheet-contents .book-toc-chapter[data-current] > .book-toc-row {
-  margin-inline: calc(var(--toc-gutter) * -1);
-  padding-inline: var(--toc-gutter);
+  /* 376 of 390 wide, 50 of the row's 52 tall. */
+  margin-inline: -1.125rem;
+  padding-inline: 1.125rem;
   background: var(--toc-current);
-  border-radius: 0.875rem;
+  background-clip: padding-box;
+  border-radius: 1rem;
   border-top-color: transparent;
 }
 .book-sheet-contents
@@ -1134,6 +1326,147 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   font-size: 0.75rem;
   color: var(--muted-foreground);
 }
+/* ── Bookmarks sheet (IMG_2614, IMG_2616) ───────────────────────────────
+   The contents sheet's ground and corner. The reference's two tabs are left
+   out: there are no highlights here for the second one to hold. */
+.book-marks-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1rem 1.5rem;
+}
+.book-marks-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--book-ui);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  color: inherit;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.book-sheet .book-round.book-marks-select,
+.book-sheet .book-round.book-marks-done,
+.book-sheet .book-round.book-marks-trash {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--toc-close-bg);
+  color: var(--foreground);
+  box-shadow: 0 2px 24px rgba(0, 0, 0, 0.08);
+}
+.book-sheet .book-round.book-marks-done {
+  background: #3b3b3b;
+  color: #ffffff;
+}
+.book-marks-head .book-round svg {
+  width: 1.625rem;
+  height: 1.625rem;
+  stroke-width: 1.75;
+}
+.book-marks-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0.4375rem 6rem;
+  overflow: auto;
+  list-style: none;
+}
+.book-mark-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 4.4375rem;
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: 1rem;
+  background: none;
+  color: inherit;
+  font-family: var(--book-ui);
+  font-size: 1.0625rem;
+  line-height: 1.375rem;
+  text-align: start;
+  cursor: pointer;
+}
+.book-mark-row[data-current] {
+  background: var(--toc-current);
+}
+.book-mark-check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-inline: -0.5rem 1.625rem;
+  border: 1.5px solid #bebec1;
+  border-radius: 9999px;
+}
+.book-mark-row[aria-checked="true"] .book-mark-check {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+.book-mark-check svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 3;
+}
+.book-mark-words {
+  flex: 1;
+  min-width: 0;
+}
+.book-mark-name,
+.book-mark-date {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.book-mark-date,
+.book-mark-page {
+  color: var(--toc-muted);
+}
+.book-mark-date {
+  font-size: 0.9375rem;
+}
+.book-mark-page {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 0.875rem;
+  padding-inline-start: 0.75rem;
+}
+/* Choosing, the rows part with a rule, as the contents do. */
+.book-mark-row[role="checkbox"] {
+  border-radius: 0;
+  background: linear-gradient(var(--border), var(--border)) bottom /
+    calc(100% - 2.125rem) 1px no-repeat;
+}
+.book-marks-foot {
+  position: absolute;
+  bottom: var(--book-dock);
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 3rem;
+  font-size: 1.0625rem;
+  color: var(--toc-muted);
+  pointer-events: none;
+}
+.book-sheet .book-round.book-marks-trash {
+  position: absolute;
+  inset-inline-end: 1rem;
+  width: 3rem;
+  height: 3rem;
+  pointer-events: auto;
+}
+
 /* ── Search sheet (IMG_2580) ────────────────────────────────────────────
    A 38-pt sheet from y 47 with the title 37 pt under its edge; the field and
    the ✕ are 48-pt white glass capsules on the sheet — a 1-px rim and a soft
@@ -1152,7 +1485,7 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   height: calc(100svh - 2.9375rem);
   max-height: calc(100svh - 2.9375rem);
   border: 0;
-  border-radius: 2.375rem 2.375rem 0 0;
+  border-radius: 2.40625rem 2.40625rem 0 0;
   background: var(--search-surface);
   color: var(--search-ink);
 }
@@ -1286,7 +1619,7 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   max-width: 34rem;
   overflow: hidden;
   border: 0;
-  border-radius: 0.875rem;
+  border-radius: 0.9375rem;
   background: transparent;
 }
 .book-sheet-panel > .bg-muted:first-child {
@@ -1307,32 +1640,34 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   justify-content: space-between;
   gap: 1rem;
   height: 3rem;
+  margin-inline-end: -0.0625rem;
   padding: 0;
   text-align: start;
 }
 .book-sheet-band-head .book-sheet-title {
   font-size: 1.375rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 .book-sheet-band-head .book-sheet-close {
   position: static;
   flex: none;
   width: 3rem;
   height: 3rem;
-  background: color-mix(in srgb, var(--foreground) 6%, transparent);
-  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: color-mix(in srgb, var(--foreground) 48%, transparent);
 }
 .book-sheet-band-head .book-sheet-close svg {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  stroke-width: 1.75;
 }
 /* Two capsules on one line, 190 and 130 wide with 10 between them. */
 .book-capsule-row {
   display: grid;
   grid-template-columns: 19fr 13fr;
   gap: 0.625rem;
-  margin-top: 0.6875rem;
+  margin-top: 0.75rem;
 }
 .book-capsule {
   display: flex;
@@ -1371,10 +1706,15 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
 .book-capsule-a {
   font-family: var(--book-ui);
   font-size: 1.4375rem;
+  font-weight: 600;
   line-height: 1;
 }
 .book-capsule-a-small {
-  font-size: 1rem;
+  font-size: 1.0625rem;
+}
+/* Words, where the interface is Arabic: they read at one weight. */
+.book-capsule-a:lang(ar) {
+  font-weight: 500;
 }
 /* The reference lifts no cell out of this capsule, so the chosen view is
    told by weight of ink instead. */
@@ -1386,11 +1726,16 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   align-items: center;
   gap: 0.5625rem;
   height: 1.4375rem;
-  margin-top: 0.9375rem;
+  margin-top: 1rem;
 }
 .book-slider-mark {
   flex: none;
   color: var(--foreground);
+  stroke-width: 2.5;
+}
+/* The sun's disc is solid in the reference, its rays are strokes. */
+.book-slider-mark circle {
+  fill: currentColor;
 }
 .book-slider {
   position: relative;
@@ -1430,16 +1775,16 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
 .book-slider-input::-webkit-slider-thumb {
   appearance: none;
   -webkit-appearance: none;
-  width: 2.25rem;
-  height: 1.4375rem;
+  width: 2.3125rem;
+  height: 1.5rem;
   border: 0;
   border-radius: 9999px;
   background: color-mix(in srgb, var(--foreground) 9%, var(--background));
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 .book-slider-input::-moz-range-thumb {
-  width: 2.25rem;
-  height: 1.4375rem;
+  width: 2.3125rem;
+  height: 1.5rem;
   border: 0;
   border-radius: 9999px;
   background: color-mix(in srgb, var(--foreground) 9%, var(--background));
@@ -1455,13 +1800,13 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   padding: 1rem 1.25rem;
   padding-bottom: max(1.1875rem, env(safe-area-inset-bottom));
   /* A hair off white, so the Original card can still read as white. */
-  background: color-mix(in srgb, var(--foreground) 4%, var(--background));
+  background: color-mix(in srgb, #000000 3.5%, var(--background));
 }
 /* Each theme is a card wearing its own colours, the way a page would. */
 .book-themes {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.625rem;
+  gap: 1rem 0.625rem;
 }
 .book-theme {
   display: flex;
@@ -1469,19 +1814,20 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   align-items: center;
   justify-content: center;
   gap: 0.125rem;
-  aspect-ratio: 1 / 1;
+  height: 5.9375rem;
   padding: 0.25rem;
   border: 0;
   border-radius: 1.25rem;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.07);
   cursor: pointer;
 }
 .book-theme-sample {
-  font-family: var(--book-font);
-  font-size: 1.5rem;
-  line-height: 1.15;
+  font-family: inherit;
+  font-size: 1.875rem;
+  line-height: 1.75rem;
 }
 .book-theme-name {
-  font-family: var(--book-ui);
+  font-family: inherit;
   font-size: 0.9375rem;
   line-height: 1.2;
 }
@@ -1491,10 +1837,15 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   font-size: 1.375rem;
   line-height: 1.3;
 }
-/* The ring grows outward from the card's edge, as the reference's does. */
+/* The ring is drawn inside the card, which keeps its size. */
 .book-theme[aria-checked="true"] {
-  outline: 2.5px solid var(--foreground);
-  outline-offset: 0;
+  outline: 3px solid var(--foreground);
+  outline-offset: -3px;
+}
+/* On the dark sheet the ring is white, so it stands off the pale cards. */
+.dark .book-sheet .book-theme[aria-checked="true"],
+.book-sheet.dark .book-theme[aria-checked="true"] {
+  outline-offset: 2px;
 }
 .book-theme[data-swatch="original"] {
   background: #ffffff;
@@ -1521,6 +1872,17 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   background: #fffcf5;
   color: #1c1a12;
 }
+/* A palette's name and specimen are set in its own kind of face. */
+.book-theme {
+  font-family: var(--book-ui);
+}
+.book-theme:is(
+  [data-swatch="quiet"],
+  [data-swatch="paper"],
+  [data-swatch="calm"]
+) {
+  font-family: var(--book-font);
+}
 /* Customize sits on the floor of the panel, one wide pill under the cards. */
 .book-customize {
   display: flex;
@@ -1528,8 +1890,8 @@ body:has(.book-sheet-contents) [data-slot="drawer-overlay"] {
   justify-content: center;
   gap: 0.5rem;
   width: 100%;
-  height: 3.25rem;
-  margin-top: 1.1875rem;
+  height: 3rem;
+  margin-top: 1rem;
   border: 0;
   border-radius: 9999px;
   background: color-mix(in srgb, var(--foreground) 7%, transparent);

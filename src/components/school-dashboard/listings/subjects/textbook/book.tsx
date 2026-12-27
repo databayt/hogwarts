@@ -18,7 +18,7 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from "react"
 import Link from "next/link"
-import { Check, X } from "lucide-react"
+import { Check, RotateCcw, X } from "lucide-react"
 import { flushSync } from "react-dom"
 
 import { CoverScreen } from "./cover"
@@ -49,6 +49,8 @@ import {
   type SearchResult,
 } from "./search"
 import {
+  BookmarkIcon,
+  BookmarksSheet,
   ContentsSheet,
   CustomizeSheet,
   LineGuideIcon,
@@ -71,7 +73,13 @@ import type { BookMeta, CoverInfo, ReaderLabels, SectionMeta } from "./types"
  * or show the chrome, tap or swipe the edges to turn.
  */
 const GAP = 64
-type SheetName = null | "contents" | "search" | "settings" | "customize"
+type SheetName =
+  | null
+  | "contents"
+  | "bookmarks"
+  | "search"
+  | "settings"
+  | "customize"
 
 /** View Transitions are still ahead of the DOM lib types on some setups. */
 type ViewTransitionDocument = Document & {
@@ -83,6 +91,17 @@ type ViewTransitionDocument = Document & {
 
 const posKey = (slug: string) => `hogwarts:textbook:${slug}:pos`
 const bookmarksKey = (slug: string) => `hogwarts:textbook:${slug}:bookmarks`
+
+const bookmarkDatesKey = (slug: string) => `${bookmarksKey(slug)}:dates`
+
+function readBookmarkDates(slug: string): Record<string, string> {
+  try {
+    const v = JSON.parse(readStorage(bookmarkDatesKey(slug)) ?? "{}")
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {}
+  } catch {
+    return {}
+  }
+}
 
 function readAnchor(slug: string): Anchor | null {
   try {
@@ -201,6 +220,14 @@ export function BookReader({
   const [bookmarks, setBookmarks] = useState<number[]>(() =>
     readBookmarks(slug)
   )
+  const [bookmarkDates, setBookmarkDates] = useState<Record<string, string>>(
+    () => readBookmarkDates(slug)
+  )
+  // Where the reader stood before a jump: the way back, until a page is turned.
+  const [returnTo, setReturnTo] = useState<{
+    screen: number
+    folio: number
+  } | null>(null)
   const [query, setQuery] = useState("")
   const [results, setResults] = useState<SearchResult[]>([])
   const indexRef = useRef<SearchEntry[] | null>(null)
@@ -272,14 +299,14 @@ export function BookReader({
   )
   // Advancing always slides the current page off over the next; RTL only
   // reverses the side it leaves by, which --book-turn-sign carries.
-  const turnNext = useCallback(
-    () => turn(() => engine.next(), "next"),
-    [turn, engine]
-  )
-  const turnPrev = useCallback(
-    () => turn(() => engine.prev(), "prev"),
-    [turn, engine]
-  )
+  const turnNext = useCallback(() => {
+    setReturnTo(null)
+    turn(() => engine.next(), "next")
+  }, [turn, engine])
+  const turnPrev = useCallback(() => {
+    setReturnTo(null)
+    turn(() => engine.prev(), "prev")
+  }, [turn, engine])
 
   // ── Geometry ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -399,6 +426,16 @@ export function BookReader({
     return () => clearTimeout(t)
   }, [toast])
 
+  // A jump remembers the page it left. The first of several wins, so a scrub
+  // through the whole book still leads back to where it began.
+  const markReturn = () => {
+    const now = engine.getSnapshot()
+    if (now.sec === 0) return
+    const screen = engine.offsetOf(now.sec) + now.col + 1
+    const folio = screen
+    setReturnTo((was) => was ?? { screen, folio })
+  }
+
   // ── Search ────────────────────────────────────────────────────────────
   useEffect(() => {
     const t = setTimeout(() => {
@@ -420,6 +457,7 @@ export function BookReader({
 
   const openResult = (r: SearchResult) => {
     setSheet(null)
+    markReturn()
     const root = rootRef.current
     if (root) clearMarks(root)
     if (facsimile) {
@@ -446,7 +484,10 @@ export function BookReader({
     if (go) {
       e.preventDefault()
       const p = Number(go.dataset.go)
-      if (Number.isFinite(p)) engine.goToPage(p)
+      if (Number.isFinite(p)) {
+        markReturn()
+        engine.goToPage(p)
+      }
       return
     }
     if (target.closest("a, button, input, [data-chrome]")) return
@@ -489,29 +530,69 @@ export function BookReader({
     else turnPrev()
   }
 
-  const trackGuide = (e: ReactPointerEvent<HTMLDivElement>) => {
+  // The capsule holds ONE line, the way the reference does. The line is asked
+  // of the browser, not worked out from the leading: paragraphs, headings and
+  // openers each sit off any even grid, and a capsule on the grid cut two
+  // lines in half.
+  const holdLine = useCallback((x: number, y: number): boolean => {
     const node = guideRef.current
-    if (!node) return
-    // Snap to the flow's line grid so the capsule holds ONE line the way the
-    // reference does; tracking the raw pointer leaves it straddling two. The
-    // grid is the flow's own leading — unitless line-height computes to px,
-    // and `normal` (no numeric value) falls back to the declared ratio.
     const flow = rootRef.current?.querySelector<HTMLElement>(
       ".book-section[data-current] .book-flow"
     )
-    let y = e.clientY
-    if (flow) {
-      const cs = getComputedStyle(flow)
-      const parsed = parseFloat(cs.lineHeight)
-      const line = Number.isFinite(parsed)
-        ? parsed
-        : parseFloat(cs.fontSize) * 1.9
-      const top = flow.getBoundingClientRect().top
-      if (line > 0)
-        y = top + (Math.floor((e.clientY - top) / line) + 0.5) * line
+    if (!node || !flow) return false
+    const doc = document as Document & {
+      caretRangeFromPoint?: (x: number, y: number) => Range | null
+      caretPositionFromPoint?: (
+        x: number,
+        y: number
+      ) => { offsetNode: Node; offset: number } | null
     }
-    node.style.setProperty("--book-guide-y", `${y}px`)
+    let at: Node | null = null
+    let offset = 0
+    if (doc.caretPositionFromPoint) {
+      const p = doc.caretPositionFromPoint(x, y)
+      at = p?.offsetNode ?? null
+      offset = p?.offset ?? 0
+    } else {
+      const r = doc.caretRangeFromPoint?.(x, y)
+      at = r?.startContainer ?? null
+      offset = r?.startOffset ?? 0
+    }
+    if (!at || at.nodeType !== Node.TEXT_NODE || !flow.contains(at))
+      return false
+    const length = at.textContent?.length ?? 0
+    if (length === 0) return false
+    const range = document.createRange()
+    const start = Math.min(offset, length - 1)
+    range.setStart(at, start)
+    range.setEnd(at, start + 1)
+    const rect = range.getClientRects()[0]
+    const parent = at.parentElement
+    if (!rect || !rect.height || !parent) return false
+    const cs = getComputedStyle(parent)
+    const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.9
+    node.style.setProperty("--book-guide-y", `${rect.top + rect.height / 2}px`)
+    node.style.setProperty("--book-guide-line", `${line + 2}px`)
+    return true
+  }, [])
+  const trackGuide = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("[data-chrome], .book-guide-menu"))
+      return
+    holdLine(e.clientX, e.clientY)
   }
+  // Turned on, or on a new page, it takes the nearest line to the middle.
+  useEffect(() => {
+    if (!guide || !snap.ready) return
+    const id = requestAnimationFrame(() => {
+      const r = viewportRef.current?.getBoundingClientRect()
+      if (!r) return
+      const x = r.left + r.width / 2
+      const mid = r.top + r.height / 2
+      for (const step of [0, 14, -14, 28, -28, 56, -56, 112, -112])
+        if (holdLine(x, mid + step)) return
+    })
+    return () => cancelAnimationFrame(id)
+  }, [guide, holdLine, snap.ready, snap.sec, snap.col, scale, font, leading])
 
   const share = async () => {
     setMenuOpen(false)
@@ -553,9 +634,21 @@ export function BookReader({
 
   const toggleGuide = () => {
     setMenuOpen(false)
+    // The reference reads by the guide with the rest of the chrome put away.
+    if (!guide) setChrome(false)
     setGuidePref(guide ? "off" : "on")
   }
 
+  const saveBookmarks = (next: number[], added: number | null) => {
+    const dates = Object.fromEntries(
+      Object.entries(bookmarkDates).filter(([p]) => next.includes(Number(p)))
+    )
+    if (added != null) dates[added] = new Date().toISOString()
+    setBookmarks(next)
+    setBookmarkDates(dates)
+    writeStorage(bookmarksKey(slug), JSON.stringify(next))
+    writeStorage(bookmarkDatesKey(slug), JSON.stringify(dates))
+  }
   const toggleBookmark = () => {
     const page = snap.page
     if (page == null) return
@@ -563,9 +656,15 @@ export function BookReader({
     const next = has
       ? bookmarks.filter((p) => p !== page)
       : [...bookmarks, page].sort((a, b) => a - b)
-    setBookmarks(next)
-    writeStorage(bookmarksKey(slug), JSON.stringify(next))
+    saveBookmarks(next, has ? null : page)
+    setMenuOpen(false)
+    setChrome(true)
     setToast(has ? labels.bookmarkRemoved : labels.bookmarkAdded)
+  }
+  const removeBookmarks = (gone: number[]) => {
+    const next = bookmarks.filter((p) => !gone.includes(p))
+    saveBookmarks(next, null)
+    if (next.length === 0) setSheet(null)
   }
 
   // ── Derived chrome ────────────────────────────────────────────────────
@@ -585,6 +684,14 @@ export function BookReader({
       : kind === "toc"
         ? labels.contents
         : (current?.title ?? meta.title)
+  const marked = snap.page != null && bookmarks.includes(snap.page)
+  // The head line says a bookmark was set, in place of a chip over the page.
+  const bookmarkNews =
+    toast === labels.bookmarkAdded
+      ? labels.added
+      : toast === labels.bookmarkRemoved
+        ? labels.removed
+        : null
   const translate = (col: number) =>
     `translateX(${(rtl ? 1 : -1) * col * (size.W + GAP)}px)`
   const dimLabels: Record<GuideDim, string> = {
@@ -704,7 +811,21 @@ export function BookReader({
           </div>
         </div>
 
-        {runningHead && <div className="book-running-head">{runningHead}</div>}
+        {(bookmarkNews || runningHead) && (
+          <div
+            className="book-running-head"
+            role={bookmarkNews ? "status" : undefined}
+          >
+            {bookmarkNews ? (
+              <>
+                <strong>{labels.bookmark}:</strong>
+                {bookmarkNews}
+              </>
+            ) : (
+              runningHead
+            )}
+          </div>
+        )}
         {kind !== "cover" && globalPage != null && (
           <div className="book-counter" aria-live="polite">
             {chrome
@@ -736,6 +857,45 @@ export function BookReader({
           onClick={() => setMenuOpen(true)}
         >
           <MenuIcon />
+          {marked && (
+            <span className="book-badge">
+              <BookmarkIcon filled />
+            </span>
+          )}
+        </button>
+      )}
+      {!chrome && !menuOpen && !guide && marked && (
+        <button
+          type="button"
+          className="book-round book-menu-button book-marked-disc"
+          aria-label={labels.readingMenu}
+          aria-haspopup="menu"
+          data-chrome
+          onClick={() => {
+            setChrome(true)
+            setMenuOpen(true)
+          }}
+        >
+          <BookmarkIcon filled />
+        </button>
+      )}
+      {chrome && !menuOpen && returnTo && (
+        <button
+          type="button"
+          className="book-return"
+          aria-label={fill(labels.backToPage, {
+            page: formatNumber(returnTo.folio, lang),
+          })}
+          data-chrome
+          onClick={() => {
+            engine.goToGlobal(returnTo.screen)
+            setReturnTo(null)
+          }}
+        >
+          <span className="book-return-mark">
+            <RotateCcw aria-hidden="true" />
+          </span>
+          {formatNumber(returnTo.folio, lang)}
         </button>
       )}
       {menuOpen && (
@@ -746,7 +906,8 @@ export function BookReader({
           percent={percent}
           rotationLocked={rotationLocked}
           guide={guide}
-          bookmarked={snap.page != null && bookmarks.includes(snap.page)}
+          bookmarked={marked}
+          bookmarkCount={bookmarks.length}
           canBookmark={snap.page != null}
           onClose={() => setMenuOpen(false)}
           onContents={() => {
@@ -754,8 +915,13 @@ export function BookReader({
             setSheet("contents")
           }}
           onScrub={(ratio) => {
-            if (total > 0)
-              engine.goToGlobal(Math.round(ratio * (total - 1)) + 1)
+            if (total <= 0) return
+            markReturn()
+            engine.goToGlobal(Math.round(ratio * (total - 1)) + 1)
+          }}
+          onBookmarks={() => {
+            setMenuOpen(false)
+            setSheet("bookmarks")
           }}
           onSearch={() => {
             setMenuOpen(false)
@@ -771,7 +937,7 @@ export function BookReader({
           onBookmark={toggleBookmark}
         />
       )}
-      {toast && <div className="book-toast">{toast}</div>}
+      {toast && !bookmarkNews && <div className="book-toast">{toast}</div>}
       {/* The line guide: the reader's line held clear while the rest of the
           page is dimmed back. The lens tracks the pointer straight on the
           node — routing every move through state would repaginate the book on
@@ -857,15 +1023,43 @@ export function BookReader({
         toc={toc}
         offset={meta.offset}
         currentPage={snap.page}
-        bookmarks={bookmarks}
         cover={cover}
         bookTitle={meta.title}
         globalPage={globalPage}
         totalPages={total}
         onNavigate={(page) => {
           setSheet(null)
+          markReturn()
           engine.goToPage(page)
         }}
+      />
+      <BookmarksSheet
+        open={sheet === "bookmarks"}
+        onClose={() => setSheet(null)}
+        labels={labels}
+        lang={lang}
+        title={meta.title}
+        bookmarks={bookmarks}
+        dates={bookmarkDates}
+        currentPage={snap.page}
+        nameOf={(page) =>
+          toc.findLast((ch) => ch.page != null && ch.page <= page)?.name ??
+          labels.frontMatter
+        }
+        printed={(page) =>
+          formatNumber(
+            meta.offset != null && page - meta.offset > 0
+              ? page - meta.offset
+              : page,
+            lang
+          )
+        }
+        onNavigate={(page) => {
+          setSheet(null)
+          markReturn()
+          engine.goToPage(page)
+        }}
+        onRemove={removeBookmarks}
       />
       <SearchSheet
         open={sheet === "search"}

@@ -32,6 +32,12 @@ Type sizes are derived from cap-height (SF Pro cap = 0.705 em; the serif cap ≈
 
 ---
 
+> **Corrected 2026-12-27 (hogwarts issue 692), re-measured off the captures. Where a section below disagrees, these win.**
+> Settings card corner 15 (not 38) · theme card corner 20 (not 24), ring 3 drawn inside the card · page dim behind
+> settings 40% black (not 13%), behind the other sheets 20% · current contents row corner 16 (not 20) · reading-menu
+> shade = black 41% blurred 95 over the menu's own box, the page stays sharp. The reader's metric pass is in
+> `reader.css` here and in `databayt/sajiyah`; keep the two in step.
+
 ## 0. What exists today
 
 | Half             | Route                       | Code                                                                                                                                                  | Built from                         | State                                                                                                                                                                 |
